@@ -27,6 +27,10 @@ const CATEGORIES = {
   business: ['business'],
   family: ['kids', 'family'],
 };
+const ALL_EVENTS_CATEGORIES = [
+  'comedy', 'live-music', 'theatre', 'sports', 'exhibitions', 'festivals',
+  'dance', 'workshops', 'food-drinks', 'business', 'kids', 'art', 'open-mic',
+];
 
 const CITY_ALIASES = {
   delhi: 'new-delhi', 'new delhi': 'new-delhi', bengaluru: 'bangalore', gurugram: 'gurgaon',
@@ -87,9 +91,11 @@ function eventFromStructuredData(item, baseUrl, source) {
   const date = String(rawStart).slice(0, 10);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
 
+  const address = item.location?.address;
   const place = typeof item.location === 'string'
     ? item.location
-    : item.location?.name || item.location?.address?.streetAddress || item.location?.address?.addressLocality || '';
+    : [item.location?.name, address?.streetAddress, address?.addressLocality, address?.addressRegion]
+      .filter(Boolean).join(', ');
   const offer = Array.isArray(item.offers) ? item.offers[0] : item.offers;
   const rawPrice = offer?.price;
   const price = rawPrice === undefined || rawPrice === null || rawPrice === ''
@@ -101,12 +107,16 @@ function eventFromStructuredData(item, baseUrl, source) {
   if (!name) return null;
   const categoryText = [item.eventType, item.category, item.genre, item.description].filter(Boolean).join(' ');
   const candidateUrl = absoluteUrl(item.url || item['@id'] || baseUrl, baseUrl);
-  const allowedHost = source === 'AllEvents'
-    ? 'allevents.in'
-    : source === 'BookMyShow' ? 'bookmyshow.com' : 'district.in';
+  const allowedHosts = {
+    AllEvents: ['allevents.in'],
+    BookMyShow: ['bookmyshow.com'],
+    District: ['district.in'],
+    GigsNShows: ['gigsnshows.com'],
+    ThumpN: ['thumpn.com'],
+  }[source] || [];
   let candidateHost = '';
   try { candidateHost = new URL(candidateUrl).hostname.toLowerCase(); } catch { /* Fall back to the provider listing page. */ }
-  const url = candidateHost === allowedHost || candidateHost.endsWith(`.${allowedHost}`) ? candidateUrl : baseUrl;
+  const url = allowedHosts.some((host) => candidateHost === host || candidateHost.endsWith(`.${host}`)) ? candidateUrl : baseUrl;
   return {
     id: `${normalizeName(name)}-${date}-${source}`,
     name,
@@ -127,7 +137,7 @@ function classifyCategory(name = '', details = '') {
   return Object.entries(CATEGORY_RULES).find(([, rule]) => rule.test(text))?.[0] || 'other';
 }
 
-async function fetchHtml(url, timeoutMs = 4200) {
+async function fetchHtml(url, timeoutMs = 3400) {
   const response = await fetch(url, {
     headers: {
       'User-Agent': 'Mozilla/5.0 (compatible; TripSphereEvents/1.0; +https://tripspherelive.netlify.app)',
@@ -154,7 +164,11 @@ function eventDetailLinks(html, source, baseUrl, limit = 10) {
       ? parsed.hostname.endsWith('allevents.in') && /\/\d{8,}\/?$/.test(path)
       : source === 'BookMyShow'
         ? parsed.hostname.endsWith('bookmyshow.com') && /\/events\/[^/]+\/et\d+/.test(path)
-        : parsed.hostname.endsWith('district.in') && /^\/events\/.+-book-tickets\/?$/.test(path);
+        : source === 'District'
+          ? parsed.hostname.endsWith('district.in') && /^\/events\/.+-book-tickets\/?$/.test(path)
+          : source === 'GigsNShows'
+            ? parsed.hostname.endsWith('gigsnshows.com') && /^\/shows\/[^/]+\/?$/.test(path)
+            : false;
     if (!valid) continue;
     seen.add(url);
     links.push(url);
@@ -166,7 +180,7 @@ async function fetchProviderPage(url, source) {
   try {
     const html = await fetchHtml(url);
     const direct = parseJsonLd(html).map((item) => eventFromStructuredData(item, url, source)).filter(Boolean);
-    const links = eventDetailLinks(html, source, url, source === 'AllEvents' ? 12 : 8);
+    const links = eventDetailLinks(html, source, url, source === 'AllEvents' ? 42 : source === 'District' ? 36 : source === 'GigsNShows' ? 48 : 18);
     return { events: direct, links };
   } catch (error) {
     return { events: [], links: [], error: String(error?.message || error) };
@@ -176,7 +190,7 @@ async function fetchProviderPage(url, source) {
 async function fetchEventDetails(urls, source, start, end) {
   const results = await Promise.all(urls.map(async (url) => {
     try {
-      const html = await fetchHtml(url, 3800);
+      const html = await fetchHtml(url, 2800);
       const items = parseJsonLd(html);
       return items.map((item) => eventFromStructuredData(item, url, source)).filter(Boolean);
     } catch { return []; }
@@ -198,6 +212,13 @@ function monthPages(start, end, slug) {
   return [...new Set(pages)];
 }
 
+function allEventsCategoryPages(start, end, slug) {
+  return monthPages(start, end, slug).flatMap((page) => {
+    const month = page.split('/').pop();
+    return ALL_EVENTS_CATEGORIES.map((category) => `https://allevents.in/${slug}/${category}--${month}`);
+  });
+}
+
 function inDateRange(event, start, end) {
   return event.date >= start && event.date <= end;
 }
@@ -211,16 +232,64 @@ function normalizeName(value = '', city = '') {
     .replace(/[^a-z0-9]+/g, ' ').trim().replace(/\s+/g, ' ');
 }
 
+function normalizeVenue(value = '', city = '') {
+  const cityPattern = city ? new RegExp(`\\b${city.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\$&')}\\b`, 'ig') : null;
+  return decodeHtml(value).toLowerCase()
+    .replace(cityPattern || /$^/, ' ')
+    .replace(/\b(?:ncr|national capital region|india)\b/g, ' ')
+    .replace(/[^a-z0-9]+/g, ' ').trim().replace(/\s+/g, ' ');
+}
+
 function dedupeEvents(events, city = '') {
   const seen = new Map();
   const richness = (event) => Number(Boolean(event.image)) * 4 + Number(Boolean(event.venue)) * 2
     + Number(Boolean(event.price)) + Number(Boolean(event.description));
   for (const event of events) {
-    const key = `${normalizeName(event.name, city)}|${event.date}`;
+    const eventName = normalizeName(event.name, city);
+    const venue = normalizeVenue(event.venue, city);
+    const key = `${eventName}|${venue}|${event.date}`;
     const current = seen.get(key);
-    if (!current || richness(event) > richness(current)) seen.set(key, event);
+    const occurrence = { date: event.date, time: event.time || 'Time TBA' };
+    if (!current) seen.set(key, { ...event, dates: [occurrence], sources: [event.source] });
+    else {
+      const dates = [...current.dates, occurrence].filter((item, index, all) => all.findIndex((other) => other.date === item.date && other.time === item.time) === index);
+      seen.set(key, {
+        ...(richness(event) > richness(current) ? event : current),
+        dates,
+        sources: [...new Set([...current.sources, event.source])],
+      });
+    }
   }
-  return [...seen.values()].sort((a, b) => a.date.localeCompare(b.date) || (a.time || '').localeCompare(b.time || ''));
+  const series = new Map();
+  for (const event of seen.values()) {
+    const key = `${normalizeName(event.name, city)}|${normalizeVenue(event.venue, city)}`;
+    const current = series.get(key);
+    if (!current) { series.set(key, event); continue; }
+    const dates = [...current.dates, ...event.dates].filter((item, index, all) => all.findIndex((other) => other.date === item.date && other.time === item.time) === index);
+    series.set(key, {
+      ...(richness(event) > richness(current) ? event : current),
+      dates,
+      sources: [...new Set([...current.sources, ...event.sources])],
+    });
+  }
+  return [...series.values()].map((event) => {
+    const dates = [...event.dates].sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time));
+    const sources = [...new Set(event.sources || [event.source])];
+    return { ...event, id: `${normalizeName(event.name, city)}-${normalizeVenue(event.venue, city)}`, date: dates[0]?.date || event.date, time: dates[0]?.time || event.time, dates, sources, source: sources.join(' · ') };
+  }).sort((a, b) => a.date.localeCompare(b.date) || (a.time || '').localeCompare(b.time || ''));
+}
+
+function matchesCity(event, city) {
+  const text = normalizeVenue(`${event.name} ${event.venue}`, '').split(' ');
+  const groups = {
+    delhi: ['delhi', 'gurgaon', 'gurugram', 'noida', 'ghaziabad', 'ncr'],
+    'new delhi': ['delhi', 'gurgaon', 'gurugram', 'noida', 'ghaziabad', 'ncr'],
+    mumbai: ['mumbai', 'thane', 'navi'],
+    bengaluru: ['bengaluru', 'bangalore'],
+    bangalore: ['bengaluru', 'bangalore'],
+  };
+  const terms = groups[city] || [city];
+  return terms.some((term) => text.some((word, index) => word === term || (term === 'navi' && word === 'mumbai' && text[index - 1] === 'navi')));
 }
 
 function matchesCategory(event, category) {
@@ -252,28 +321,36 @@ export default async function handler(req, res) {
   if (!slug) return res.status(400).json({ live: false, events: [], message: 'Choose a destination to see local events.' });
 
   const allEventsUrls = monthPages(start, end, slug);
+  const allEventsCategoryUrls = allEventsCategoryPages(start, end, slug);
   const bmsUrl = `https://in.bookmyshow.com/explore/events-${bmsSlug}?categories=events`;
   const districtUrl = `https://www.district.in/events/upcoming-events-in-${slug}`;
+  const gigsUrl = `https://gigsnshows.com/${slug}/`;
+  const thumpUrl = 'https://thumpn.com/';
   const providerUrls = [
-    ...allEventsUrls.map((url) => ({ url, source: 'AllEvents' })),
-    { url: bmsUrl, source: 'BookMyShow' },
-    { url: districtUrl, source: 'District' },
+    ...allEventsUrls.map((url) => ({ url, source: 'AllEvents', detailLimit: 42 })),
+    ...allEventsCategoryUrls.map((url) => ({ url, source: 'AllEvents', detailLimit: 0 })),
+    { url: bmsUrl, source: 'BookMyShow', detailLimit: 18 },
+    { url: districtUrl, source: 'District', detailLimit: 36 },
+    { url: gigsUrl, source: 'GigsNShows', detailLimit: 48 },
+    { url: thumpUrl, source: 'ThumpN', detailLimit: 0 },
   ];
   const pages = await Promise.all(providerUrls.map(({ url, source }) => fetchProviderPage(url, source)));
   const details = await Promise.all(providerUrls.map((provider, index) =>
-    fetchEventDetails(pages[index].links, provider.source, start, end)));
-  const providers = providerUrls.map((provider, index) => ({
-    name: provider.source,
-    ok: !pages[index].error,
-    eventsFound: pages[index].events.length + details[index].length,
-  }));
-  const combined = dedupeEvents([
+    fetchEventDetails(pages[index].links.slice(0, provider.detailLimit), provider.source, start, end)));
+  const providerNames = [...new Set(providerUrls.map((provider) => provider.source))];
+  const providers = providerNames.map((name) => {
+    const indices = providerUrls.map((provider, index) => provider.source === name ? index : -1).filter((index) => index >= 0);
+    const eventsFound = indices.reduce((count, index) => count + pages[index].events.length + details[index].length, 0);
+    return { name, ok: indices.some((index) => !pages[index].error), eventsFound };
+  });
+  const cityEvents = [
     ...pages.flatMap((page) => page.events),
     ...details.flat(),
-  ], cityName).filter((event) => inDateRange(event, start, end))
+  ].filter((event) => inDateRange(event, start, end)).filter((event) => matchesCity(event, cityName));
+  const combined = dedupeEvents(cityEvents, cityName)
     .filter((event) => matchesCategory(event, category))
     .filter((event) => matchesSearch(event, search))
-    .slice(0, 36);
+    .slice(0, 180);
   return res.status(200).json({
     live: combined.length > 0,
     events: combined,

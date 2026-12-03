@@ -42,6 +42,15 @@ function formatDate(value) {
   return Number.isNaN(date.getTime()) ? value : date.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
+function formatEventDates(event) {
+  const dates = Array.isArray(event.dates) && event.dates.length
+    ? event.dates
+    : [{ date: event.date, time: event.time }];
+  return [...new Map(dates.map((item) => [`${item.date}|${item.time || ''}`, item])).values()]
+    .map((item) => `${formatDate(item.date)}${item.time && item.time !== 'Time TBA' ? ` · ${item.time}` : ''}`)
+    .join(' · ');
+}
+
 function EventCard({ event }) {
   const [imageFailed, setImageFailed] = useState(false);
   const category = CATEGORIES.find((item) => item.id === event.category)?.label || event.category || 'Local event';
@@ -56,7 +65,7 @@ function EventCard({ event }) {
       <div className="event-body">
         <span className="event-category">{category}</span>
         <h3>{event.name}</h3>
-        <p><CalendarDays size={13} /> {formatDate(event.date)}{event.time && event.time !== 'Time TBA' ? ` · ${event.time}` : ''}</p>
+        <p><CalendarDays size={13} /> {formatEventDates(event)}</p>
         {event.venue && <p><MapPin size={13} /> {event.venue}</p>}
         {event.description && <p className="live-event-description">{event.description}</p>}
         <div className="event-bottom">
@@ -80,18 +89,21 @@ export default function LiveEvents({ trip }) {
   const [query, setQuery] = useState('');
   const [submittedQuery, setSubmittedQuery] = useState('');
   const [refreshToken, setRefreshToken] = useState(0);
+  const [visibleCount, setVisibleCount] = useState(15);
   const [data, setData] = useState({ events: [], providers: [], message: '' });
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     let active = true;
     setLoading(true);
-    getLiveEvents({ city, startDate, endDate, category, search: submittedQuery })
+    getLiveEvents({ city, startDate, endDate })
       .then((result) => { if (active) setData(result || { events: [], providers: [], message: '' }); })
       .catch(() => { if (active) setData({ events: [], providers: [], message: 'Event sources are temporarily unavailable. Please try Refresh.' }); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [city, startDate, endDate, category, submittedQuery, refreshToken]);
+  }, [city, startDate, endDate, refreshToken]);
+
+  useEffect(() => setVisibleCount(15), [city, startDate, endDate, category, submittedQuery]);
 
   const submitSearch = (event) => {
     event.preventDefault();
@@ -101,7 +113,14 @@ export default function LiveEvents({ trip }) {
     setQuery('');
     setSubmittedQuery('');
   };
-  const providerNames = [...new Set((data.events || []).map((event) => event.source).filter(Boolean))];
+  const filteredEvents = (data.events || []).filter((event) => {
+    const categoryMatches = category === 'all' || event.category === category;
+    const terms = submittedQuery.toLowerCase().trim().split(/\s+/).filter(Boolean);
+    const text = [event.name, event.category, event.venue, event.description, event.source].join(' ').toLowerCase();
+    return categoryMatches && terms.every((term) => text.includes(term));
+  });
+  const visibleEvents = filteredEvents.slice(0, visibleCount);
+  const providerNames = [...new Set(filteredEvents.flatMap((event) => event.sources || [event.source]).filter(Boolean))];
   const unavailableProviders = (data.providers || []).filter((provider) => !provider.ok).map((provider) => provider.name);
   const sourceStatus = loading
     ? 'Checking live event sources…'
@@ -151,7 +170,7 @@ export default function LiveEvents({ trip }) {
       <div className="events-results-heading">
         <div>
           <b>{submittedQuery ? `Events matching “${submittedQuery}”` : `${CATEGORIES.find((item) => item.id === category)?.label || 'Events'} in ${cityName}`}</b>
-          <span>{loading ? 'Checking current listings…' : `${data.events?.length || 0} verified event${data.events?.length === 1 ? '' : 's'} · ${dateLabel}`}</span>
+          <span>{loading ? 'Checking current listings…' : `${filteredEvents.length} event${filteredEvents.length === 1 ? '' : 's'} · ${dateLabel}`}</span>
         </div>
         {!loading && providerNames.length > 0 && <small><CheckCircle2 size={12} /> From {providerNames.join(', ')}</small>}
       </div>
@@ -160,8 +179,16 @@ export default function LiveEvents({ trip }) {
         <div className="events-grid live-event-skeletons" aria-label="Loading events">
           {[0, 1, 2].map((index) => <div className="event-card skeleton-card" key={index}><div /><div className="event-body"><div className="skeleton-line short" /><div className="skeleton-line" /><div className="skeleton-line medium" /></div></div>)}
         </div>
-      ) : data.events?.length ? (
-        <div className="events-grid live-events-grid">{data.events.map((event) => <EventCard key={`${event.id}-${event.date}`} event={event} />)}</div>
+      ) : filteredEvents.length ? (
+        <>
+          <div className="events-grid live-events-grid">{visibleEvents.map((event) => <EventCard key={event.id} event={event} />)}</div>
+          {(filteredEvents.length > 15 || visibleCount > 15) && (
+            <div className="live-events-pagination">
+              {visibleCount < filteredEvents.length && <button type="button" onClick={() => setVisibleCount((count) => Math.min(count + 15, filteredEvents.length))}>View more ({filteredEvents.length - visibleCount} remaining)</button>}
+              {visibleCount > 15 && <button type="button" className="secondary" onClick={() => setVisibleCount(15)}>Show fewer</button>}
+            </div>
+          )}
+        </>
       ) : (
         <div className="event-smart-empty live-events-empty">
           <CalendarDays size={21} />

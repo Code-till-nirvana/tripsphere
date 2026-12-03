@@ -29,6 +29,11 @@
 .live-event-card .event-bottom>a{flex:0 0 auto;min-height:33px;padding:0 10px;border:1px solid #dce7df;border-radius:8px;color:#315e4b;font-size:10px}
 .live-event-card .event-bottom>a:hover{border-color:#9fc4ad;background:#f1f7f2}
 .live-events-note{margin:12px 1px 0;color:#829089;font-size:10px;line-height:1.55}
+.live-events-pagination{display:flex;justify-content:center;gap:9px;margin:20px 0 4px}
+.live-events-pagination button{min-height:40px;padding:0 18px;border:1px solid #1d4e40;border-radius:10px;background:#1d4e40;color:#fff;font:inherit;font-size:12px;font-weight:750;cursor:pointer}
+.live-events-pagination button:hover{background:#143c32}
+.live-events-pagination button.secondary{border-color:#d8e3dc;background:#fff;color:#3d5c4d}
+.live-events-pagination button:focus-visible{outline:3px solid #80c7b4;outline-offset:2px}
 .live-events-empty{justify-content:flex-start;min-height:112px;padding:20px;text-align:left}
 .live-events-empty>svg{flex:0 0 auto;color:#72887b}
 .live-events-empty>div{max-width:680px}
