@@ -1,21 +1,20 @@
-.take-plan-section{--take-plan-ink:#173a31;--take-plan-muted:#667a72}
-.take-plan-content{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(280px,.9fr);align-items:center;gap:clamp(24px,5vw,64px);padding:clamp(22px,3vw,38px);border:1px solid #dce7df;border-radius:22px;background:linear-gradient(112deg,#fff 0%,#fbfdfb 56%,#edf5ef 100%);box-shadow:0 12px 34px rgba(23,58,49,.07)}
+.take-plan-section{--take-plan-ink:var(--trip-ink,#242a27);--take-plan-muted:var(--trip-muted,#66736d)}
+.take-plan-content{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(280px,.85fr);align-items:center;gap:clamp(20px,4vw,44px);padding:clamp(18px,2.2vw,26px);border:1px solid var(--trip-line,#e4e8e2);border-radius:15px;background:#fff;box-shadow:none}
 .take-plan-copy{min-width:0}
-.take-plan-copy .section-kicker{display:flex;align-items:center;gap:7px;margin-bottom:14px;color:#315f4e}
-.take-plan-copy h2{margin:0;color:#202d29;font-size:clamp(25px,3.1vw,36px);font-weight:500;letter-spacing:-.045em;line-height:1.13}
-.take-plan-copy>p{max-width:590px;margin:10px 0 19px;color:var(--take-plan-muted);font-size:14px;line-height:1.65}
-.take-plan-facts{display:flex;align-items:center;gap:10px 20px;flex-wrap:wrap}
-.take-plan-facts span{display:inline-flex;align-items:center;gap:7px;min-width:0;color:#405e52;font-size:11px;font-weight:700;line-height:1.4}
-.take-plan-facts svg{flex:0 0 auto;color:#168875}
-.take-plan-download-card{display:grid;grid-template-columns:54px minmax(0,1fr);align-items:center;gap:12px;padding:17px;border:1px solid #dce8df;border-radius:17px;background:rgba(255,255,255,.94);box-shadow:0 4px 16px rgba(23,58,49,.055)}
-.take-plan-file-icon{display:grid;width:54px;height:54px;place-items:center;border-radius:14px;background:#eaf3ec;color:#245b49}
+.take-plan-copy .section-kicker{display:flex;align-items:center;gap:7px;margin-bottom:8px;color:var(--trip-forest,#244b40)}
+.take-plan-copy h2{margin:4px 0 6px;color:var(--take-plan-ink);font-size:clamp(24px,2.7vw,32px);font-weight:600;letter-spacing:-.03em;line-height:1.15}
+.take-plan-copy>p{max-width:590px;margin:0 0 15px;color:var(--take-plan-muted);font-size:13px;line-height:1.55}
+.take-plan-facts{display:flex;align-items:center;gap:9px 16px;flex-wrap:wrap}
+.take-plan-facts span{display:inline-flex;align-items:center;gap:6px;min-width:0;color:#405e52;font-size:11px;font-weight:700;line-height:1.4}
+.take-plan-facts svg{flex:0 0 auto;color:var(--trip-forest,#244b40)}
+.take-plan-download-card{display:grid;grid-template-columns:46px minmax(0,1fr);align-items:center;gap:11px;padding:14px;border:1px solid var(--trip-line,#e4e8e2);border-radius:13px;background:#f8faf8;box-shadow:none}
+.take-plan-file-icon{display:grid;width:46px;height:46px;place-items:center;border-radius:11px;background:#edf3ee;color:var(--trip-forest,#244b40)}
 .take-plan-file-copy{display:grid;gap:5px;min-width:0}
-.take-plan-file-copy strong{color:#263c33;font-size:14px;line-height:1.3}
-.take-plan-file-copy span{color:#798980;font-size:11px;line-height:1.4}
-.take-plan-download-button{grid-column:1/-1;display:flex;align-items:center;justify-content:center;gap:9px;width:100%;min-height:48px;margin-top:2px;padding:0 15px;border:0;border-radius:11px;background:#174b3d;color:#fff;font:inherit;font-size:13px;font-weight:800;cursor:pointer;transition:background .18s,transform .18s,box-shadow .18s}
-.take-plan-download-button:hover{transform:translateY(-1px);background:#103e32;box-shadow:0 8px 18px rgba(23,75,61,.18)}
+.take-plan-file-copy strong{color:var(--take-plan-ink);font-size:13px;line-height:1.3}
+.take-plan-file-copy span{color:var(--take-plan-muted);font-size:10px;line-height:1.4}
+.take-plan-download-button{grid-column:1/-1;display:flex;align-items:center;justify-content:center;gap:9px;width:100%;min-height:42px;margin-top:1px;padding:0 13px;border:0;border-radius:10px;background:var(--trip-forest,#244b40);color:#fff;font:inherit;font-size:12px;font-weight:750;cursor:pointer;transition:background .18s,box-shadow .18s}
+.take-plan-download-button:hover{background:var(--trip-forest-dark,#1b3b32);box-shadow:0 5px 12px rgba(23,58,49,.12)}
 .take-plan-download-button:focus-visible{outline:3px solid #80c9b4;outline-offset:3px}
 .take-plan-download-button span{padding:3px 6px;border:1px solid rgba(255,255,255,.3);border-radius:5px;color:#d9ede5;font-size:9px;letter-spacing:.08em}
-@media(max-width:720px){.take-plan-content{grid-template-columns:1fr;gap:21px;padding:22px;border-radius:18px}.take-plan-copy .section-kicker{margin-bottom:10px}.take-plan-copy>p{margin:9px 0 15px;font-size:13px}.take-plan-download-card{grid-template-columns:48px minmax(0,1fr);padding:14px}.take-plan-file-icon{width:48px;height:48px}}
-@media(max-width:420px){.take-plan-content{padding:18px}.take-plan-facts{display:grid;grid-template-columns:1fr;gap:9px}.take-plan-download-button{min-height:46px;font-size:12px}}
-
+@media(max-width:720px){.take-plan-content{grid-template-columns:1fr;gap:17px;padding:18px;border-radius:14px}.take-plan-copy .section-kicker{margin-bottom:7px}.take-plan-download-card{grid-template-columns:44px minmax(0,1fr);padding:12px}.take-plan-file-icon{width:44px;height:44px}}
+@media(max-width:420px){.take-plan-content{padding:15px}.take-plan-facts{display:grid;grid-template-columns:1fr;gap:8px}.take-plan-download-button{min-height:42px;font-size:12px}}
