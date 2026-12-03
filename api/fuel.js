@@ -1,83 +1,104 @@
 /* global process */
 
-const API_EXPRESS_URL = 'https://api.apiexpress.in/v1/fuel/price';
+// Public city-price pages; no visitor API key or client-side scraping.
+// Only use a source when its page contains all three city prices and a recent date.
+const SOURCES = [
+  (city) => ({ name: 'FuelPriceToday.in', url: `https://www.fuelpricetoday.in/${slug(city)}/` }),
+  (city, state) => ({ name: 'TimesAuto', url: `https://www.timesauto.net/fuel-price/${slug(state)}/${slug(city)}` }),
+  (city, state) => ({ name: 'Roz Ka Bhav', url: `https://rozkabhav.com/fuel-price-in-${slug(city)}-${slug(state)}/` }),
+];
 
-function validPrice(value, unit) {
-  const amount = Number(value?.price ?? value?.amount ?? value);
-  if (!Number.isFinite(amount) || amount <= 0) return null;
-  return { amount, unit };
+function slug(value = '') {
+  return String(value).normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+    .replace(/&/g, 'and').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 }
 
-function normalizeFuelResponse(data) {
-  const prices = {};
-  for (const type of ['petrol', 'diesel', 'cng']) {
-    const unit = type === 'cng' ? 'per kg' : 'per litre';
-    const value = validPrice(data?.[type] ?? data?.prices?.[type] ?? data?.data?.[type], unit);
-    if (value) prices[type] = value;
+function pageText(html) {
+  return String(html)
+    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&nbsp;|&#160;/gi, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&#8377;|&rupee;/gi, '₹')
+    .replace(/&#x20b9;/gi, '₹')
+    .replace(/\s+/g, ' ');
+}
+
+function priceNear(text, label, unitPattern) {
+  const re = new RegExp(`(?:${label})[\\s\\S]{0,180}?(?:₹|Rs\\.?\\s*)([0-9]{2,3}(?:\\.[0-9]{1,2})?)\\s*(?:${unitPattern})?`, 'i');
+  const match = text.match(re);
+  const amount = Number(match?.[1]);
+  return Number.isFinite(amount) && amount > 0 ? amount : null;
+}
+
+function parseDate(text) {
+  const match = text.match(/(?:Updated|Last updated|As of)\\s*(?:Today at\\s*)?([0-9]{1,2}\\s+[A-Za-z]{3,9}\\s+20[0-9]{2})/i)
+    || text.match(/(20[0-9]{2}-[0-9]{2}-[0-9]{2})/);
+  if (!match) return null;
+  const date = new Date(match[1]);
+  return Number.isNaN(date.getTime()) ? null : date.toISOString();
+}
+
+function isRecent(updatedAt) {
+  if (!updatedAt) return false;
+  const age = Date.now() - new Date(updatedAt).getTime();
+  return age >= -6 * 60 * 60 * 1000 && age <= 48 * 60 * 60 * 1000;
+}
+
+async function readSource(source) {
+  const response = await fetch(source.url, {
+    headers: { Accept: 'text/html,application/xhtml+xml', 'User-Agent': 'Mozilla/5.0 (compatible; TripSphereFuelPrice/1.0)' },
+    signal: AbortSignal.timeout(9000),
+  });
+  if (!response.ok) throw new Error(`${source.name} HTTP ${response.status}`);
+  const text = pageText(await response.text());
+  const petrol = priceNear(text, 'Petrol', '(?:per\\s*lit(?:re|er)|/\\s*l(?:tr)?|₹\\s*/\\s*l)?');
+  const diesel = priceNear(text, 'Diesel', '(?:per\\s*lit(?:re|er)|/\\s*l(?:tr)?|₹\\s*/\\s*l)?');
+  const cng = priceNear(text, 'CNG', '(?:per\\s*kg|/\\s*kg)?');
+  const updatedAt = parseDate(text);
+  if (!petrol || !diesel || !cng || !updatedAt || !isRecent(updatedAt)) {
+    throw new Error(`${source.name} did not return a complete, recent city price set`);
   }
-  return prices;
+  return {
+    available: true,
+    prices: {
+      petrol: { amount: petrol, unit: 'per litre' },
+      diesel: { amount: diesel, unit: 'per litre' },
+      cng: { amount: cng, unit: 'per kg' },
+    },
+    source: source.name,
+    sourceUrl: source.url,
+    updatedAt,
+  };
 }
 
 export default async function handler(req, res) {
   const requested = String(req.query?.city || '').trim();
-  if (!requested) {
-    return res.status(400).json({ available: false, prices: {}, reason: 'Choose an origin city to check fuel prices.' });
-  }
+  const state = String(req.query?.state || '').trim();
+  if (!requested) return res.status(400).json({ available: false, prices: {}, reason: 'Choose an origin city to check fuel prices.' });
 
   const city = requested.split(',')[0].trim();
-  const state = String(req.query?.state || requested.split(',')[1] || '').trim();
-  const apiKey = process.env.API_EXPRESS_FUEL_API_KEY;
-
-  if (!apiKey) {
-    return res.status(200).json({
-      available: false, city, prices: {}, source: '', updatedAt: null,
-      reason: 'Fuel price provider is not connected yet. Add the API Express key in Netlify to enable automatic petrol, diesel and CNG prices.',
-      setupRequired: true,
-    });
-  }
-
-  try {
-    const url = new URL(API_EXPRESS_URL);
-    url.searchParams.set('city', city);
-    if (state) url.searchParams.set('state', state);
-
-    const response = await fetch(url, {
-      method: 'GET',
-      headers: { Accept: 'application/json', Authorization: `Bearer ${apiKey}` },
-      signal: AbortSignal.timeout(10000),
-    });
-
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok || data?.status === 'error' || data?.status === 'failed') {
-      const message = data?.message || data?.error || `Fuel provider returned HTTP ${response.status}`;
-      console.error('API Express fuel lookup failed:', message);
+  const resolvedState = state || requested.split(',')[1]?.trim() || '';
+  const errors = [];
+  for (const buildSource of SOURCES) {
+    const source = buildSource(city, resolvedState);
+    try {
+      const result = await readSource(source);
       return res.status(200).json({
-        available: false, city, prices: {}, source: '', updatedAt: null,
-        reason: response.status === 401 || response.status === 403
-          ? 'Fuel provider rejected the API key. Check API_EXPRESS_FUEL_API_KEY in Netlify.'
-          : 'Fuel provider could not return prices right now. Please try again shortly.',
+        ...result, city, state: resolvedState,
+        reason: '', fetchedAt: new Date().toISOString(),
       });
+    } catch (error) {
+      errors.push(`${source.name}: ${error?.message || 'unavailable'}`);
+      console.warn('Fuel source unavailable:', errors.at(-1));
     }
-
-    const prices = normalizeFuelResponse(data);
-    const hasPrices = Object.keys(prices).length > 0;
-    return res.status(200).json({
-      available: hasPrices,
-      city: data.city || city,
-      locationType: 'city',
-      prices,
-      source: data.source || 'API Express',
-      updatedAt: data.updated || data.updated_at || data.updatedAt || null,
-      reason: hasPrices
-        ? (prices.cng ? '' : 'CNG price is not available for this city.')
-        : 'The provider returned no fuel prices for this city. Try a nearby major city.',
-      setupRequired: false,
-    });
-  } catch (error) {
-    console.error('Fuel price lookup request failed:', error?.message || error);
-    return res.status(200).json({
-      available: false, city, prices: {}, source: '', updatedAt: null,
-      reason: 'Fuel price provider could not be reached. Please try again shortly.',
-    });
   }
+
+  return res.status(200).json({
+    available: false, city, state: resolvedState, prices: {},
+    source: '', sourceUrl: '', updatedAt: null,
+    reason: 'No source returned a complete, recently dated petrol, diesel and CNG price set for this city. Try again later.',
+    diagnostics: process.env.NODE_ENV === 'development' ? errors : undefined,
+  });
 }
