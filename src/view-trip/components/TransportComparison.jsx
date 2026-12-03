@@ -159,11 +159,14 @@ function BusResult({ bus, travellers, selected, onSelect }) {
 }
 
 function TrainResult({ train, selected, selectedClass, onSelect, date }) {
-  const fare = train.classes?.find((item) => String(item.class || item.code).toUpperCase() === selectedClass)?.fare;
+  const inventory = train.classes?.find((item) => String(item.class || item.code).toUpperCase() === selectedClass);
+  const fare = inventory?.fare;
+  const availability = inventory?.availabilityText || inventory?.status;
+  const updated = inventory?.lastUpdatedAt ? new Date(inventory.lastUpdatedAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }) : '';
   return <button type="button" className={`stc-result-row ${selected ? 'selected' : ''}`} aria-pressed={selected} onClick={onSelect}>
     <span className="stc-result-primary"><b>{train.trainNumber ? `${train.trainNumber} · ` : ''}{train.trainName}</b><small>{train.departureStation || 'Origin station'} {train.departure || ''} → {train.arrivalStation || 'Destination station'} {train.arrival || ''}</small></span>
     <span><small>Scheduled segment</small><b>{formatTravelDuration(durationMinutes(train.duration))}</b></span>
-    <span><small>{selectedClass} fare</small><b>{Number.isFinite(Number(fare)) && Number(fare) > 0 ? money(fare) : 'Not returned'}</b></span>
+    <span><small>{selectedClass} fare · {availability || 'Availability not returned'}</small><b>{Number.isFinite(Number(fare)) && Number(fare) > 0 ? money(fare) : 'Not returned'}</b>{updated && <small>Provider updated {updated} IST</small>}</span>
     <span className="stc-row-action">{selected ? <><Check size={15}/> Selected</> : date}</span>
   </button>;
 }
