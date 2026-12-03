@@ -248,7 +248,7 @@ export default function TransportComparison({ trip }) {
         getLiveTrains({ from: trainFrom, to: trainTo, date, trainClass: selectedClasses[direction] }),
         searchBuses({ origin: cityName(from), destination: cityName(to), date, busType: busFilter }),
         searchFlights({ origin: cityName(from), destination: cityName(to), date, returnDate: roundTrip ? (direction === 'outbound' ? returnDate : departureDate) : '' }),
-        getFuelPrices(cityName(from))
+        getFuelPrices(from.label || cityName(from))
       ]);
       const road = roadResult.status === 'fulfilled' ? roadResult.value : { available: false, reason: roadResult.reason?.message || 'Road route unavailable.' };
       const routes = road?.routes || [];
