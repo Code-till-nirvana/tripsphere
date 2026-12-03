@@ -18,6 +18,26 @@
   status = 200
 
 [[redirects]]
+  from = "/api/buses"
+  to = "/.netlify/functions/buses"
+  status = 200
+
+[[redirects]]
+  from = "/api/fuel"
+  to = "/.netlify/functions/fuel"
+  status = 200
+
+[[redirects]]
+  from = "/api/tolls"
+  to = "/.netlify/functions/tolls"
+  status = 200
+
+[[redirects]]
+  from = "/api/flights"
+  to = "/.netlify/functions/flights"
+  status = 200
+
+[[redirects]]
   from = "/*"
   to = "/index.html"
   status = 200

@@ -28,6 +28,16 @@ export async function getLiveTrains({ from, to, date }) {
   }
 }
 
+export async function searchRailStations(query, { signal } = {}) {
+  if (String(query || '').trim().length < 2) return { stations: [] };
+  try {
+    const response = await axios.get('/api/trains', { params: { action: 'stations', q: query }, timeout: 6500, signal });
+    return response.data;
+  } catch (error) {
+    return { stations: [], error: error?.response?.data?.error || 'Station lookup is unavailable.' };
+  }
+}
+
 export async function getRoadRoute({ fromCoords, toCoords }) {
   const fromLat = Number(fromCoords?.lat), fromLng = Number(fromCoords?.lng);
   const toLat = Number(toCoords?.lat), toLng = Number(toCoords?.lng);
@@ -93,3 +103,4 @@ export function buildHotelComparisons(hotels=[]) {
     .slice(0,4)
     .map((hotel) => ({ ...hotel, bestRate: hotel.bestRate || hotel.price || '' }));
 }
+

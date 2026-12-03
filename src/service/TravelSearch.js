@@ -92,3 +92,4 @@ export function buildProviderSearchUrl(provider, from, to, date, busType = 'Any'
   }
   return 'https://www.irctc.co.in/nget/train-search';
 }
+

@@ -1,236 +1,509 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 /* eslint-disable react/prop-types */
 import {
-  ArrowLeftRight, BusFront, CarFront, Check, Clock3, Copy, ExternalLink,
-  Plane, RefreshCw, Route, TrainFront, Users
+  ArrowDownUp, ArrowLeftRight, BusFront, CalendarDays, CarFront, Check,
+  ExternalLink, Fuel, MapPin, Plane, RefreshCw, Route, TrainFront, Users, Wallet
 } from 'lucide-react';
 import GoogleAddressAutocomplete from '@/components/custom/GoogleAddressAutocomplete';
-import { buildProviderSearchUrl, getLiveTrains, getRoadRoute } from '@/service/TravelApi';
-import { buildComparisonOptions, estimateVehicleCost, formatTravelDuration, rankTravelOptions } from '@/service/TravelComparison';
-import { addCalendarDays, formatIndiaCalendarDate, formatRailSearchDetails, getIndiaCalendarDate, normalizeCalendarDate } from '@/service/TravelSearch';
+import { buildProviderSearchUrl, getLiveTrains, getRoadRoute, searchRailStations } from '@/service/TravelApi';
+import { addCalendarDays, formatIndiaCalendarDate, getIndiaCalendarDate, normalizeCalendarDate } from '@/service/TravelSearch';
+import { calculateRoundTripCost, estimateVehicleCost, formatTravelDuration, rankCompleteRoundTrips, VEHICLE_PROFILES } from '@/service/TravelComparison';
+import { getFuelPrices, fuelPriceForVehicle } from '@/service/FuelPriceService';
+import { getTollQuote } from '@/service/TollCalculationService';
+import { searchBuses } from '@/service/BusSearchService';
+import { searchFlights } from '@/service/FlightSearchService';
+import './TransportComparison.css';
 
-const TRAIN_CLASSES = ['1A', '2A', '3A', 'SL', '3E'];
+const MODES = [
+  { id: 'car', title: 'Private car', subtitle: 'Road route and running cost', Icon: CarFront },
+  { id: 'bus', title: 'Bus', subtitle: 'Operator inventory and fares', Icon: BusFront },
+  { id: 'train', title: 'Train', subtitle: 'Date matched schedules', Icon: TrainFront },
+  { id: 'flight', title: 'Flight', subtitle: 'Airline search and fares', Icon: Plane }
+];
+const TRAIN_CLASSES = ['1A', '2A', '3A', '3E', 'SL'];
 const BUS_TYPES = ['Any type', 'AC Sleeper', 'Non-AC Sleeper', 'AC Seater', 'Volvo / Premium AC'];
-const VEHICLES = {
-  petrol: { efficiencyLabel: 'Efficiency (km/l)', priceLabel: 'Fuel price (₹/litre)' },
-  diesel: { efficiencyLabel: 'Efficiency (km/l)', priceLabel: 'Fuel price (₹/litre)' },
-  cng: { efficiencyLabel: 'Efficiency (km/kg)', priceLabel: 'CNG price (₹/kg)' },
-  electric: { efficiencyLabel: 'Consumption (kWh/100 km)', priceLabel: 'Electricity price (₹/kWh)' }
-};
-const travellerCount = (value) => {
-  const match = String(value?.label || value || '').match(/\d+/);
-  return Math.max(1, Number(match?.[0]) || 1);
-};
-const placeFromTrip = (value) => value ? {
-  label: value.label || value.city || '', city: value.city || value.label?.split(',')[0] || '',
-  country: value.country || '', location: value.location || null
-} : { label: '', city: '', location: null };
-const updateTypedPlace = (label) => ({ label, city: label.split(',')[0].trim(), location: null });
+const DIRECTION_NAMES = { outbound: 'Outbound', return: 'Return' };
 const preferenceKey = (trip) => `tripsphere:smart-comparison:${trip?.id || 'new'}`;
-const tripDate = (value) => /^\d{4}-\d{2}-\d{2}/.test(String(value || '')) ? String(value).slice(0, 10) : getIndiaCalendarDate();
-const readPreferences = (trip) => {
-  try { return JSON.parse(localStorage.getItem(preferenceKey(trip)) || '{}'); } catch { return {}; }
-};
-const officialRailUrl = 'https://www.irctc.co.in/nget/train-search';
-const inr = (value) => `₹${Math.round(value).toLocaleString('en-IN')}`;
+const readPreferences = (trip) => { try { return JSON.parse(localStorage.getItem(preferenceKey(trip)) || '{}'); } catch { return {}; } };
+const cityName = (place) => String(place?.city || place?.label || place || '').split(',')[0].trim();
+const cityValue = (value) => value ? { label: value.label || value.city || '', city: value.city || value.label?.split(',')[0] || '', country: value.country || '', location: value.location || null } : { label: '', city: '', location: null };
+const typedPlace = (label) => ({ label, city: label.split(',')[0].trim(), location: null });
+const travellerCount = (value) => Math.max(1, Number(String(value?.label || value || '').match(/\d+/)?.[0]) || 1);
+const money = (value) => Number.isFinite(Number(value)) ? `₹${Math.round(value).toLocaleString('en-IN')}` : 'Unavailable';
+const routeData = (result, index = 0) => result?.road?.routes?.[index] || result?.road?.routes?.[0] || null;
+const railBookingUrl = (from, to, date, trainClass) => buildProviderSearchUrl('redrail', from, to, date, trainClass);
+const modeMeta = (mode) => MODES.find((item) => item.id === mode) || MODES[0];
 
-function Recommendation({ title, result, emptyText, featured = false }) {
-  return <article className={'comparison-recommendation' + (featured ? ' featured' : '')}>
-    <span className="comparison-recommendation-label">{title}</span>
-    {result?.option ? <><b>{result.option.name}</b><span>{result.reason}</span></> : <span>{emptyText}</span>}
-  </article>;
+function Metric({ label, value, note }) {
+  return <div className="stc-metric"><span>{label}</span><b>{value}</b>{note && <small>{note}</small>}</div>;
 }
 
-function OptionCard({ option, tags, travellers, vehicle }) {
-  const Icon = option.mode === 'Train' ? TrainFront : option.mode === 'Bus' ? BusFront : option.mode === 'Flight' ? Plane : CarFront;
-  const train = option.mode === 'Train';
-  const car = option.mode === 'Car / self-drive';
-  const externalSearch = option.mode === 'Bus' || option.mode === 'Flight';
-  return <article className="comparison-option">
-    <div className="comparison-option-top">
-      <span className="comparison-option-icon"><Icon size={18}/></span>
-      <div className="comparison-option-heading"><h3>{option.name}</h3></div>
-      <span className="comparison-confidence">{train ? 'Unverified third-party schedule' : externalSearch ? 'External provider search only' : 'OSRM road estimate'}</span>
-    </div>
-    {tags.length > 0 && <div className="comparison-tags">{tags.map((tag) => <span key={tag}><Check size={12}/>{tag}</span>)}</div>}
-    <div className="comparison-metrics">
-      <div><small>{train ? 'Scheduled segment' : 'Estimated driving time'}</small><b>{formatTravelDuration(option.durationMinutes)}</b></div>
-      <div><small>{train ? `Fare / traveller · ${option.selectedClass}` : externalSearch ? 'Price / traveller' : 'Fuel / energy / traveller'}</small><b>{option.perTraveller == null ? (externalSearch ? 'Search provider' : train ? 'Fare unavailable' : 'Enter estimate') : `${option.costIsComplete ? '' : '~'}${inr(option.perTraveller)}`}</b></div>
-      <div><small>{train ? `Fare total · ${travellers} travellers` : externalSearch ? 'Group total' : 'Fuel / energy total'}</small><b>{option.totalCost == null ? (externalSearch ? 'Not returned' : train ? 'Fare unavailable' : 'Enter estimate') : `${option.costIsComplete ? '' : '~'}${inr(option.totalCost)}`}</b></div>
-      <div><small>{train || externalSearch ? 'Availability' : 'Distance'}</small><b>{train || externalSearch ? (train ? option.availability : 'Check provider') : `${option.distanceKm.toLocaleString(undefined, { maximumFractionDigits: 1 })} km`}</b></div>
-    </div>
-    {train && <div className="comparison-route-meta"><span><Clock3 size={13}/>{option.departureStation || `${option.departureCity} (station not returned)`} · {option.departure || 'Time unavailable'} → {option.arrivalStation || `${option.arrivalCity} (station not returned)`} · {option.arrival || 'Time unavailable'}</span></div>}
-    {car && <details className="comparison-cost-breakdown comparison-car-cost"><summary>Set vehicle use and see one road cost estimate</summary><div className="comparison-car-fields">
-      <label>Vehicle<select value={vehicle.vehicleType} onChange={(event) => vehicle.setVehicleType(event.target.value)}><option value="petrol">Petrol</option><option value="diesel">Diesel</option><option value="cng">CNG</option><option value="electric">Electric</option></select></label>
-      <label>{vehicle.prefs.efficiencyLabel}<input type="number" min="0.01" step="any" value={vehicle.efficiency} onChange={(event) => vehicle.setEfficiency(event.target.value)} placeholder={vehicle.vehicleType === 'electric' ? 'e.g. 15' : 'Enter vehicle value'}/></label>
-      <label>{vehicle.prefs.priceLabel}<input type="number" min="0.01" step="any" value={vehicle.energyPrice} onChange={(event) => vehicle.setEnergyPrice(event.target.value)} placeholder="Enter current local price"/></label>
-      {option.vehicleEstimate && <p>Estimated fuel / energy: <b>{inr(option.vehicleEstimate.totalCost)}</b> · {inr(option.vehicleEstimate.perTraveller)} per traveller. Tolls and parking are excluded.</p>}
-    </div></details>}
-    <p className="comparison-option-note">{option.costLabel}. {option.scopeNote}</p>
-    {option.bookingUrl && <a className="small-btn comparison-book-link" href={option.bookingUrl} target="_blank" rel="noreferrer">{train ? 'Check train options' : externalSearch ? `Search ${option.mode.toLowerCase()} prices` : 'Open road directions'} <ExternalLink size={13}/></a>}
-  </article>;
+function StationPicker({ id, label, city, value, onChange }) {
+  const [query, setQuery] = useState(value?.name || cityName(city));
+  const [items, setItems] = useState([]);
+  const [open, setOpen] = useState(false);
+  const searchController = useRef(null);
+  useEffect(() => { setQuery(value?.name || cityName(city)); }, [city, value?.name]);
+  useEffect(() => {
+    const term = query.trim();
+    if (term.length < 2 || (value?.name === term && value?.code)) { setItems([]); return undefined; }
+    const timer = window.setTimeout(async () => {
+      searchController.current?.abort();
+      const controller = new AbortController();
+      searchController.current = controller;
+      const result = await searchRailStations(term, { signal: controller.signal });
+      if (!controller.signal.aborted) setItems(result.stations || []);
+    }, 220);
+    return () => window.clearTimeout(timer);
+  }, [query, value?.name, value?.code]);
+  return <div className="stc-station-field">
+    <label htmlFor={id}>{label}</label>
+    <input id={id} value={query} autoComplete="off" onFocus={() => setOpen(true)} onBlur={() => window.setTimeout(() => setOpen(false), 150)} onChange={(event) => { setQuery(event.target.value); onChange({ name: event.target.value, code: '' }); setOpen(true); }} placeholder={`${cityName(city)} station`} />
+    {open && items.length > 0 && <div className="stc-station-list" role="listbox">{items.map((station) => <button type="button" key={station.code} onMouseDown={(event) => event.preventDefault()} onClick={() => { setQuery(`${station.name} (${station.code})`); onChange({ name: station.name, code: station.code }); setItems([]); setOpen(false); }}><span>{station.name}</span><b>{station.code}</b></button>)}</div>}
+    <small>{value?.code ? `Station code ${value.code}` : 'Choose a railway station from suggestions, or use the city default.'}</small>
+  </div>;
+}
+
+function RouteSketch({ route, from, to }) {
+  const source = route?.geometry?.coordinates;
+  if (!Array.isArray(source) || source.length < 2) return <div className="stc-route-map stc-route-map-empty"><MapPin size={22}/><span>Select matching cities to see the calculated road trace.</span></div>;
+  const stride = Math.max(1, Math.ceil(source.length / 180));
+  const coords = source.filter((_, index) => index % stride === 0);
+  if (coords.at(-1) !== source.at(-1)) coords.push(source.at(-1));
+  const lngs = coords.map((point) => Number(point[0]));
+  const lats = coords.map((point) => Number(point[1]));
+  const minLng = Math.min(...lngs), maxLng = Math.max(...lngs), minLat = Math.min(...lats), maxLat = Math.max(...lats);
+  const width = maxLng - minLng || 1, height = maxLat - minLat || 1;
+  const points = coords.map(([lng, lat]) => [20 + ((lng - minLng) / width) * 760, 18 + ((maxLat - lat) / height) * 154]);
+  const path = points.map(([x, y], index) => `${index ? 'L' : 'M'}${x.toFixed(1)},${y.toFixed(1)}`).join(' ');
+  return <div className="stc-route-map" role="img" aria-label={`OSRM road route trace from ${from} to ${to}`}>
+    <div className="stc-map-label"><span><MapPin size={13}/> {from}</span><ArrowLeftRight size={15}/><span><MapPin size={13}/> {to}</span></div>
+    <svg viewBox="0 0 800 190" preserveAspectRatio="none" aria-hidden="true"><path className="stc-route-shadow" d={path}/><path className="stc-route-line" d={path}/><circle cx={points[0][0]} cy={points[0][1]} r="6"/><circle cx={points.at(-1)[0]} cy={points.at(-1)[1]} r="6"/></svg>
+    <small>Route geometry from OSRM · stylized trace, not a turn-by-turn navigation map</small>
+  </div>;
+}
+
+function loadLeaflet() {
+  return new Promise((resolve, reject) => {
+    if (window.L) return resolve(window.L);
+    if (!document.querySelector('link[data-tripsphere-leaflet]')) {
+      const link = document.createElement('link');
+      link.rel = 'stylesheet';
+      link.href = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';
+      link.dataset.tripsphereLeaflet = 'true';
+      document.head.appendChild(link);
+    }
+    const existing = document.querySelector('script[data-tripsphere-leaflet]');
+    if (existing) {
+      existing.addEventListener('load', () => resolve(window.L), { once: true });
+      existing.addEventListener('error', reject, { once: true });
+      return;
+    }
+    const script = document.createElement('script');
+    script.src = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
+    script.async = true;
+    script.dataset.tripsphereLeaflet = 'true';
+    script.onload = () => resolve(window.L);
+    script.onerror = reject;
+    document.head.appendChild(script);
+  });
+}
+
+function RoadRouteMap({ route, from, to }) {
+  const element = useRef(null);
+  const [error, setError] = useState(false);
+  useEffect(() => {
+    const coordinates = route?.geometry?.coordinates;
+    if (!Array.isArray(coordinates) || coordinates.length < 2 || !element.current) return undefined;
+    let active = true;
+    let map;
+    loadLeaflet().then((L) => {
+      if (!active || !element.current) return;
+      map = L.map(element.current, { scrollWheelZoom: false, zoomControl: true, attributionControl: true });
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18, attribution: '© OpenStreetMap contributors' }).addTo(map);
+      const line = L.geoJSON({ type: 'LineString', coordinates }, { style: { color: '#078570', weight: 5, opacity: 0.88 } }).addTo(map);
+      const bounds = line.getBounds();
+      map.fitBounds(bounds, { padding: [24, 24] });
+      const points = [bounds.getSouthWest(), bounds.getNorthEast()];
+      L.circleMarker(points[0], { radius: 7, color: '#fff', weight: 3, fillColor: '#17483d', fillOpacity: 1 }).addTo(map).bindPopup(from);
+      L.circleMarker(points[1], { radius: 7, color: '#fff', weight: 3, fillColor: '#078570', fillOpacity: 1 }).addTo(map).bindPopup(to);
+      window.setTimeout(() => map?.invalidateSize(), 0);
+    }).catch(() => { if (active) setError(true); });
+    return () => { active = false; map?.remove(); };
+  }, [route, from, to]);
+  if (error) return <RouteSketch route={route} from={from} to={to}/>;
+  if (!route?.geometry?.coordinates?.length) return <RouteSketch route={route} from={from} to={to}/>;
+  return <div className="stc-road-map-wrap"><div ref={element} className="stc-road-map" role="img" aria-label={`OpenStreetMap road route from ${from} to ${to}`}/><small>OSRM route · © OpenStreetMap contributors</small></div>;
+}
+
+const durationMinutes = (value) => {
+  if (Number.isFinite(Number(value)) && String(value).trim()) return Number(value);
+  const text = String(value || '').toLowerCase();
+  const hours = text.match(/(\d+(?:\.\d+)?)\s*h/);
+  const minutes = text.match(/(\d+(?:\.\d+)?)\s*m/);
+  if (hours || minutes) return Number(hours?.[1] || 0) * 60 + Number(minutes?.[1] || 0);
+  return null;
+};
+
+function Recommendation({ label, option, empty, detail }) {
+  return <article className="stc-recommendation"><span>{label}</span>{option ? <><b>{option.title}</b><small>{detail(option)}</small></> : <small>{empty}</small>}</article>;
+}
+
+function BusResult({ bus, travellers, selected, onSelect }) {
+  return <button type="button" className={`stc-result-row ${selected ? 'selected' : ''}`} aria-pressed={selected} onClick={onSelect}>
+    <span className="stc-result-primary"><b>{bus.operator}</b><small>{bus.busType || 'Bus service'} · {bus.departure || 'Departure unavailable'} → {bus.arrival || 'Arrival unavailable'}</small></span>
+    <span><small>Duration</small><b>{formatTravelDuration(bus.durationMinutes)}</b></span>
+    <span><small>Fare · {travellers} traveller{travellers === 1 ? '' : 's'}</small><b>{Number.isFinite(bus.fare) && bus.fare > 0 ? money(bus.fare * travellers) : 'Not returned'}</b></span>
+    <span className="stc-row-action">{selected ? <><Check size={15}/> Selected</> : 'Select option'}</span>
+  </button>;
+}
+
+function TrainResult({ train, selected, selectedClass, onSelect, date }) {
+  const fare = train.classes?.find((item) => String(item.class || item.code).toUpperCase() === selectedClass)?.fare;
+  return <button type="button" className={`stc-result-row ${selected ? 'selected' : ''}`} aria-pressed={selected} onClick={onSelect}>
+    <span className="stc-result-primary"><b>{train.trainNumber ? `${train.trainNumber} · ` : ''}{train.trainName}</b><small>{train.departureStation || 'Origin station'} {train.departure || ''} → {train.arrivalStation || 'Destination station'} {train.arrival || ''}</small></span>
+    <span><small>Scheduled segment</small><b>{formatTravelDuration(durationMinutes(train.duration))}</b></span>
+    <span><small>{selectedClass} fare</small><b>{Number.isFinite(Number(fare)) && Number(fare) > 0 ? money(fare) : 'Not returned'}</b></span>
+    <span className="stc-row-action">{selected ? <><Check size={15}/> Selected</> : date}</span>
+  </button>;
+}
+
+function FlightResult({ flight, travellers, selected, onSelect }) {
+  return <button type="button" className={`stc-result-row ${selected ? 'selected' : ''}`} aria-pressed={selected} onClick={onSelect}>
+    <span className="stc-result-primary"><b>{flight.airline} {flight.flightNumber}</b><small>{flight.departure || 'Departure unavailable'} → {flight.arrival || 'Arrival unavailable'} · {flight.stops == null ? 'Stops not returned' : flight.stops ? `${flight.stops} stop(s)` : 'Nonstop'}</small></span>
+    <span><small>Duration</small><b>{formatTravelDuration(flight.durationMinutes)}</b></span>
+    <span><small>Fare · {travellers} traveller{travellers === 1 ? '' : 's'}</small><b>{Number.isFinite(flight.price) && flight.price > 0 ? money(flight.price * travellers) : 'Not returned'}</b></span>
+    <span className="stc-row-action">{selected ? <><Check size={15}/> Selected</> : 'Select option'}</span>
+  </button>;
 }
 
 export default function TransportComparison({ trip }) {
   const selection = trip?.userSelection || {};
-  const saved = readPreferences(trip);
-  const [origin, setOrigin] = useState(() => saved.origin || placeFromTrip(selection.origin));
-  const [destination, setDestination] = useState(() => saved.destination || placeFromTrip(selection.location));
-  const [journey, setJourney] = useState(() => saved.journey || 'outbound');
-  const [date, setDate] = useState(() => normalizeCalendarDate(saved.date || tripDate(selection.startDate)));
-  const [travellers, setTravellers] = useState(() => Number(saved.travellers) || travellerCount(selection.traveler));
-  const [selectedClass, setSelectedClass] = useState(() => saved.selectedClass || 'SL');
-  const [busType, setBusType] = useState(() => saved.busType || 'Any type');
-  const [vehicleType, setVehicleType] = useState(() => saved.vehicleType || 'petrol');
-  const [efficiency, setEfficiency] = useState(() => saved.efficiency || '');
-  const [energyPrice, setEnergyPrice] = useState(() => saved.energyPrice || '');
+  const initial = readPreferences(trip);
+  const [origin, setOrigin] = useState(() => initial.origin || cityValue(selection.origin));
+  const [destination, setDestination] = useState(() => initial.destination || cityValue(selection.location));
+  const [departureDate, setDepartureDate] = useState(() => normalizeCalendarDate(initial.departureDate || selection.startDate || getIndiaCalendarDate()));
+  const [returnDate, setReturnDate] = useState(() => normalizeCalendarDate(initial.returnDate || addCalendarDays(selection.startDate || getIndiaCalendarDate(), Math.max(1, Number(selection.noOfDays || 2) - 1))));
+  const [roundTrip, setRoundTrip] = useState(() => Boolean(initial.roundTrip));
+  const [travellers, setTravellers] = useState(() => Number(initial.travellers) || travellerCount(selection.traveler));
+  const [activeDirection, setActiveDirection] = useState('outbound');
+  const [activeMode, setActiveMode] = useState('car');
+  const [selectedModes, setSelectedModes] = useState(() => initial.selectedModes || { outbound: 'car', return: 'car' });
+  const [selectedClasses, setSelectedClasses] = useState(() => initial.selectedClasses || { outbound: 'SL', return: 'SL' });
+  const [selectedBus, setSelectedBus] = useState(() => initial.selectedBus || { outbound: '', return: '' });
+  const [selectedTrain, setSelectedTrain] = useState(() => initial.selectedTrain || { outbound: '', return: '' });
+  const [selectedFlight, setSelectedFlight] = useState(() => initial.selectedFlight || { outbound: '', return: '' });
+  const [stationFrom, setStationFrom] = useState(() => initial.stationFrom || { name: '', code: '' });
+  const [stationTo, setStationTo] = useState(() => initial.stationTo || { name: '', code: '' });
+  const [vehicleType, setVehicleType] = useState(() => initial.vehicleType || 'petrol');
+  const [efficiencies, setEfficiencies] = useState(() => initial.efficiencies || Object.fromEntries(Object.entries(VEHICLE_PROFILES).map(([key, profile]) => [key, String(profile.efficiency)])));
+  const [manualPrices, setManualPrices] = useState(() => initial.manualPrices || {});
+  const [extraCosts, setExtraCosts] = useState(() => initial.extraCosts || { outbound: '', return: '' });
+  const [legResults, setLegResults] = useState({ outbound: null, return: null });
+  const [routeChoices, setRouteChoices] = useState({ outbound: 0, return: 0 });
   const [loading, setLoading] = useState(false);
-  const [railCopyMessage, setRailCopyMessage] = useState('');
-  const [result, setResult] = useState(null);
-  const requestVersion = useRef(0);
-  const [sort, setSort] = useState(() => saved.sort || 'recommended');
-  const [modeFilter, setModeFilter] = useState(() => saved.modeFilter || 'all');
+  const [searchError, setSearchError] = useState('');
+  const [sort, setSort] = useState('recommended');
+  const [busFilter, setBusFilter] = useState(() => initial.busFilter || 'Any type');
+  const requestId = useRef(0);
+  const tollRequestId = useRef(0);
 
   useEffect(() => {
-    const preferences = readPreferences(trip);
-    requestVersion.current += 1;
+    try { localStorage.setItem(preferenceKey(trip), JSON.stringify({ origin, destination, departureDate, returnDate, roundTrip, travellers, selectedModes, selectedClasses, busFilter, selectedBus, selectedTrain, selectedFlight, stationFrom, stationTo, vehicleType, efficiencies, manualPrices, extraCosts })); } catch { /* Local preferences are optional. */ }
+  }, [trip?.id, origin, destination, departureDate, returnDate, roundTrip, travellers, selectedModes, selectedClasses, busFilter, selectedBus, selectedTrain, selectedFlight, stationFrom, stationTo, vehicleType, efficiencies, manualPrices, extraCosts]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const directions = roundTrip ? ['outbound', 'return'] : ['outbound'];
+  const legContext = (direction) => direction === 'outbound'
+    ? { from: origin, to: destination, date: departureDate }
+    : { from: destination, to: origin, date: returnDate };
+  const context = legContext(activeDirection);
+  const invalidateSearch = () => {
+    requestId.current += 1;
     setLoading(false);
-    setOrigin(preferences.origin || placeFromTrip(selection.origin));
-    setDestination(preferences.destination || placeFromTrip(selection.location));
-    setJourney(preferences.journey || 'outbound');
-    setDate(normalizeCalendarDate(preferences.date || tripDate(selection.startDate)));
-    setTravellers(Number(preferences.travellers) || travellerCount(selection.traveler));
-    setSelectedClass(preferences.selectedClass || 'SL');
-    setBusType(preferences.busType || 'Any type');
-    setVehicleType(preferences.vehicleType || 'petrol');
-    setEfficiency(preferences.efficiency || '');
-    setEnergyPrice(preferences.energyPrice || '');
-    setSort(preferences.sort || 'recommended');
-    setModeFilter(preferences.modeFilter || 'all');
-    setResult(null);
-    // Saved trip context is the reset boundary; preference values are read by trip ID.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [trip?.id]);
-
-  useEffect(() => {
-    try { localStorage.setItem(preferenceKey(trip), JSON.stringify({ origin, destination, journey, date, travellers, selectedClass, busType, vehicleType, efficiency, energyPrice, sort, modeFilter })); } catch { /* Private browsing can block storage. */ }
-  }, [trip, origin, destination, journey, date, travellers, selectedClass, busType, vehicleType, efficiency, energyPrice, sort, modeFilter]);
-
-  const flightSearchUrl = useMemo(() => buildProviderSearchUrl('flight', origin.label, destination.label, date), [origin.label, destination.label, date]);
-  const busSearchUrl = useMemo(() => buildProviderSearchUrl('bus', origin.label, destination.label, date, busType), [origin.label, destination.label, date, busType]);
-  const redRailSearchUrl = useMemo(() => buildProviderSearchUrl('redrail', origin.label, destination.label, date, selectedClass), [origin.label, destination.label, date, selectedClass]);
-  const road = result?.road || null;
-  const routeDistanceKm = Number(road?.routes?.[0]?.distance) / 1000;
-  const vehicleEstimate = useMemo(() => estimateVehicleCost({ distanceKm: routeDistanceKm, vehicleType, efficiency, energyPrice, travellers }), [routeDistanceKm, vehicleType, efficiency, energyPrice, travellers]);
-  const trains = useMemo(() => result?.trains || [], [result?.trains]);
-  const options = useMemo(() => buildComparisonOptions({
-    route: road, trains, travellers, bookingUrl: redRailSearchUrl, roadUrl: result?.roadUrl || '',
-    selectedClass, origin: origin.label, destination: destination.label, vehicleEstimate
-  }), [road, trains, travellers, result?.roadUrl, selectedClass, origin.label, destination.label, vehicleEstimate, redRailSearchUrl]);
-  const recommendations = useMemo(() => rankTravelOptions(options), [options]);
-  const modes = [...new Set(options.map((option) => option.mode))];
-  const visibleOptions = options.filter((option) => modeFilter === 'all' || option.mode === modeFilter).sort((a, b) => {
-    if (sort === 'price') return (a.totalCost ?? Infinity) - (b.totalCost ?? Infinity);
-    if (sort === 'fastest' || sort === 'duration') return (a.durationMinutes ?? Infinity) - (b.durationMinutes ?? Infinity);
-    return (a.durationMinutes ?? Infinity) - (b.durationMinutes ?? Infinity);
-  });
-
-  const copyAndOpenOfficialRail = async () => {
-    const details = formatRailSearchDetails({ from: origin.label, to: destination.label, date, trainClass: selectedClass });
-    window.open(officialRailUrl, '_blank', 'noopener,noreferrer');
-    try {
-      await navigator.clipboard.writeText(details);
-      setRailCopyMessage('Route, date and class copied. Paste them into IRCTC; its public link does not support prefilled searches.');
-    } catch {
-      setRailCopyMessage('IRCTC opens without prefilled fields. Enter the displayed route, date and class there.');
-    }
-  };
-
-  const setDirection = (next) => {
-    if (next === journey) return;
-    requestVersion.current += 1;
-    setLoading(false);
-    const nextOrigin = placeFromTrip(selection.origin);
-    const nextDestination = placeFromTrip(selection.location);
-    const startDate = selection.startDate || getIndiaCalendarDate();
-    setJourney(next);
-    setOrigin(next === 'return' ? nextDestination : nextOrigin);
-    setDestination(next === 'return' ? nextOrigin : nextDestination);
-    setDate(next === 'return' ? addCalendarDays(tripDate(startDate), Math.max(0, Number(selection.noOfDays || 1) - 1)) : tripDate(startDate));
-    setResult(null);
+    setLegResults({ outbound: null, return: null });
+    setRouteChoices({ outbound: 0, return: 0 });
   };
 
   const compare = async (event) => {
-    event?.preventDefault();
-    if (!origin.label.trim() || !destination.label.trim() || !date) return;
-    const currentRequest = ++requestVersion.current;
+    event?.preventDefault?.();
+    if (!origin?.label?.trim() || !destination?.label?.trim() || !departureDate || (roundTrip && (!returnDate || returnDate < departureDate))) {
+      setSearchError('Add both cities and valid dates. Return date must be on or after departure.');
+      return;
+    }
+    const thisRequest = ++requestId.current;
+    setSearchError('');
     setLoading(true);
-    setResult(null);
-    const [roadResult, railResult] = await Promise.allSettled([
-      getRoadRoute({ fromCoords: origin.location, toCoords: destination.location }),
-      getLiveTrains({ from: origin.label, to: destination.label, date })
-    ]);
-    const roadData = roadResult.status === 'fulfilled' ? roadResult.value : { available: false, reason: 'Road routing could not be reached.' };
-    const rail = railResult.status === 'fulfilled' ? railResult.value : { trains: [], error: 'Train schedules could not be reached.' };
-    const roadUrl = origin.location && destination.location
-      ? `https://www.openstreetmap.org/directions?engine=fossgis_osrm_car&route=${encodeURIComponent(`${origin.location.lat},${origin.location.lng};${destination.location.lat},${destination.location.lng}`)}` : '';
-    if (currentRequest !== requestVersion.current) return;
-    setResult({ road: roadData, trains: Array.isArray(rail?.trains) ? rail.trains : [], railError: rail?.error || '', railSource: rail?.source || '', roadUrl, updatedAt: Date.now() });
+    setRouteChoices({ outbound: 0, return: 0 });
+    const pairs = await Promise.all(directions.map(async (direction) => {
+      const { from, to, date } = legContext(direction);
+      const railFromValue = direction === 'outbound' ? stationFrom : stationTo;
+      const railToValue = direction === 'outbound' ? stationTo : stationFrom;
+      const trainFrom = railFromValue.code || railFromValue.name || from.label;
+      const trainTo = railToValue.code || railToValue.name || to.label;
+      const [roadResult, trainResult, busResult, flightResult, fuelResult] = await Promise.allSettled([
+        getRoadRoute({ fromCoords: from.location, toCoords: to.location }),
+        getLiveTrains({ from: trainFrom, to: trainTo, date }),
+        searchBuses({ origin: cityName(from), destination: cityName(to), date, busType: busFilter }),
+        searchFlights({ origin: cityName(from), destination: cityName(to), date, returnDate: roundTrip ? (direction === 'outbound' ? returnDate : departureDate) : '' }),
+        getFuelPrices(cityName(from))
+      ]);
+      const road = roadResult.status === 'fulfilled' ? roadResult.value : { available: false, reason: roadResult.reason?.message || 'Road route unavailable.' };
+      const routes = road?.routes || [];
+      const tolls = await Promise.all(routes.map(async (route) => {
+        if (!route?.geometry?.coordinates?.length || route.geometry.coordinates.length < 2) return { available: false, complete: false, plazas: [], total: null, reason: 'Route geometry is unavailable.' };
+        try { return await getTollQuote({ coordinates: route.geometry.coordinates }, vehicleType); }
+        catch (error) { return { available: false, complete: false, plazas: [], total: null, reason: error.message }; }
+      }));
+      return [direction, {
+        road,
+        trains: trainResult.status === 'fulfilled' ? trainResult.value.trains || [] : [],
+        railSource: trainResult.status === 'fulfilled' ? trainResult.value.source || '' : '',
+        railError: trainResult.status === 'fulfilled' ? trainResult.value.error || '' : trainResult.reason?.message || 'Train search unavailable.',
+        buses: busResult.status === 'fulfilled' ? busResult.value.buses || [] : [],
+        busAvailable: busResult.status === 'fulfilled' && busResult.value.available === true,
+        busReason: busResult.status === 'fulfilled' ? busResult.value.reason || '' : busResult.reason?.message || 'Bus inventory unavailable.',
+        busSource: busResult.status === 'fulfilled' ? busResult.value.provider || '' : '',
+        flights: flightResult.status === 'fulfilled' ? flightResult.value.flights || [] : [],
+        flightAvailable: flightResult.status === 'fulfilled' && flightResult.value.available === true,
+        flightReason: flightResult.status === 'fulfilled' ? flightResult.value.reason || '' : flightResult.reason?.message || 'Flight search unavailable.',
+        flightSource: flightResult.status === 'fulfilled' ? flightResult.value.source || '' : '',
+        fuel: fuelResult.status === 'fulfilled' ? fuelResult.value : { available: false, prices: {}, reason: fuelResult.reason?.message || 'Fuel price lookup failed.' },
+        tolls,
+        tollVehicleType: vehicleType,
+        date,
+        from: cityName(from), to: cityName(to),
+        updatedAt: Date.now()
+      }];
+    }));
+    if (requestId.current !== thisRequest) return;
+    setLegResults((previous) => ({ ...previous, ...Object.fromEntries(pairs) }));
     setLoading(false);
   };
 
-  const matchedClasses = trains.filter((train) => Array.isArray(train.classes) && train.classes.some((item) => String(item.class || item.code || '').toUpperCase().replace(/\s/g, '') === selectedClass)).length;
-  const prefs = VEHICLES[vehicleType];
+  useEffect(() => {
+    const request = ++tollRequestId.current;
+    const pending = Object.entries(legResults).filter(([, result]) => result && result.tollVehicleType !== vehicleType);
+    if (!pending.length) return undefined;
+    let active = true;
+    Promise.all(pending.map(async ([direction, result]) => {
+      const routes = result.road?.routes || [];
+      const tolls = await Promise.all(routes.map(async (route) => {
+        if (!route?.geometry?.coordinates || route.geometry.coordinates.length < 2) return { available: false, complete: false, plazas: [], total: null, reason: 'Route geometry is unavailable.' };
+        try { return await getTollQuote({ coordinates: route.geometry.coordinates }, vehicleType); }
+        catch (error) { return { available: false, complete: false, plazas: [], total: null, reason: error.message }; }
+      }));
+      return [direction, tolls];
+    })).then((results) => {
+      if (!active || request !== tollRequestId.current) return;
+      setLegResults((previous) => Object.fromEntries(Object.entries(previous).map(([direction, result]) => [
+        direction,
+        result && results.some(([pendingDirection]) => pendingDirection === direction)
+          ? { ...result, tolls: results.find(([pendingDirection]) => pendingDirection === direction)[1], tollVehicleType: vehicleType }
+          : result
+      ])));
+    });
+    return () => { active = false; };
+  }, [vehicleType, legResults]);
 
-  return <section className="section-block transport-section smart-comparison-section">
-    <div className="section-title"><div>
-      <div className="section-kicker">SMART TRANSPORT</div>
-      <h2>Smart Travel Comparison</h2>
-      <p className="comparison-tagline">Compare the data we can verify and see what still needs a provider check.</p>
-    </div></div>
+  const carEconomics = (direction) => {
+    const result = legResults[direction];
+    const route = routeData(result, routeChoices[direction]);
+    const km = Number(route?.distance) / 1000;
+    const autoPrice = fuelPriceForVehicle(result?.fuel, vehicleType);
+    const override = Number(manualPrices[cityName(legContext(direction).from)]);
+    const price = override > 0 ? override : Number(autoPrice?.amount) || 0;
+    const fuel = estimateVehicleCost({ distanceKm: km, vehicleType, efficiency: efficiencies[vehicleType], energyPrice: price, travellers });
+    const extra = Number(extraCosts[direction]) || 0;
+    const toll = result?.tolls?.[routeChoices[direction]] || { available: false, complete: false, plazas: [], total: null, reason: 'Toll rates were not returned for this route.' };
+    const total = fuel ? fuel.totalCost + extra + (toll?.complete ? toll.total : 0) : null;
+    return {
+      route, km, durationMinutes: Number(route?.duration) / 60, fuel, fuelPrice: price || null,
+      fuelSource: override > 0 ? 'Manual estimate' : autoPrice ? result?.fuel?.source || 'Configured price source' : '',
+      toll, extra, total,
+      costComplete: Boolean(fuel && override <= 0 && autoPrice && toll?.complete),
+      costIsEstimate: Boolean(fuel),
+      perTraveller: fuel ? (fuel.totalCost + extra + (toll?.complete ? toll.total : 0)) / travellers : null
+    };
+  };
 
-    <div className="journey-switch" role="group" aria-label="Journey direction">
-      <button type="button" aria-pressed={journey === 'outbound'} className={journey === 'outbound' ? 'active' : ''} onClick={() => setDirection('outbound')}>Outbound</button>
-      <button type="button" aria-pressed={journey === 'return'} className={journey === 'return' ? 'active' : ''} onClick={() => setDirection('return')}>Return</button>
+  const modeOption = (direction, mode) => {
+    const result = legResults[direction];
+    if (!result) return null;
+    if (mode === 'car') {
+      const cost = carEconomics(direction);
+      return cost.route ? { id: `${direction}-car`, mode, title: 'Private car', durationMinutes: cost.durationMinutes, totalCost: cost.total, complete: cost.costComplete, estimated: true, fuelCost: cost.fuel?.totalCost ?? null, tollCost: cost.toll?.complete ? cost.toll.total : null } : null;
+    }
+    if (mode === 'bus') {
+      const bus = result.buses.find((item) => item.id === selectedBus[direction]) || result.buses[0];
+      return bus ? { id: `${direction}-bus-${bus.id}`, mode, title: bus.operator, durationMinutes: bus.durationMinutes, totalCost: Number.isFinite(bus.fare) && bus.fare > 0 ? bus.fare * travellers : null, complete: Number.isFinite(bus.fare) && bus.fare > 0, estimated: false } : null;
+    }
+    if (mode === 'train') {
+      const train = result.trains.find((item) => String(item.id || item.trainNumber) === selectedTrain[direction]) || result.trains[0];
+      if (!train) return null;
+      const fare = Number(train.classes?.find((item) => String(item.class || item.code).toUpperCase() === selectedClasses[direction])?.fare);
+      const duration = durationMinutes(train.duration);
+      return { id: `${direction}-train-${train.trainNumber || train.id}`, mode, title: train.trainName, durationMinutes: Number.isFinite(duration) ? duration : null, totalCost: Number.isFinite(fare) && fare > 0 ? fare * travellers : null, complete: Number.isFinite(fare) && fare > 0, estimated: false };
+    }
+    const flight = result.flights.find((item) => item.id === selectedFlight[direction]) || result.flights[0];
+    return flight ? { id: `${direction}-flight-${flight.id}`, mode, title: `${flight.airline} ${flight.flightNumber}`, durationMinutes: flight.durationMinutes, totalCost: Number.isFinite(flight.price) && flight.price > 0 ? flight.price * travellers : null, complete: Number.isFinite(flight.price) && flight.price > 0, estimated: false } : null;
+  };
+
+  const ranked = useMemo(() => {
+    if (!legResults.outbound) return null;
+    const outboundOptions = MODES.map(({ id }) => modeOption('outbound', id)).filter(Boolean);
+    const combinations = [];
+    if (roundTrip) {
+      if (!legResults.return) return null;
+      const returnOptions = MODES.map(({ id }) => modeOption('return', id)).filter(Boolean);
+      outboundOptions.forEach((out) => returnOptions.forEach((back) => {
+        const tripCost = calculateRoundTripCost({ totalCost: out.totalCost, costComplete: out.complete, durationMinutes: out.durationMinutes, tollCost: out.tollCost, fuelCost: out.fuelCost }, { totalCost: back.totalCost, costComplete: back.complete, durationMinutes: back.durationMinutes, tollCost: back.tollCost, fuelCost: back.fuelCost });
+        combinations.push({ id: `${out.mode}-${back.mode}`, title: `${modeMeta(out.mode).title} outbound + ${modeMeta(back.mode).title.toLowerCase()} return`, totalCost: tripCost.total, durationMinutes: tripCost.durationMinutes, complete: tripCost.complete, estimated: out.estimated || back.estimated, out, back });
+      }));
+    } else {
+      outboundOptions.forEach((option) => combinations.push({ ...option, out: option }));
+    }
+    return rankCompleteRoundTrips(combinations);
+  // modeOption reads selected option state intentionally; this memo follows it.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [legResults, roundTrip, selectedBus, selectedTrain, selectedFlight, selectedClasses, travellers, vehicleType, efficiencies, manualPrices, extraCosts]);
+
+  const currentResult = legResults[activeDirection];
+  const currentRoute = routeData(currentResult, routeChoices[activeDirection]);
+  const currentCar = carEconomics(activeDirection);
+  const currentTrains = (currentResult?.trains || []).slice().sort((a, b) => sort === 'price'
+    ? (Number(a.classes?.find((item) => String(item.class || item.code).toUpperCase() === selectedClasses[activeDirection])?.fare) || Infinity) - (Number(b.classes?.find((item) => String(item.class || item.code).toUpperCase() === selectedClasses[activeDirection])?.fare) || Infinity)
+    : sort === 'departure' ? String(a.departure || '99:99').localeCompare(String(b.departure || '99:99')) : (durationMinutes(a.duration) ?? Infinity) - (durationMinutes(b.duration) ?? Infinity));
+  const currentBuses = (currentResult?.buses || []).filter((bus) => busFilter === 'Any type' || String(bus.busType).toLowerCase().includes(busFilter.toLowerCase().replace(' / ', ' '))).sort((a, b) => sort === 'price' ? (a.fare ?? Infinity) - (b.fare ?? Infinity) : sort === 'departure' ? String(a.departure || '99:99').localeCompare(String(b.departure || '99:99')) : (a.durationMinutes ?? Infinity) - (b.durationMinutes ?? Infinity));
+  const currentFlights = (currentResult?.flights || []).slice().sort((a, b) => sort === 'price' ? (a.price ?? Infinity) - (b.price ?? Infinity) : sort === 'departure' ? String(a.departure || '99:99').localeCompare(String(b.departure || '99:99')) : (a.durationMinutes ?? Infinity) - (b.durationMinutes ?? Infinity));
+  const selectedJourney = directions.map((direction) => modeOption(direction, selectedModes[direction])).filter(Boolean);
+  const selectedJourneyTotal = selectedJourney.length === directions.length && selectedJourney.every((option) => option.complete)
+    ? selectedJourney.reduce((sum, option) => sum + option.totalCost, 0) : null;
+  const datesForSearch = roundTrip ? `${formatIndiaCalendarDate(departureDate)} – ${formatIndiaCalendarDate(returnDate)}` : formatIndiaCalendarDate(departureDate);
+  const setMode = (direction, mode) => setSelectedModes((value) => ({ ...value, [direction]: mode }));
+  const setCity = (side, value) => {
+    const setter = side === 'origin' ? setOrigin : setDestination;
+    setter(value);
+    invalidateSearch();
+  };
+
+  const externalUrls = (direction) => {
+    const { from, to, date } = legContext(direction);
+    return {
+      rail: railBookingUrl(from.label, to.label, date, selectedClasses[direction]),
+      bus: buildProviderSearchUrl('bus', from.label, to.label, date, busFilter),
+      flight: buildProviderSearchUrl('flight', from.label, to.label, date)
+    };
+  };
+
+  return <section className="section-block transport-section smart-comparison-section stc-section" aria-labelledby="stc-title">
+    <div className="section-title"><div><div className="section-kicker">SMART TRANSPORT</div><h2 id="stc-title">Smart Travel Comparison</h2><p className="comparison-tagline">Compare complete journeys using provider data, route estimates, and clearly labeled gaps.</p></div></div>
+
+    <div className="stc-trip-form-shell">
+      <form className="stc-trip-form" onSubmit={compare}>
+        <div className="stc-trip-kind" role="group" aria-label="Journey type">
+          <button type="button" aria-pressed={!roundTrip} className={!roundTrip ? 'active' : ''} onClick={() => { if (roundTrip) invalidateSearch(); setRoundTrip(false); }}>One way</button>
+          <button type="button" aria-pressed={roundTrip} className={roundTrip ? 'active' : ''} onClick={() => { if (!roundTrip) invalidateSearch(); setRoundTrip(true); }}>Round trip</button>
+        </div>
+        <div className="stc-form-grid">
+          <div className="stc-form-field"><label htmlFor="stc-origin">Origin city</label><GoogleAddressAutocomplete inputId="stc-origin" value={origin} placeholder="Search origin city" onQueryChange={(value) => setCity('origin', typedPlace(value))} onChange={(value) => setCity('origin', value)}/></div>
+          <button type="button" className="stc-swap-button" aria-label="Swap origin and destination" onClick={() => { setOrigin(destination); setDestination(origin); invalidateSearch(); }}><ArrowDownUp size={16}/></button>
+          <div className="stc-form-field"><label htmlFor="stc-destination">Destination city</label><GoogleAddressAutocomplete inputId="stc-destination" value={destination} placeholder="Search destination city" onQueryChange={(value) => setCity('destination', typedPlace(value))} onChange={(value) => setCity('destination', value)}/></div>
+          <div className="stc-form-field"><label htmlFor="stc-departure">Departure date</label><span className="stc-input-icon"><CalendarDays size={16}/><input id="stc-departure" type="date" value={departureDate} min={getIndiaCalendarDate()} onChange={(event) => { setDepartureDate(event.target.value); if (returnDate < event.target.value) setReturnDate(event.target.value); invalidateSearch(); }}/></span></div>
+          {roundTrip && <div className="stc-form-field"><label htmlFor="stc-return">Return date</label><span className="stc-input-icon"><CalendarDays size={16}/><input id="stc-return" type="date" value={returnDate} min={departureDate} onChange={(event) => { setReturnDate(event.target.value); invalidateSearch(); }}/></span></div>}
+          <div className="stc-form-field stc-travellers-field"><label htmlFor="stc-travellers">Travellers</label><span className="stc-input-icon"><Users size={16}/><input id="stc-travellers" type="number" min="1" max="20" value={travellers} onChange={(event) => setTravellers(Math.max(1, Math.min(20, Number(event.target.value) || 1)))}/></span></div>
+          <button className="primary-btn stc-compare-button" type="submit" disabled={loading || !origin?.label?.trim() || !destination?.label?.trim()}>{loading ? <><RefreshCw size={16} className="spin"/> Checking each direction…</> : <><ArrowLeftRight size={16}/> Compare selected journey</>}</button>
+        </div>
+      </form>
+      <p className="stc-form-note">Saved trip cities, dates, and traveller count are prefilled. Outbound and return searches run separately and can use different transport modes.</p>
+      {searchError && <p className="stc-error" role="alert">{searchError}</p>}
     </div>
 
-    <form className="comparison-search" onSubmit={compare}>
-      <div className="comparison-field"><label htmlFor="comparison-origin">Origin city</label><GoogleAddressAutocomplete inputId="comparison-origin" value={origin} placeholder="Search origin city" onQueryChange={(value) => { requestVersion.current += 1; setLoading(false); setOrigin(updateTypedPlace(value)); setResult(null); }} onChange={(value) => { requestVersion.current += 1; setLoading(false); setOrigin(value); setResult(null); }}/></div>
-      <div className="comparison-field"><label htmlFor="comparison-destination">Destination city</label><GoogleAddressAutocomplete inputId="comparison-destination" value={destination} placeholder="Search destination city" onQueryChange={(value) => { requestVersion.current += 1; setLoading(false); setDestination(updateTypedPlace(value)); setResult(null); }} onChange={(value) => { requestVersion.current += 1; setLoading(false); setDestination(value); setResult(null); }}/></div>
-      <div className="comparison-field"><label htmlFor="comparison-date">Departure date</label><input id="comparison-date" type="date" value={date} onChange={(event) => { requestVersion.current += 1; setLoading(false); setDate(event.target.value); setResult(null); }}/></div>
-      <div className="comparison-field"><label htmlFor="comparison-travellers">Travellers</label><span className="comparison-number-input"><Users size={16}/><input id="comparison-travellers" type="number" min="1" max="20" value={travellers} onChange={(event) => setTravellers(Math.max(1, Math.min(20, Number(event.target.value) || 1)))}/></span></div>
-      <button className="primary-btn comparison-submit" type="submit" disabled={loading || !origin.label.trim() || !destination.label.trim() || !date}>{loading ? <><RefreshCw size={15} className="spin"/> Comparing…</> : <><Route size={16}/> Compare travel options</>}</button>
-    </form>
-    <p className="comparison-form-note">Saved trip details are prefilled. Your date, passenger count, train class and vehicle assumptions are retained when you refresh this page.</p>
+    {loading && <div className="stc-loading" role="status" aria-live="polite"><span/><span/><span/><p>Checking road routes and each available transport provider independently…</p></div>}
 
-    {loading && <div className="comparison-loading" role="status" aria-live="polite"><span className="comparison-skeleton"/><span className="comparison-skeleton"/><span className="comparison-skeleton"/><p>Checking road routing and train schedule data…</p></div>}
+    {legResults.outbound && <>
+      <div className="stc-results-head"><div><span className="section-kicker"><Route size={13}/> ROUTE RESULTS</span><h3>{origin.label} <b>↔</b> {destination.label}</h3><p>{datesForSearch} · {travellers} traveller{travellers === 1 ? '' : 's'} · {roundTrip ? 'Outbound and return results are independent' : 'One-way journey'}</p></div><button type="button" className="small-btn" onClick={compare} disabled={loading}><RefreshCw size={13}/> Refresh searches</button></div>
 
-    {result && <>
-      <div className="comparison-result-heading"><div><span className="section-kicker"><ArrowLeftRight size={13}/> ROUTE RESULTS</span><h3>{origin.label} <b>→</b> {destination.label}</h3><span>{formatIndiaCalendarDate(date)} · {travellers} {travellers === 1 ? 'traveller' : 'travellers'} · {journey === 'return' ? 'Return' : 'Outbound'}</span></div><button type="button" className="small-btn" onClick={compare} disabled={loading}><RefreshCw size={13}/> Refresh results</button></div>
-
-      <div className="comparison-recommendations" aria-label="Travel recommendations">
-        <Recommendation title="Fastest returned segment" result={recommendations.fastest} emptyText="Need at least two returned journey times to compare."/>
-      <Recommendation title="Cheapest option" result={recommendations.cheapest} emptyText="Waiting for comparable total prices from the included transport modes."/>
-      <Recommendation title="Best value" result={recommendations.bestValue} emptyText="Waiting for comparable prices and journey times across the included modes."/>
-        <Recommendation title="Most convenient" result={recommendations.mostConvenient} emptyText="Boarding, access, waiting and transfer details are incomplete."/>
+      <div className="stc-recommendations" aria-label="Journey comparisons">
+        <Recommendation label="Cheapest complete fare" option={ranked?.cheapest} empty="No two modes returned complete comparable fares and toll coverage yet." detail={(option) => `${money(option.totalCost)} ${option.estimated ? 'estimated' : 'returned'}`}/>
+        <Recommendation label="Fastest returned journey" option={ranked?.fastest} empty="Need duration data from at least two modes to compare." detail={(option) => formatTravelDuration(option.durationMinutes)}/>
+        <Recommendation label="Best overall value" option={ranked?.bestValue} empty="Needs at least two complete prices and journey durations." detail={(option) => `Balanced price and duration · ${money(option.totalCost)}`}/>
+        <Recommendation label="Most convenient" option={null} empty="Boarding access, transfers, and waiting time are not complete enough to rank convenience." detail={() => ''}/>
       </div>
 
-      <div className="comparison-tools">
-        <div className="comparison-options-heading"><div><h3>Returned travel options</h3><span>Only data returned by the route services appears here.</span></div><div className="comparison-controls">
-          <label>Sort <select value={sort} onChange={(event) => setSort(event.target.value)}><option value="recommended">Recommended</option><option value="price">Cheapest</option><option value="fastest">Fastest</option><option value="duration">Duration</option></select></label>
-          <label>Mode <select value={modeFilter} onChange={(event) => setModeFilter(event.target.value)}><option value="all">All returned</option>{modes.map((mode) => <option key={mode} value={mode}>{mode}</option>)}</select></label>
-        </div></div>
-        <div className="comparison-class-row"><label htmlFor="train-class">Train class</label><select id="train-class" value={selectedClass} onChange={(event) => setSelectedClass(event.target.value)}>{TRAIN_CLASSES.map((code) => <option key={code} value={code}>{code === '1A' ? '1A · First AC' : code === '2A' ? '2A · Second AC' : code === '3A' ? '3A · Third AC' : code === 'SL' ? 'SL · Sleeper' : '3E · AC 3 Economy (if available)'}</option>)}</select><span>{matchedClasses ? `${matchedClasses} train(s) list ${selectedClass}; check current fare and seats on IRCTC or redRail` : `${selectedClass} was not listed by the third-party feed; check the live provider search below`}</span></div>
-        {!road?.routes?.[0] && result.road?.reason && <div className="comparison-feed-note">Road route unavailable: {result.road.reason}</div>}
-        {visibleOptions.length ? <div className="comparison-option-grid">{visibleOptions.map((option) => <OptionCard key={option.id} option={option} travellers={travellers} vehicle={{ vehicleType, setVehicleType: (value) => { setVehicleType(value); setEfficiency(''); setEnergyPrice(''); }, efficiency, setEfficiency, energyPrice, setEnergyPrice, prefs }} tags={[recommendations.fastest?.option?.id === option.id ? 'Fastest segment' : null, recommendations.cheapest?.option?.id === option.id ? 'Cheapest' : null, recommendations.bestValue?.option?.id === option.id ? 'Best value' : null].filter(Boolean)}/>)}</div> : <div className="comparison-empty"><Route size={20}/><b>{options.length ? 'No returned options match these filters.' : 'No route results were returned for this search.'}</b><span>{result.road?.reason || result.railError || 'Use the provider searches below. No sample travel results are added.'}</span></div>}
+      <div className="stc-direction-picker">
+        {directions.map((direction) => {
+          const leg = legContext(direction);
+          const option = modeOption(direction, selectedModes[direction]);
+          const ModeIcon = modeMeta(selectedModes[direction]).Icon;
+          return <article className={`stc-direction-card ${activeDirection === direction ? 'active' : ''}`} key={direction}>
+            <button type="button" className="stc-direction-title" aria-pressed={activeDirection === direction} onClick={() => setActiveDirection(direction)}><span><b>{DIRECTION_NAMES[direction]}</b><small>{leg.from.label} → {leg.to.label} · {formatIndiaCalendarDate(leg.date)}</small></span><span className="stc-direction-selected"><ModeIcon size={16}/>{modeMeta(selectedModes[direction]).title}</span></button>
+            <label htmlFor={`stc-mode-${direction}`}>Selected transport</label>
+            <select id={`stc-mode-${direction}`} value={selectedModes[direction]} onChange={(event) => setMode(direction, event.target.value)}>{MODES.map((mode) => <option key={mode.id} value={mode.id}>{mode.title}</option>)}</select>
+            <small className="stc-direction-total">{option?.totalCost != null ? `${option.estimated ? 'Estimated ' : ''}${money(option.totalCost)}` : 'Cost not returned'} · {option?.durationMinutes ? formatTravelDuration(option.durationMinutes) : 'Duration not returned'}</small>
+          </article>;
+        })}
       </div>
-      <div className="comparison-provider-grid">
-        <article className="comparison-provider-card"><span className="comparison-provider-icon"><TrainFront size={18}/></span><div><b>Train searches</b><p>{trains.length ? `${trains.length} schedule record(s) came from ${result.railSource || 'a third-party feed'}. Verify route, ${selectedClass} fare and seats with a provider.` : 'Choose a provider to check this route, date and train class. IRCTC does not document public URL fields for prefilled route/date searches.'}</p><label>Class to check<select value={selectedClass} onChange={(event) => setSelectedClass(event.target.value)}>{TRAIN_CLASSES.map((code) => <option key={code} value={code}>{code}</option>)}</select></label><div className="comparison-provider-actions"><button type="button" className="small-btn comparison-provider-action" onClick={copyAndOpenOfficialRail}><Copy size={13}/> Copy details & open IRCTC</button><a className="small-btn comparison-provider-action" href={redRailSearchUrl} target="_blank" rel="noreferrer">Check {selectedClass} on redRail <ExternalLink size={13}/></a></div>{railCopyMessage && <small role="status">{railCopyMessage}</small>}</div></article>
-        <article className="comparison-provider-card"><span className="comparison-provider-icon"><BusFront size={18}/></span><div><b>Bus inventory</b><p>Live bus inventory is not connected to TripSphere. This route/date search opens redBus; its prices are not included in the comparison.</p><label>Preferred bus type<select value={busType} onChange={(event) => setBusType(event.target.value)}>{BUS_TYPES.map((type) => <option key={type}>{type}</option>)}</select></label><a href={busSearchUrl} target="_blank" rel="noreferrer">Search buses for {formatIndiaCalendarDate(date)} <ExternalLink size={13}/></a></div></article>
-        <article className="comparison-provider-card"><span className="comparison-provider-icon"><Plane size={18}/></span><div><b>Flight search</b><p>Flight prices cannot yet be fetched into TripSphere. Open this route/date search to compare live fares on Google Flights.</p><a href={flightSearchUrl} target="_blank" rel="noreferrer">Search flights for {formatIndiaCalendarDate(date)} <ExternalLink size={13}/></a></div></article>
+
+      <div className="stc-selection-summary">
+        <div><span className="section-kicker"><Check size={13}/> YOUR SELECTED JOURNEY</span><h3>{directions.map((direction) => `${modeMeta(selectedModes[direction]).title} ${direction}`).join(' + ')}</h3><p>{roundTrip ? `${origin.label} outbound · ${destination.label} return` : `${origin.label} to ${destination.label}`}</p></div>
+        <div className="stc-selected-cost"><small>Combined total for {travellers}</small><b>{selectedJourneyTotal == null ? 'Not fully priced' : money(selectedJourneyTotal)}</b><span>{selectedJourneyTotal == null ? 'At least one selected mode has an unavailable or incomplete price.' : 'Provider totals returned for both selected directions.'}</span></div>
       </div>
-      <p className="comparison-data-note">Sources: OSRM road route estimate and the train schedule feed shown above. Train data and inventory are not independently verified. Fuel cost is a user-entered estimate; tolls and parking were unavailable. Results refreshed {new Date(result.updatedAt).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' })} IST.</p>
+
+      <div className="stc-mode-tabs" role="tablist" aria-label="Transport details">
+        {MODES.map(({ id, title, Icon }) => <button type="button" role="tab" aria-selected={activeMode === id} className={activeMode === id ? 'active' : ''} key={id} onClick={() => setActiveMode(id)}><Icon size={17}/><span>{title}</span><small>{modeMeta(id).subtitle}</small></button>)}
+      </div>
+
+      <div className="stc-mode-panel" role="tabpanel" aria-label={`${modeMeta(activeMode).title} details for ${DIRECTION_NAMES[activeDirection].toLowerCase()}`}>
+        <div className="stc-mode-panel-head"><div><span className="section-kicker">{DIRECTION_NAMES[activeDirection].toUpperCase()} · {formatIndiaCalendarDate(context.date)}</span><h3>{modeMeta(activeMode).title}</h3><p>{context.from.label} <b>→</b> {context.to.label} · {travellers} traveller{travellers === 1 ? '' : 's'}</p></div><span className="stc-source-stamp">{currentResult ? `Updated ${new Date(currentResult.updatedAt).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' })} IST` : 'Not searched yet'}</span></div>
+
+        {activeMode === 'car' && <div className="stc-car-content">
+          {currentResult ? <>
+            <div className="stc-metrics-grid"><Metric label="Road distance" value={currentCar.km ? `${currentCar.km.toLocaleString(undefined, { maximumFractionDigits: 1 })} km` : 'Unavailable'} note="OSRM route estimate"/><Metric label="Driving duration" value={formatTravelDuration(currentCar.durationMinutes)} note="Excludes stops and traffic changes"/><Metric label="Fuel / energy estimate" value={currentCar.fuel ? money(currentCar.fuel.totalCost) : 'Needs price'} note={currentCar.fuelSource || 'Verified local price unavailable'}/><Metric label="Toll rates" value={currentCar.toll?.complete ? money(currentCar.toll.total) : 'Unavailable'} note={currentCar.toll?.complete ? 'Complete provider coverage' : 'Missing data is not counted as ₹0'}/></div>
+            <RoadRouteMap route={currentRoute} from={cityName(context.from)} to={cityName(context.to)}/>
+            <div className="stc-route-details"><div><b>Major route locations</b><span>{currentRoute?.legs?.[0]?.steps?.map((step) => step.name).filter((name, index, list) => name && name !== list[index - 1]).slice(0, 10).join(' · ') || 'Detailed road names were not returned by the routing provider.'}</span></div>{(currentResult?.road?.routes?.length || 0) > 1 && <label className="stc-route-variant">Route<select value={routeChoices[activeDirection]} onChange={(event) => setRouteChoices((value) => ({ ...value, [activeDirection]: Number(event.target.value) }))}>{currentResult.road.routes.map((route, index) => <option key={index} value={index}>Option {index + 1} · {(Number(route.distance) / 1000).toLocaleString(undefined, { maximumFractionDigits: 1 })} km · {formatTravelDuration(Number(route.duration) / 60)}</option>)}</select></label>}<a className="small-btn" href={`https://www.openstreetmap.org/directions?engine=fossgis_osrm_car&route=${encodeURIComponent(`${context.from.location?.lat || ''},${context.from.location?.lng || ''};${context.to.location?.lat || ''},${context.to.location?.lng || ''}`)}`} target="_blank" rel="noreferrer"><Route size={13}/> Open route map <ExternalLink size={12}/></a></div>
+          </> : <div className="stc-empty">Search this journey to request the road route from OSRM. City autocomplete must return coordinates for road routing.</div>}
+          <div className="stc-car-controls">
+            <div><span className="section-kicker"><Fuel size={13}/> VEHICLE AND RUNNING COST</span><p>Editable default efficiency profiles. Fuel and toll totals stay labeled as estimates or incomplete until a provider verifies them.</p></div>
+            <div className="stc-car-fields">
+              <label>Vehicle<select value={vehicleType} onChange={(event) => setVehicleType(event.target.value)}><option value="petrol">Petrol car</option><option value="diesel">Diesel car</option><option value="cng">CNG car</option><option value="electric">Electric car</option></select></label>
+              <label>Efficiency ({VEHICLE_PROFILES[vehicleType].unit})<input type="number" min="0.1" step="any" value={efficiencies[vehicleType]} onChange={(event) => setEfficiencies((values) => ({ ...values, [vehicleType]: event.target.value }))}/></label>
+              <label>Automatic price lookup<input value={currentResult?.fuel?.available ? `${currentResult.fuel.city || cityName(context.from)} · ${currentResult.fuel.source || 'provider'}` : currentResult?.fuel?.reason || 'Checked automatically when comparing'} readOnly aria-label="Fuel price lookup status"/></label>
+            </div>
+            <details className="stc-advanced"><summary>Advanced: manual fuel price override</summary><label>Price ({VEHICLE_PROFILES[vehicleType].priceUnit}) for {cityName(context.from)}<input type="number" min="0.01" step="any" value={manualPrices[cityName(context.from)] || ''} onChange={(event) => setManualPrices((prices) => ({ ...prices, [cityName(context.from)]: event.target.value }))} placeholder="Optional; enter a price you have verified"/></label><small>A manual value is an estimate and is excluded from verified fare rankings.</small></details>
+            <details className="stc-advanced"><summary>Additional costs</summary><label>Parking or other cost for this direction (₹)<input type="number" min="0" step="any" value={extraCosts[activeDirection]} onChange={(event) => setExtraCosts((costs) => ({ ...costs, [activeDirection]: event.target.value }))} placeholder="Optional"/></label></details>
+            <div className="stc-cost-breakdown"><b>Cost breakdown · {DIRECTION_NAMES[activeDirection]}</b><span>Fuel / energy <strong>{currentCar.fuel ? `~${money(currentCar.fuel.totalCost)}` : 'Not calculated'}</strong></span><span>Tolls <strong>{currentCar.toll?.complete ? money(currentCar.toll.total) : currentCar.toll?.reason || 'Unavailable; verify route charges'}</strong></span><span>Additional selected cost <strong>{money(currentCar.extra)}</strong></span><span className="total">Car cost shown <strong>{currentCar.total != null ? `~${money(currentCar.total)}${currentCar.toll?.complete ? '' : ' + tolls unknown'}` : 'Unavailable'}</strong></span></div>
+            <div className="stc-toll-list"><b>Toll plazas · {vehicleType} vehicle</b>{currentCar.toll?.plazas?.length ? currentCar.toll.plazas.map((plaza, index) => <span key={`${plaza.name}-${index}`}>{plaza.name}<strong>{plaza.charge == null ? 'Rate unavailable' : money(plaza.charge)}</strong></span>) : <small>{currentCar.toll?.reason || 'No verified toll provider is configured. Toll cost is not assumed to be zero.'}</small>}</div>
+          </div>
+          <p className="stc-data-note">Fuel equation: {vehicleType === 'electric' ? '(distance × kWh/100 km ÷ 100) × verified price/kWh' : vehicleType === 'cng' ? '(distance ÷ km/kg) × verified price/kg' : '(distance ÷ km/l) × verified price/litre'}. TripSphere uses OSRM distance and duration; fuel is an estimate, and no toll amount is invented.</p>
+        </div>}
+
+        {activeMode === 'bus' && <div className="stc-provider-content">
+          <div className="stc-provider-intro"><div><span className="section-kicker">BUS INVENTORY</span><h4>{currentResult?.busAvailable ? `${currentResult.buses.length} eTravelSmart result(s)` : 'Live inventory status'}</h4><p>{currentResult?.busAvailable ? `Returned by ${currentResult.busSource}; check the operator for final availability.` : currentResult?.busReason || 'Search to check the configured eTravelSmart adapter.'}</p></div><label>Bus type<select value={busFilter} onChange={(event) => setBusFilter(event.target.value)}>{BUS_TYPES.map((type) => <option key={type}>{type}</option>)}</select></label></div>
+          {currentBuses.length ? <><label className="stc-sort-control">Sort<select value={sort} onChange={(event) => setSort(event.target.value)}><option value="recommended">Recommended</option><option value="price">Fare</option><option value="duration">Duration</option><option value="departure">Departure time</option></select></label><div className="stc-result-list">{currentBuses.map((bus) => <BusResult key={bus.id} bus={bus} travellers={travellers} selected={selectedBus[activeDirection] === bus.id} onSelect={() => setSelectedBus((value) => ({ ...value, [activeDirection]: bus.id }))}/>)}</div></> : <div className="stc-provider-empty"><BusFront size={22}/><b>Bus results are not connected yet</b><span>{currentResult?.busReason || 'A provider search will show real inventory here when partner credentials are configured.'}</span></div>}
+          <div className="stc-fallback-row"><span>Booking stays with the provider. External results are not counted as TripSphere fares.</span><a className="small-btn" href={externalUrls(activeDirection).bus} target="_blank" rel="noreferrer">Search this route on redBus <ExternalLink size={13}/></a></div>
+        </div>}
+
+        {activeMode === 'train' && <div className="stc-provider-content">
+          <div className="stc-station-searches"><StationPicker id={`stc-rail-from-${activeDirection}`} label="From station" city={context.from} value={activeDirection === 'outbound' ? stationFrom : stationTo} onChange={activeDirection === 'outbound' ? setStationFrom : setStationTo}/><StationPicker id={`stc-rail-to-${activeDirection}`} label="To station" city={context.to} value={activeDirection === 'outbound' ? stationTo : stationFrom} onChange={activeDirection === 'outbound' ? setStationTo : setStationFrom}/><label className="stc-class-field">Train class<select value={selectedClasses[activeDirection]} onChange={(event) => setSelectedClasses((value) => ({ ...value, [activeDirection]: event.target.value }))}>{TRAIN_CLASSES.map((code) => <option key={code} value={code}>{code === 'SL' ? 'SL · Sleeper' : `${code} · ${code === '1A' ? 'First' : code === '2A' ? 'Second' : 'Third'} AC`}</option>)}</select></label></div>
+          {currentTrains.length ? <><div className="stc-provider-intro"><div><span className="section-kicker">{currentResult.railSource || 'Rail schedule search'}</span><p>{currentResult.railError || `${currentTrains.length} scheduled service(s) returned for ${formatIndiaCalendarDate(context.date)}. Fares and seats are not inferred.`}</p></div><label>Sort<select value={sort} onChange={(event) => setSort(event.target.value)}><option value="recommended">Recommended</option><option value="price">Fare</option><option value="duration">Duration</option><option value="departure">Departure time</option></select></label></div><div className="stc-result-list">{currentTrains.map((train) => <TrainResult key={train.id || train.trainNumber} train={train} date={formatIndiaCalendarDate(context.date)} selected={selectedTrain[activeDirection] === String(train.id || train.trainNumber)} selectedClass={selectedClasses[activeDirection]} onSelect={() => setSelectedTrain((value) => ({ ...value, [activeDirection]: String(train.id || train.trainNumber) }))}/>)}</div></> : <div className="stc-provider-empty"><TrainFront size={22}/><b>No schedule results returned for this exact route and date</b><span>{currentResult?.railError || 'If RAILRADAR_API_KEY is configured, TripSphere searches its date-filtered schedule feed. No fares or seats are fabricated.'}</span></div>}
+          <div className="stc-fallback-row"><span>IRCTC does not document prefilled public search URLs; its search fields may need manual entry.</span><a className="small-btn" href={externalUrls(activeDirection).rail} target="_blank" rel="noreferrer">Check this date on redRail <ExternalLink size={13}/></a><a className="small-btn" href="https://www.irctc.co.in/nget/train-search" target="_blank" rel="noreferrer">Open official IRCTC <ExternalLink size={13}/></a></div>
+        </div>}
+
+        {activeMode === 'flight' && <div className="stc-provider-content">
+          {currentFlights.length ? <><div className="stc-provider-intro"><div><span className="section-kicker">{currentResult.flightSource || 'Flight provider'}</span><h4>{currentFlights.length} flight option(s) returned</h4><p>Times and fares come from the configured provider; confirm baggage and final booking price before purchase.</p></div><label>Sort<select value={sort} onChange={(event) => setSort(event.target.value)}><option value="recommended">Recommended</option><option value="price">Price</option><option value="duration">Duration</option><option value="departure">Departure time</option></select></label></div><div className="stc-result-list">{currentFlights.map((flight) => <FlightResult key={flight.id} flight={flight} travellers={travellers} selected={selectedFlight[activeDirection] === flight.id} onSelect={() => setSelectedFlight((value) => ({ ...value, [activeDirection]: flight.id }))}/>)}</div></> : <div className="stc-provider-empty"><Plane size={22}/><b>Live flight fares are not connected</b><span>{currentResult?.flightReason || 'No live flight search provider is configured. Google Flights opens this route and date; its results are not included as TripSphere prices.'}</span></div>}
+          <div className="stc-fallback-row"><span>External search for {formatIndiaCalendarDate(context.date)}. Return date: {roundTrip ? formatIndiaCalendarDate(activeDirection === 'outbound' ? returnDate : departureDate) : 'One way'}.</span><a className="small-btn" href={externalUrls(activeDirection).flight} target="_blank" rel="noreferrer">Search flights on Google Flights <ExternalLink size={13}/></a></div>
+        </div>}
+      </div>
+
+      <div className="stc-final-breakdown">
+        <div><span className="section-kicker"><Wallet size={13}/> JOURNEY COST BREAKDOWN</span><h3>Selected route and transport</h3><p>Change the mode for each direction above; the full total recalculates from returned values.</p></div>
+        <div className="stc-final-legs">{directions.map((direction) => { const option = modeOption(direction, selectedModes[direction]); return <div key={direction}><span>{DIRECTION_NAMES[direction]} · {modeMeta(selectedModes[direction]).title}</span><b>{option?.totalCost != null ? `${option.estimated ? '~' : ''}${money(option.totalCost)}` : 'Price unavailable'}</b><small>{option?.durationMinutes ? formatTravelDuration(option.durationMinutes) : 'Journey time unavailable'}{option?.estimated ? ' · estimate' : ''}</small></div>; })}</div>
+        <div className="stc-final-total"><small>Combined selected fare / cost</small><b>{selectedJourneyTotal == null ? 'Incomplete' : money(selectedJourneyTotal)}</b><span>{selectedJourneyTotal == null ? 'No missing fare, toll, or return leg is counted as zero.' : 'All selected directions returned a price.'}</span></div>
+      </div>
+      <p className="stc-data-note">Provider schedule data, live fares, vehicle estimates, and cached data are labeled separately. Last search: {new Date(legResults.outbound.updatedAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })} IST. One provider failure does not cancel other mode results.</p>
     </>}
-    {!result && !loading && <div className="comparison-placeholder"><Route size={20}/><span>Compare the selected route to see its road estimate and any returned train schedule data. Bus and flight availability opens directly with their providers.</span></div>}
+
+    {!legResults.outbound && !loading && <div className="comparison-placeholder"><Route size={20}/><span>Choose one-way or round-trip dates, then compare. Private car is selected by default. Each transport mode has a detailed results area; live inventory appears only when a provider returns it.</span></div>}
   </section>;
 }
+

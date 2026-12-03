@@ -4,6 +4,10 @@ import { defineConfig } from 'vite';
 import trainsHandler from './api/trains.js';
 import routeHandler from './api/route.js';
 import eventsHandler from './api/events.js';
+import busHandler from './api/buses.js';
+import fuelHandler from './api/fuel.js';
+import tollHandler from './api/tolls.js';
+import flightHandler from './api/flights.js';
 
 function queryFrom(req){
   const url=new URL(req.url||'', 'http://localhost');
@@ -26,6 +30,11 @@ function bridge(handler){
       end(payload=''){res.statusCode=this.statusCode;res.end(payload);}
     };
     req.query=queryFrom(req);
+    if(req.method==='POST'){
+      const chunks=[];
+      for await (const chunk of req) chunks.push(chunk);
+      try{req.body=JSON.parse(Buffer.concat(chunks).toString('utf8')||'{}');}catch{req.body={};}
+    }
     try{await handler(req,out);}catch(error){res.statusCode=500;res.setHeader('Content-Type','application/json');res.end(JSON.stringify({error:'Server error'}));}
   };
 }
@@ -37,6 +46,10 @@ function apiDevMiddleware(){
       server.middlewares.use('/api/trains',bridge(trainsHandler));
       server.middlewares.use('/api/route',bridge(routeHandler));
       server.middlewares.use('/api/events',bridge(eventsHandler));
+      server.middlewares.use('/api/buses',bridge(busHandler));
+      server.middlewares.use('/api/fuel',bridge(fuelHandler));
+      server.middlewares.use('/api/tolls',bridge(tollHandler));
+      server.middlewares.use('/api/flights',bridge(flightHandler));
     }
   };
 }

@@ -21,6 +21,13 @@ const formatDuration = (minutes) => {
   return hours ? `${hours}h ${rest}m` : `${rest}m`;
 };
 
+export const VEHICLE_PROFILES = {
+  petrol: { efficiency: 15, unit: 'km/l', priceUnit: '₹/litre' },
+  diesel: { efficiency: 18, unit: 'km/l', priceUnit: '₹/litre' },
+  cng: { efficiency: 22, unit: 'km/kg', priceUnit: '₹/kg' },
+  electric: { efficiency: 15, unit: 'kWh/100 km', priceUnit: '₹/kWh' }
+};
+
 export function estimateVehicleCost({ distanceKm, vehicleType, efficiency, energyPrice, travellers = 1 }) {
   const distance = Number(distanceKm);
   const consumption = Number(efficiency);
@@ -35,7 +42,7 @@ export function estimateVehicleCost({ distanceKm, vehicleType, efficiency, energ
     quantity,
     quantityUnit: electric ? 'kWh' : 'litres',
     unitPrice: price,
-    priceUnit: electric ? '₹/kWh' : '₹/litre',
+    priceUnit: electric ? '₹/kWh' : vehicleType === 'cng' ? '₹/kg' : '₹/litre',
     unitCost,
     perTraveller: unitCost / people,
     travellers: people,
@@ -165,3 +172,38 @@ export function rankTravelOptions(options = []) {
 export function formatTravelDuration(minutes) {
   return Number.isFinite(minutes) && minutes > 0 ? formatDuration(minutes) : '—';
 }
+
+export function calculateRoundTripCost(outbound, returning) {
+  const legs = [outbound, returning].filter(Boolean);
+  if (!legs.length) return { total: null, complete: false, durationMinutes: null };
+  const costs = legs.map((leg) => leg?.costComplete && Number.isFinite(leg.totalCost) ? leg.totalCost : null);
+  const times = legs.map((leg) => Number.isFinite(leg?.durationMinutes) ? leg.durationMinutes : null);
+  return {
+    total: costs.every(Number.isFinite) ? costs.reduce((sum, value) => sum + value, 0) : null,
+    complete: costs.every(Number.isFinite),
+    durationMinutes: times.every(Number.isFinite) ? times.reduce((sum, value) => sum + value, 0) : null,
+    tollTotal: legs.every((leg) => Number.isFinite(leg?.tollCost)) ? legs.reduce((sum, leg) => sum + leg.tollCost, 0) : null,
+    fuelTotal: legs.every((leg) => Number.isFinite(leg?.fuelCost)) ? legs.reduce((sum, leg) => sum + leg.fuelCost, 0) : null
+  };
+}
+
+export function rankCompleteRoundTrips(options = []) {
+  const priced = options.filter((option) => option.complete && Number.isFinite(option.totalCost));
+  const timed = options.filter((option) => Number.isFinite(option.durationMinutes));
+  const bestValue = priced.length >= 2 && priced.every((option) => Number.isFinite(option.durationMinutes))
+    ? [...priced].sort((a, b) => {
+      const minCost = Math.min(...priced.map((item) => item.totalCost));
+      const maxCost = Math.max(...priced.map((item) => item.totalCost));
+      const minTime = Math.min(...priced.map((item) => item.durationMinutes));
+      const maxTime = Math.max(...priced.map((item) => item.durationMinutes));
+      const score = (item) => ((maxCost === minCost ? 1 : (maxCost - item.totalCost) / (maxCost - minCost)) + (maxTime === minTime ? 1 : (maxTime - item.durationMinutes) / (maxTime - minTime))) / 2;
+      return score(b) - score(a);
+    })[0] : null;
+  return {
+    cheapest: priced.length >= 2 ? [...priced].sort((a, b) => a.totalCost - b.totalCost)[0] : null,
+    fastest: timed.length >= 2 ? [...timed].sort((a, b) => a.durationMinutes - b.durationMinutes)[0] : null,
+    bestValue,
+    comparableCount: priced.filter((option) => Number.isFinite(option.durationMinutes)).length
+  };
+}
+

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildComparisonOptions, estimateVehicleCost, formatTravelDuration, rankTravelOptions } from './TravelComparison.js';
+import { buildComparisonOptions, calculateRoundTripCost, estimateVehicleCost, formatTravelDuration, rankCompleteRoundTrips, rankTravelOptions } from './TravelComparison.js';
 import { addCalendarDays, buildProviderSearchUrl, formatIndiaCalendarDate, normalizeCalendarDate } from './TravelSearch.js';
 
 test('uses the selected train class fare and scales it to the whole group', () => {
@@ -43,6 +43,14 @@ test('calculates fuel and EV estimates using user entered assumptions', () => {
   assert.equal(electric.quantity, 48);
   assert.equal(electric.totalCost, 384);
   assert.equal(electric.quantityUnit, 'kWh');
+  assert.equal(electric.priceUnit, '₹/kWh');
+});
+
+test('calculates CNG per kilogram and preserves its correct price unit', () => {
+  const cng = estimateVehicleCost({ distanceKm: 220, vehicleType: 'cng', efficiency: 22, energyPrice: 90, travellers: 2 });
+  assert.equal(cng.quantity, 10);
+  assert.equal(cng.totalCost, 900);
+  assert.equal(cng.priceUnit, '₹/kg');
 });
 
 test('returns no running cost estimate until all assumptions are supplied', () => {
@@ -101,6 +109,35 @@ test('formats returned journey segment durations', () => {
   assert.equal(formatTravelDuration(null), '—');
 });
 
+test('combines independent outbound and return costs without treating incomplete tolls as zero', () => {
+  const exact = calculateRoundTripCost(
+    { totalCost: 1200, costComplete: true, durationMinutes: 180, tollCost: 150, fuelCost: 1000 },
+    { totalCost: 900, costComplete: true, durationMinutes: 160, tollCost: 100, fuelCost: 800 }
+  );
+  assert.equal(exact.total, 2100);
+  assert.equal(exact.durationMinutes, 340);
+  assert.equal(exact.tollTotal, 250);
+  assert.equal(exact.fuelTotal, 1800);
+  const incomplete = calculateRoundTripCost(
+    { totalCost: 1200, costComplete: true, durationMinutes: 180 },
+    { totalCost: 500, costComplete: false, durationMinutes: 160 }
+  );
+  assert.equal(incomplete.total, null);
+  assert.equal(incomplete.complete, false);
+});
+
+test('ranks combinations across different outbound and return transport modes', () => {
+  const ranked = rankCompleteRoundTrips([
+    { id: 'train+flight', complete: true, totalCost: 6000, durationMinutes: 500 },
+    { id: 'car+bus', complete: true, totalCost: 4000, durationMinutes: 1000 },
+    { id: 'bus+train', complete: true, totalCost: 5000, durationMinutes: 700 }
+  ]);
+  assert.equal(ranked.cheapest.id, 'car+bus');
+  assert.equal(ranked.fastest.id, 'train+flight');
+  assert.ok(ranked.bestValue);
+  assert.equal(rankCompleteRoundTrips([{ id: 'only-one', complete: true, totalCost: 10, durationMinutes: 20 }]).cheapest, null);
+});
+
 test('keeps the selected Indian calendar date stable and formats the return date without UTC drift', () => {
   assert.equal(normalizeCalendarDate('2026-12-17'), '2026-12-17');
   assert.equal(normalizeCalendarDate('2026-12-17T00:00:00.000Z'), '2026-12-17');
@@ -123,3 +160,4 @@ test('prefills the same date and selected bus type for the requested city pairs'
     }
   }
 });
+
