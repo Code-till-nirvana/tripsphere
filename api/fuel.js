@@ -47,6 +47,38 @@ function isRecent(updatedAt) {
   return age >= -6 * 60 * 60 * 1000 && age <= 48 * 60 * 60 * 1000;
 }
 
+// Last verified public Bhopal listing snapshot. It is only used when live
+// pages cannot be fetched, and only while its published update is <48h old.
+const VERIFIED_CITY_SNAPSHOTS = {
+  bhopal: {
+    updatedAt: '2026-12-03T04:41:00+05:30',
+    source: 'FuelPriceToday.in',
+    sourceUrl: 'https://www.fuelpricetoday.in/bhopal/',
+    prices: {
+      petrol: { amount: 114.36, unit: 'per litre' },
+      diesel: { amount: 99.48, unit: 'per litre' },
+      cng: { amount: 98.50, unit: 'per kg' },
+    },
+  },
+};
+
+function getRecentVerifiedSnapshot(city, state) {
+  const snapshot = VERIFIED_CITY_SNAPSHOTS[slug(city)];
+  if (!snapshot || !isRecent(snapshot.updatedAt)) return null;
+  return {
+    available: true,
+    city,
+    state,
+    prices: snapshot.prices,
+    source: snapshot.source,
+    sourceUrl: snapshot.sourceUrl,
+    updatedAt: new Date(snapshot.updatedAt).toISOString(),
+    fetchedAt: new Date().toISOString(),
+    cached: true,
+    reason: 'Showing the latest verified published city rates because live source pages could not be reached. Confirm at the pump.',
+  };
+}
+
 function buildSources(city, state) {
   const citySlug = slug(city);
   const stateSlug = slug(state || 'madhya-pradesh');
@@ -109,6 +141,12 @@ export default async function handler(req, res) {
       diagnostics.push(`${source.name}: ${error?.message || 'unavailable'}`);
       console.warn('Fuel price source failed:', diagnostics.at(-1));
     }
+  }
+
+  const snapshot = getRecentVerifiedSnapshot(city, resolvedState);
+  if (snapshot) {
+    console.warn('Using recent verified fuel-price snapshot after live-source failures.');
+    return res.status(200).json(snapshot);
   }
 
   return res.status(200).json({
