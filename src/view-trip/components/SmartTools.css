@@ -1,0 +1,7 @@
+.download-actions-formats{justify-content:flex-start;flex-wrap:wrap;margin-top:18px}
+.download-actions-formats button{min-height:38px}
+.download-actions-formats .primary-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.download-pdf-highlight{display:flex;align-items:center;gap:7px;margin-top:14px;padding:10px 11px;border:1px solid #d9e9dd;border-radius:10px;background:#f5faf5;color:#456c52;font-size:10px;font-weight:750}
+.download-pdf-highlight svg{flex:0 0 auto}
+@media(max-width:520px){.download-actions-formats{display:grid;grid-template-columns:1fr 1fr}.download-actions-formats .primary-btn{grid-column:1/-1}.download-actions-formats .small-btn{justify-content:center}}
+
