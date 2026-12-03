@@ -433,24 +433,31 @@ export default function TransportComparison({ trip }) {
         <Recommendation label="Most convenient" option={null} empty="Boarding access, transfers, and waiting time are not complete enough to rank convenience." detail={() => ''}/>
       </div>
 
-      <div className="stc-direction-picker">
-        {directions.map((direction) => {
-          const leg = legContext(direction);
-          const option = modeOption(direction, selectedModes[direction]);
-          const ModeIcon = modeMeta(selectedModes[direction]).Icon;
-          return <article className={`stc-direction-card ${activeDirection === direction ? 'active' : ''}`} key={direction}>
-            <button type="button" className="stc-direction-title" aria-pressed={activeDirection === direction} onClick={() => setActiveDirection(direction)}><span><b>{DIRECTION_NAMES[direction]}</b><small>{leg.from.label} → {leg.to.label} · {formatIndiaCalendarDate(leg.date)}</small></span><span className="stc-direction-selected"><ModeIcon size={16}/>{modeMeta(selectedModes[direction]).title}</span></button>
-            <label htmlFor={`stc-mode-${direction}`}>Selected transport</label>
-            <select id={`stc-mode-${direction}`} value={selectedModes[direction]} onChange={(event) => setMode(direction, event.target.value)}>{MODES.map((mode) => <option key={mode.id} value={mode.id}>{mode.title}</option>)}</select>
-            <small className="stc-direction-total">{option?.totalCost != null ? `${option.estimated ? 'Estimated ' : ''}${money(option.totalCost)}` : 'Cost not returned'} · {option?.durationMinutes ? formatTravelDuration(option.durationMinutes) : 'Duration not returned'}</small>
-          </article>;
-        })}
-      </div>
-
-      <div className="stc-selection-summary">
-        <div><span className="section-kicker"><Check size={13}/> YOUR SELECTED JOURNEY</span><h3>{directions.map((direction) => `${modeMeta(selectedModes[direction]).title} ${direction}`).join(' + ')}</h3><p>{roundTrip ? `${origin.label} outbound · ${destination.label} return` : `${origin.label} to ${destination.label}`}</p></div>
-        <div className="stc-selected-cost"><small>Combined total for {travellers}</small><b>{selectedJourneyTotal == null ? 'Not fully priced' : money(selectedJourneyTotal)}</b><span>{selectedJourneyTotal == null ? 'At least one selected mode has an unavailable or incomplete price.' : 'Provider totals returned for both selected directions.'}</span></div>
-      </div>
+      <section className="stc-journey-overview" aria-label="Selected journey overview">
+        <div className="stc-journey-overview-head">
+          <div><span className="section-kicker"><Check size={13}/> YOUR JOURNEY</span><h3>{roundTrip ? 'Round trip' : 'One-way journey'}</h3><p>{origin.label} {roundTrip ? '↔' : '→'} {destination.label} · {travellers} traveller{travellers === 1 ? '' : 's'}</p></div>
+          <div className="stc-journey-total"><small>Combined {roundTrip ? 'round-trip' : 'journey'} cost</small><b>{selectedJourneyTotal == null ? 'Price incomplete' : money(selectedJourneyTotal)}</b><span>{selectedJourneyTotal == null ? 'A selected leg has no complete price yet' : 'Based on returned provider prices'}</span></div>
+        </div>
+        <div className="stc-journey-legs">
+          {directions.map((direction) => {
+            const leg = legContext(direction);
+            const option = modeOption(direction, selectedModes[direction]);
+            const ModeIcon = modeMeta(selectedModes[direction]).Icon;
+            return <article className={`stc-journey-leg ${activeDirection === direction ? 'active' : ''}`} key={direction}>
+              <button type="button" className="stc-journey-leg-route" aria-pressed={activeDirection === direction} onClick={() => setActiveDirection(direction)}>
+                <span className="stc-journey-leg-label">{DIRECTION_NAMES[direction]}</span>
+                <span className="stc-journey-leg-cities">{cityName(leg.from)} <span>→</span> {cityName(leg.to)}</span>
+                <small><CalendarDays size={12}/> {formatIndiaCalendarDate(leg.date)}</small>
+              </button>
+              <div className="stc-journey-leg-choice">
+                <label htmlFor={`stc-mode-${direction}`}>Transport</label>
+                <div className="stc-journey-mode-select"><ModeIcon size={16}/><select id={`stc-mode-${direction}`} value={selectedModes[direction]} onChange={(event) => setMode(direction, event.target.value)}>{MODES.map((mode) => <option key={mode.id} value={mode.id}>{mode.title}</option>)}</select></div>
+                <small>{option?.totalCost != null ? `${option.estimated ? 'Estimated ' : ''}${money(option.totalCost)}` : 'Price unavailable'} · {option?.durationMinutes ? formatTravelDuration(option.durationMinutes) : 'Duration unavailable'}</small>
+              </div>
+            </article>;
+          })}
+        </div>
+      </section>
 
       <div className="stc-mode-tabs" role="tablist" aria-label="Transport details">
         {MODES.map(({ id, title, Icon }) => <button type="button" role="tab" aria-selected={activeMode === id} className={activeMode === id ? 'active' : ''} key={id} onClick={() => setActiveMode(id)}><Icon size={17}/><span>{title}</span><small>{modeMeta(id).subtitle}</small></button>)}
