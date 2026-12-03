@@ -26,7 +26,7 @@ function pageText(html) {
 }
 
 function priceNear(text, label, unitPattern) {
-  const re = new RegExp(`(?:${label})[\\s\\S]{0,180}?(?:₹|Rs\\.?\\s*)([0-9]{2,3}(?:\\.[0-9]{1,2})?)\\s*(?:${unitPattern})?`, 'i');
+  const re = new RegExp(`(?:^|\\\\b)${label}\\\\b(?:(?!\\\\b(?:Petrol|Diesel|CNG)\\\\b)[\\\\s\\\\S]){0,140}?(?:₹|Rs\\\\.?\\\\s*)([0-9]{2,3}(?:\\\\.[0-9]{1,2})?)\\\\s*(?:${unitPattern})?`, 'i');
   const match = text.match(re);
   const amount = Number(match?.[1]);
   return Number.isFinite(amount) && amount > 0 ? amount : null;
