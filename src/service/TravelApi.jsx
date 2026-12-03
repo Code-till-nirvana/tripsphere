@@ -19,9 +19,9 @@ export async function getLiveEvents({ city, startDate, endDate, category = 'all'
   }
 }
 
-export async function getLiveTrains({ from, to, date }) {
+export async function getLiveTrains({ from, to, date, trainClass = 'SL' }) {
   try {
-    const response = await axios.get('/api/trains', { params: { from, to, date }, timeout: 9000 });
+    const response = await axios.get('/api/trains', { params: { from, to, date, trainClass }, timeout: 18000 });
     return response.data;
   } catch (error) {
     return { live: false, trains: [], error: error?.response?.data?.error || 'Live train inventory is unavailable right now.' };
