@@ -29,7 +29,13 @@ const ALLEVENTS_CATEGORIES = {
   food: 'food-drinks',
 };
 
-const ALLEVENTS_CITIES = {\n  delhi: 'new-delhi',\n  bengaluru: 'bangalore',\n  gurugram: 'gurgaon',\n};\n\nconst BMS_CITIES = {
+const ALLEVENTS_CITIES = {
+  delhi: 'new-delhi',
+  bengaluru: 'bangalore',
+  gurugram: 'gurgaon',
+};
+
+const BMS_CITIES = {
   delhi: 'national-capital-region-ncr',
   'new delhi': 'national-capital-region-ncr',
   bengaluru: 'bengaluru',
@@ -58,7 +64,8 @@ function getProviderUrl(provider, city, category, startDate) {
     return `https://in.bookmyshow.com/explore/events-${bmsCity}`;
   }
 
-  const allEventsCity = ALLEVENTS_CITIES[citySlug] || citySlug;\n  const categorySlug = ALLEVENTS_CATEGORIES[category];
+  const allEventsCity = ALLEVENTS_CITIES[citySlug] || citySlug;
+  const categorySlug = ALLEVENTS_CATEGORIES[category];
   const month = startDate
     ? new Date(startDate).toLocaleString('en', { month: 'long' }).toLowerCase()
     : 'all';
