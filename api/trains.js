@@ -83,16 +83,29 @@ export default async function handler(req,res){
  if(process.env.RAILRADAR_API_KEY){
    try{
      const live = date === indiaDate;
-     const url=`https://api.railradar.in/v1/trains/between/${encodeURIComponent(fromCode)}/${encodeURIComponent(toCode)}?date=${encodeURIComponent(date)}&byCity=true&live=${live}`;
-     const response=await fetch(url,{headers:{Accept:'application/json',Authorization:`Bearer ${process.env.RAILRADAR_API_KEY}`},signal:AbortSignal.timeout(7000)});
-     if(!response.ok)throw new Error(`RailRadar HTTP ${response.status}`);
-     const payload=await response.json();
-     const trains=normalizeRailRadar(payload,fromCode,toCode);
-     return res.status(200).json({...base,live:false,fallback:false,source:'RailRadar schedule',updatedAt:payload.meta?.timestamp||new Date().toISOString(),trains,inventoryNote:live?'Schedule and live running fields may be present; fares and seat availability are not included.':'Scheduled route data for the selected date; fares and seat availability are not included.'});
+     const headers={Accept:'application/json',Authorization:`Bearer ${process.env.RAILRADAR_API_KEY}`};
+     const requestedUrl=`https://api.railradar.in/v1/trains/between/${encodeURIComponent(fromCode)}/${encodeURIComponent(toCode)}?date=${encodeURIComponent(date)}&byCity=true&live=${live}`;
+     let response=await fetch(requestedUrl,{headers,signal:AbortSignal.timeout(7000)});
+     let payload=response.ok?await response.json():null;
+     let trains=payload?normalizeRailRadar(payload,fromCode,toCode):[];
+     let timetableFallback=false;
+     // A date-filtered empty result can mean no service on that weekday, or a source-side date mismatch.
+     // Fetch the route timetable once without a date so the user sees useful train options to verify.
+     if(!response.ok || trains.length===0){
+       const timetableUrl=`https://api.railradar.in/v1/trains/between/${encodeURIComponent(fromCode)}/${encodeURIComponent(toCode)}?byCity=true&live=false`;
+       response=await fetch(timetableUrl,{headers,signal:AbortSignal.timeout(7000)});
+       if(response.ok){
+         payload=await response.json();
+         trains=normalizeRailRadar(payload,fromCode,toCode);
+         timetableFallback=true;
+       }
+     }
+     return res.status(200).json({...base,live:false,fallback:timetableFallback,source:'RailRadar schedule',updatedAt:payload?.meta?.timestamp||new Date().toISOString(),trains,inventoryNote:timetableFallback?'Route timetable shown without date filtering. Verify running day and selected-date availability with a booking provider; fares and seats are not included.':'Date-filtered schedule; fares and seat availability are not included.',selectedDate:date});
    }catch(error){
      console.error('RailRadar request failed:',error);
    }
  }
- return res.status(200).json({...base,live:false,fallback:true,providerAvailable:false,source:'RailRadar provider not connected',trains:[],inventoryNote:'No authorized rail schedule provider is configured. Fares, seats and schedules are not available here; use an external railway search for the selected route and date.',error:'Rail schedule provider is not configured.'});
+ const fallbackUrl=(provider)=>{const params=new URLSearchParams({from,to,date:formatted||date});return provider==='abhibus'? `https://trains.abhibus.com/trains/from/${encodeURIComponent(fromCode)}/to/${encodeURIComponent(toCode)}/${encodeURIComponent(formatted||date)}`:provider==='etrain'?'https://etrain.info/in':provider==='redrail'?'https://www.redbus.in/railways':'https://www.confirmtkt.com/';};
+ return res.status(200).json({...base,live:false,fallback:true,providerAvailable:false,source:'External timetable search',trains:[],fallbackLinks:[{name:'AbhiBus trains',url:fallbackUrl('abhibus')},{name:'redRail',url:fallbackUrl('redrail')},{name:'etrain.info',url:fallbackUrl('etrain')},{name:'ConfirmTkt',url:fallbackUrl('confirmtkt')}],inventoryNote:'Connect RAILRADAR_API_KEY for in-app schedules. External providers can check exact dates, fares and seats; these links do not imply that inventory was fetched into TripSphere.',error:'No authorized schedule provider is configured.'});
 }
 
