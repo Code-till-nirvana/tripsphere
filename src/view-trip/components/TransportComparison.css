@@ -58,3 +58,26 @@
 .stc-fuel-source-link{display:inline-block;margin-top:7px;color:#14745f;font-size:9px;font-weight:700;text-decoration:none}
 .stc-fuel-source-link:hover{text-decoration:underline}
 @media(max-width:420px){.stc-fuel-price-card{padding:8px 6px}.stc-fuel-price-card b{font-size:13px}}
+
+
+/* Vehicle controls and fuel prices: aligned two-row layout */
+.stc-car-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:2px}
+.stc-car-fields label{display:grid;gap:7px;min-width:0;color:#52645b;font-size:10px;font-weight:800}
+.stc-car-fields input,.stc-car-fields select{width:100%;height:43px;box-sizing:border-box;padding:0 12px;border:1px solid #dce5df;border-radius:10px;background:#fff;color:#34483e;font:inherit;font-size:12px}
+.stc-fuel-lookup{display:grid;gap:12px;padding:15px;border:1px solid #e0e9e3;border-radius:13px;background:#fff}
+.stc-fuel-lookup-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.stc-fuel-lookup-head>div{display:grid;gap:4px}
+.stc-fuel-lookup-head>div>b{color:#29483b;font-size:13px}
+.stc-fuel-lookup-title{display:inline-flex;align-items:center;gap:6px;color:#61736a;font-size:9px;font-weight:900;letter-spacing:.075em}
+.stc-fuel-status{padding:5px 9px;border-radius:99px;background:#f3f5f3;color:#77847c;font-size:9px;font-weight:800;white-space:nowrap}
+.stc-fuel-status.is-live{background:#eaf6ef;color:#167253}
+.stc-fuel-price-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0}
+.stc-fuel-price-card{display:grid;gap:5px;min-width:0;padding:12px 13px;border:1px solid #e5ece7;border-radius:11px;background:#f8fbf9}
+.stc-fuel-price-card>span{color:#687970;font-size:10px;font-weight:750}
+.stc-fuel-price-card>b{color:#17483d;font-size:clamp(17px,2vw,21px);line-height:1.15;letter-spacing:-.025em}
+.stc-fuel-price-card>small{color:#849087;font-size:9px}
+.stc-fuel-lookup-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-top:9px;border-top:1px solid #edf1ed;color:#7c8981;font-size:9px;line-height:1.5}
+.stc-fuel-lookup-foot a{flex-shrink:0;color:#14745f;font-weight:800;text-decoration:none}
+.stc-fuel-lookup-foot a:hover{text-decoration:underline}
+.stc-fuel-unavailable{padding:11px 12px;border:1px dashed #e0e8e2;border-radius:9px;background:#fafcfa;color:#74827a;font-size:10px;line-height:1.55}
+@media(max-width:700px){.stc-car-fields{grid-template-columns:1fr}.stc-fuel-price-grid{gap:7px}.stc-fuel-price-card{padding:10px 8px}.stc-fuel-price-card>b{font-size:16px}.stc-fuel-lookup-foot{align-items:flex-start;flex-direction:column}}
