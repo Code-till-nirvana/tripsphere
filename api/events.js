@@ -94,7 +94,7 @@ function eventFromStructuredData(item, baseUrl, source) {
   const address = item.location?.address;
   const place = typeof item.location === 'string'
     ? item.location
-    : [item.location?.name, address?.streetAddress, address?.addressLocality, address?.addressRegion]
+    : [item.location?.name || address?.streetAddress, address?.addressLocality, address?.addressRegion]
       .filter(Boolean).join(', ');
   const offer = Array.isArray(item.offers) ? item.offers[0] : item.offers;
   const rawPrice = offer?.price;
@@ -252,7 +252,7 @@ function dedupeEvents(events, city = '') {
     const occurrence = { date: event.date, time: event.time || 'Time TBA' };
     if (!current) seen.set(key, { ...event, dates: [occurrence], sources: [event.source] });
     else {
-      const dates = [...current.dates, occurrence].filter((item, index, all) => all.findIndex((other) => other.date === item.date && other.time === item.time) === index);
+      const dates = mergeEventDates([...current.dates, occurrence]);
       seen.set(key, {
         ...(richness(event) > richness(current) ? event : current),
         dates,
@@ -262,10 +262,18 @@ function dedupeEvents(events, city = '') {
   }
   const series = new Map();
   for (const event of seen.values()) {
-    const key = `${normalizeName(event.name, city)}|${normalizeVenue(event.venue, city)}`;
+    const urlPath = (() => { try { return new URL(event.url).pathname.toLowerCase().replace(/\/$/, ''); } catch { return ''; } })();
+    const venueKey = normalizeVenue(event.venue, city);
+    const nameKey = normalizeName(event.name, city);
+    const prior = [...series.entries()].find(([, item]) => {
+      const sameName = normalizeName(item.name, city) === nameKey;
+      const priorUrl = (() => { try { return new URL(item.url).pathname.toLowerCase().replace(/\/$/, ''); } catch { return ''; } })();
+      return sameName && (normalizeVenue(item.venue, city) === venueKey || (urlPath && priorUrl === urlPath));
+    });
+    const key = prior?.[0] || `${nameKey}|${venueKey}`;
     const current = series.get(key);
     if (!current) { series.set(key, event); continue; }
-    const dates = [...current.dates, ...event.dates].filter((item, index, all) => all.findIndex((other) => other.date === item.date && other.time === item.time) === index);
+    const dates = mergeEventDates([...current.dates, ...event.dates]);
     series.set(key, {
       ...(richness(event) > richness(current) ? event : current),
       dates,
@@ -277,6 +285,11 @@ function dedupeEvents(events, city = '') {
     const sources = [...new Set(event.sources || [event.source])];
     return { ...event, id: `${normalizeName(event.name, city)}-${normalizeVenue(event.venue, city)}`, date: dates[0]?.date || event.date, time: dates[0]?.time || event.time, dates, sources, source: sources.join(' · ') };
   }).sort((a, b) => a.date.localeCompare(b.date) || (a.time || '').localeCompare(b.time || ''));
+}
+
+function mergeEventDates(dates) {
+  const unique = dates.filter((item, index, all) => all.findIndex((other) => other.date === item.date && other.time === item.time) === index);
+  return unique.filter((item) => item.time !== 'Time TBA' || !unique.some((other) => other.date === item.date && other.time !== 'Time TBA'));
 }
 
 function matchesCity(event, city) {

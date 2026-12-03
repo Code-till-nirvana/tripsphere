@@ -121,12 +121,13 @@ export default function LiveEvents({ trip }) {
   });
   const visibleEvents = filteredEvents.slice(0, visibleCount);
   const providerNames = [...new Set(filteredEvents.flatMap((event) => event.sources || [event.source]).filter(Boolean))];
+  const checkedProviders = [...new Set((data.providers || []).filter((provider) => provider.ok).map((provider) => provider.name))];
   const unavailableProviders = (data.providers || []).filter((provider) => !provider.ok).map((provider) => provider.name);
   const sourceStatus = loading
     ? 'Checking live event sources…'
     : [
-      providerNames.length ? `Live listings: ${providerNames.join(', ')}` : '',
-      unavailableProviders.length ? `${unavailableProviders.join(', ')} unavailable right now` : '',
+      checkedProviders.length ? `Sources checked: ${checkedProviders.join(', ')}` : '',
+      unavailableProviders.length ? `Unavailable right now: ${unavailableProviders.join(', ')}` : '',
     ].filter(Boolean).join(' · ') || 'No event source returned a dated listing for this trip.';
   const dateLabel = `${formatDate(startDate)}${endDate !== startDate ? ` – ${formatDate(endDate)}` : ''}`;
 

@@ -29,7 +29,9 @@ export default async function eventsFunction(request) {
     await handler({ query }, response);
     return Response.json(body, {
       status: statusCode,
-      headers: { 'Cache-Control': 'public, max-age=60, stale-while-revalidate=300' },
+      // Event listings are date-sensitive and assembled from changing providers.
+      // Avoid serving a stale, shorter listing after a user refreshes the trip page.
+      headers: { 'Cache-Control': 'no-store, max-age=0' },
     });
   } catch (error) {
     console.error('Events function failed:', error);
