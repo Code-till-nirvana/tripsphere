@@ -44,6 +44,33 @@ function googleUrl(from,to,date){
  const params=new URLSearchParams({q:`${from} to ${to} trains on ${date||''} seat availability`});
  return `https://www.google.com/search?${params.toString()}`;
 }
+async function getRailCoreAvailability({ trainNumber, fromCode, toCode, date, trainClass }) {
+ const key = process.env.RAILCORE_API_KEY;
+ if (!key) return null;
+ const url = new URL('https://ir.railcore.tech/v1/availability/seats');
+ for (const [name, value] of Object.entries({ train_number: trainNumber, from: fromCode, to: toCode, date, class: trainClass, quota: 'GN' })) url.searchParams.set(name, value);
+ try {
+   const response = await fetch(url, { headers: { Accept: 'application/json', 'X-RailCore-Key': key }, signal: AbortSignal.timeout(9000) });
+   const payload = await response.json().catch(() => ({}));
+   if (!response.ok || payload.success === false) return { available: false, reason: payload.error?.message || payload.message || `RailCore returned HTTP ${response.status}` };
+   const data = payload.data || payload;
+   const item = (data.classes || []).find((entry) => String(entry.class_code || entry.class || '').toUpperCase() === trainClass);
+   if (!item) return { available: false, reason: 'No class availability was returned for this train.' };
+   return {
+     available: true, class: item.class_code || trainClass, status: item.status || 'UNKNOWN',
+     availabilityText: item.availability_text || item.status || 'Status unknown',
+     availableCount: Number.isFinite(item.available_count) ? item.available_count : null,
+     waitlistCount: Number.isFinite(item.waitlist_count) ? item.waitlist_count : null,
+     racCount: Number.isFinite(item.rac_count) ? item.rac_count : null,
+     fare: Number.isFinite(Number(item.total_fare ?? item.fare)) ? Number(item.total_fare ?? item.fare) : null,
+     lastUpdatedAt: item.last_updated_at || payload.meta?.timestamp || null,
+     confirmationProbability: item.confirmation_probability || null
+   };
+ } catch (error) {
+   console.error('RailCore availability failed:', error);
+   return { available: false, reason: 'Rail availability provider is temporarily unavailable.' };
+ }
+}
 function normalizeRailRadar(payload, fromCode, toCode) {
  const trains = payload?.data?.trains || [];
  return Array.isArray(trains) ? trains.map((item) => {
@@ -88,7 +115,11 @@ export default async function handler(req,res){
      if(!response.ok)throw new Error(`RailRadar HTTP ${response.status}`);
      const payload=await response.json();
      const trains=normalizeRailRadar(payload,fromCode,toCode);
-     return res.status(200).json({...base,live:false,fallback:false,source:'RailRadar schedule',updatedAt:payload.meta?.timestamp||new Date().toISOString(),trains,inventoryNote:live?'Schedule and live running fields may be present; fares and seat availability are not included.':'Scheduled route data for the selected date; fares and seat availability are not included.'});
+     const selectedClass=String(q.trainClass || 'SL').toUpperCase();
+     const enriched=process.env.RAILCORE_API_KEY
+       ? await Promise.all(trains.slice(0,8).map(async (train) => ({ ...train, classes: await getRailCoreAvailability({ trainNumber: train.trainNumber, fromCode, toCode, date, trainClass: selectedClass }).then((availability) => availability ? [{ class: selectedClass, ...availability }] : []) })))
+       : trains;
+     return res.status(200).json({...base,live:false,fallback:false,source:'RailRadar schedules + RailCore availability',updatedAt:payload.meta?.timestamp||new Date().toISOString(),trains:enriched,inventoryNote:process.env.RAILCORE_API_KEY?'Class-wise fare and availability are supplied by RailCore for the selected class; check each timestamp before relying on it.':'Schedules only. Add RAILCORE_API_KEY to Netlify to enable class-wise fares and seat availability.'});
    }catch(error){
      console.error('RailRadar request failed:',error);
    }
