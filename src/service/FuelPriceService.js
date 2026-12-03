@@ -5,7 +5,7 @@ export async function getFuelPrices(place, { signal, fetcher = fetch, forceRefre
   const [city = '', ...rest] = label.split(',').map((part) => part.trim());
   if (!city) return { available: false, prices: {}, reason: 'Choose a city to check fuel prices.' };
   const state = rest[0] || '';
-  const key = \`tripsphere:fuel-prices:\${label.toLowerCase()}\`;
+  const key = 'tripsphere:fuel-prices:' + label.toLowerCase();
 
   if (!forceRefresh) {
     try {
@@ -16,17 +16,17 @@ export async function getFuelPrices(place, { signal, fetcher = fetch, forceRefre
     } catch { /* Storage may be disabled. */ }
   }
 
-  const params = new URLSearchParams({ city, refresh: String(Date.now()) });
+  const params = new URLSearchParams({ city: city, refresh: String(Date.now()) });
   if (state) params.set('state', state);
-  const response = await fetcher(\`/api/fuel?\${params.toString()}\`, {
-    signal,
+  const response = await fetcher('/api/fuel?' + params.toString(), {
+    signal: signal,
     cache: 'no-store',
     headers: { Accept: 'application/json', 'Cache-Control': 'no-cache' },
   });
   let data;
   try { data = await response.json(); }
   catch { throw new Error('Fuel price service returned an invalid response.'); }
-  if (!response.ok) throw new Error(data.reason || data.error || \`Fuel price lookup failed (HTTP \${response.status}).\`);
+  if (!response.ok) throw new Error(data.reason || data.error || ('Fuel price lookup failed (HTTP ' + response.status + ').'));
   if (data.available && data.prices?.petrol?.amount && data.prices?.diesel?.amount && data.prices?.cng?.amount) {
     try { localStorage.setItem(key, JSON.stringify({ value: data, cachedAt: Date.now() })); } catch { /* Cache is optional. */ }
   }
