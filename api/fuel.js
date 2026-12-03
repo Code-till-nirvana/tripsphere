@@ -33,13 +33,12 @@ function priceNear(text, label, unitPattern) {
 }
 
 function parseDate(text) {
-  const match = text.match(/(?:Updated|Last updated|As of)\\s*(?:Today at\\s*)?([0-9]{1,2}\\s+[A-Za-z]{3,9}\\s+20[0-9]{2})/i)
+  const match = text.match(/(?:Updated|Last updated|As of)\s*(?:Today at\s*)?([0-9]{1,2}\s+[A-Za-z]{3,9}\s+20[0-9]{2})/i)
     || text.match(/(20[0-9]{2}-[0-9]{2}-[0-9]{2})/);
   if (!match) return null;
   const date = new Date(match[1]);
   return Number.isNaN(date.getTime()) ? null : date.toISOString();
 }
-
 function isRecent(updatedAt) {
   if (!updatedAt) return false;
   const age = Date.now() - new Date(updatedAt).getTime();
