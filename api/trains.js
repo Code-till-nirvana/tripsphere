@@ -107,6 +107,35 @@ export default async function handler(req,res){
  const base={from:fromCode||from,to:toCode||to,date:formatted||date,bookingUrl:routeUrl(from,to,formatted),searchUrl:googleUrl(from,to,formatted),updatedAt:new Date().toISOString()};
  if(!fromCode||!toCode||!formatted){return res.status(200).json({...base,live:false,fallback:true,trains:[],source:'Rail schedule search',error:'Station lookup is not available for this city yet. Use the official rail search below.'});}
  if(fromCode===toCode)return res.status(400).json({live:false,trains:[],error:'Origin and destination railway stations must be different.'});
+ if(process.env.RAILCORE_API_KEY){
+   try{
+     const selectedClass=String(q.trainClass || 'SL').toUpperCase();
+     const url=new URL('https://ir.railcore.tech/v1/routes/trains');
+     for(const [name,value] of Object.entries({from:fromCode,to:toCode,date,quota:'GN',match:'city'}))url.searchParams.set(name,value);
+     const response=await fetch(url,{headers:{Accept:'application/json','X-RailCore-Key':process.env.RAILCORE_API_KEY},signal:AbortSignal.timeout(12000)});
+     const payload=await response.json().catch(()=>({}));
+     if(!response.ok||payload.success===false)throw new Error(payload.error?.message||payload.message||`RailCore HTTP ${response.status}`);
+     const data=payload.data||payload;
+     const raw=Array.isArray(data.trains)?data.trains:[];
+     const trains=await Promise.all(raw.slice(0,6).map(async(item)=>{
+       const trainNumber=String(item.train_number||item.number||'');
+       const availability=await getRailCoreAvailability({trainNumber,fromCode,toCode,date,trainClass:selectedClass});
+       return {
+         id:trainNumber,trainNumber,trainName:item.train_name||item.name||'Train service',
+         departureStation:fromCode,arrivalStation:toCode,
+         departure:item.departure_time||item.departure||'—',arrival:item.arrival_time||item.arrival||'—',
+         duration:Number(item.duration_minutes||item.duration)||'—',
+         distanceKm:Number(item.distance_km)||null,runDays:item.running_days||[],
+         classes:availability?[{class:selectedClass,...availability}]:[],
+         availableClasses:Array.isArray(item.classes)?item.classes:[]
+       };
+     }));
+     return res.status(200).json({...base,live:false,fallback:false,source:'RailCore trains + class availability',updatedAt:payload.meta?.timestamp||new Date().toISOString(),trains,inventoryNote:'Train schedules are from RailCore. The selected class fare and availability are checked separately; each result shows the provider update time. RailCore is independent and not affiliated with Indian Railways.'});
+   }catch(error){
+     console.error('RailCore route search failed:',error);
+     return res.status(200).json({...base,live:false,fallback:true,providerAvailable:false,source:'RailCore unavailable',trains:[],error:'RailCore could not return trains for this route and date.',inventoryNote:'Check the API key, plan scope, station codes and provider status.'});
+   }
+ }
  if(process.env.RAILRADAR_API_KEY){
    try{
      const live = date === indiaDate;
