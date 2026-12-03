@@ -3,11 +3,6 @@
   publish = "dist"
 
 [[redirects]]
-  from = "/api/events"
-  to = "/.netlify/functions/events"
-  status = 200
-
-[[redirects]]
   from = "/api/trains"
   to = "/.netlify/functions/trains"
   status = 200
