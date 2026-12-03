@@ -2,6 +2,23 @@ import axios from 'axios';
 import { buildProviderSearchUrl, normalizeCalendarDate } from './TravelSearch.js';
 export { buildProviderSearchUrl } from './TravelSearch.js';
 
+export async function getLiveEvents({ city, startDate, endDate, category = 'all', search = '' }) {
+  try {
+    const response = await axios.get('/api/events', {
+      params: { city, startDate, endDate, category, search },
+      timeout: 12000,
+    });
+    return response.data;
+  } catch (error) {
+    return {
+      live: false,
+      events: [],
+      providers: [],
+      message: error?.response?.data?.message || 'Live event listings are temporarily unavailable. Please refresh and try again.',
+    };
+  }
+}
+
 export async function getLiveTrains({ from, to, date }) {
   try {
     const response = await axios.get('/api/trains', { params: { from, to, date }, timeout: 9000 });

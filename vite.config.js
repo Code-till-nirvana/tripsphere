@@ -3,6 +3,7 @@ import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 import trainsHandler from './api/trains.js';
 import routeHandler from './api/route.js';
+import eventsHandler from './api/events.js';
 
 function queryFrom(req){
   const url=new URL(req.url||'', 'http://localhost');
@@ -35,6 +36,7 @@ function apiDevMiddleware(){
     configureServer(server){
       server.middlewares.use('/api/trains',bridge(trainsHandler));
       server.middlewares.use('/api/route',bridge(routeHandler));
+      server.middlewares.use('/api/events',bridge(eventsHandler));
     }
   };
 }
