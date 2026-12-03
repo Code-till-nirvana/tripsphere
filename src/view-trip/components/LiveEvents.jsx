@@ -1,87 +1,207 @@
-import React,{useEffect,useMemo,useState} from 'react';
-import {CalendarDays,ExternalLink,MapPin,RefreshCw,Sparkles,BadgeCheck,Search,Music,Palette,PartyPopper,Drama,Trophy,GraduationCap,Utensils,BriefcaseBusiness,Heart,SlidersHorizontal} from 'lucide-react';
-import {getLiveEvents} from '@/service/TravelApi';
+import { useEffect, useState } from 'react';
+import {
+  Activity, Baby, CalendarDays, CheckCircle2, Clapperboard, ExternalLink,
+  FerrisWheel, Music, Palette, PartyPopper, RefreshCw, Search, Sparkles,
+  Trophy, Utensils, MapPin,
+} from 'lucide-react';
+import { getLiveEvents } from '@/service/TravelApi';
+import './LiveEvents.css';
 
-const CATEGORIES=[
- {id:'all',label:'All events',icon:Sparkles},
- {id:'music',label:'Music',icon:Music},
- {id:'comedy',label:'Comedy & Stand-up',icon:Drama},
- {id:'arts',label:'Arts & Culture',icon:Palette},
- {id:'exhibitions',label:'Exhibitions',icon:Palette},
- {id:'dance',label:'Dance & Parties',icon:PartyPopper},
- {id:'festivals',label:'Festivals',icon:Sparkles},
- {id:'sports',label:'Sports',icon:Trophy},
- {id:'theatre',label:'Theatre',icon:Drama},
- {id:'workshops',label:'Workshops',icon:GraduationCap},
- {id:'food',label:'Food & Drink',icon:Utensils},
- {id:'business',label:'Business',icon:BriefcaseBusiness},
- {id:'family',label:'Family & Kids',icon:Heart},
- {id:'parties',label:'Parties',icon:PartyPopper},
- {id:'performances',label:'Performances',icon:Drama},
+const CATEGORIES = [
+  { id: 'all', label: 'All events', icon: Sparkles },
+  { id: 'music', label: 'Music', icon: Music },
+  { id: 'comedy', label: 'Comedy', icon: Clapperboard },
+  { id: 'arts', label: 'Arts & culture', icon: Palette },
+  { id: 'exhibitions', label: 'Exhibitions', icon: Clapperboard },
+  { id: 'dance', label: 'Dance & parties', icon: PartyPopper },
+  { id: 'festivals', label: 'Festivals', icon: FerrisWheel },
+  { id: 'sports', label: 'Sports', icon: Trophy },
+  { id: 'theatre', label: 'Theatre', icon: Activity },
+  { id: 'workshops', label: 'Workshops', icon: Activity },
+  { id: 'food', label: 'Food & drink', icon: Utensils },
+  { id: 'business', label: 'Business', icon: Activity },
+  { id: 'family', label: 'Family', icon: Baby },
+  { id: 'other', label: 'Other', icon: Sparkles },
 ];
 
-function sameDay(date,target){return String(date||'').slice(0,10)===String(target||'').slice(0,10)}
-function thisWeekend(date){
- const d=new Date(`${date}T12:00:00`); if(Number.isNaN(d.getTime()))return false;
- const day=d.getDay(); return day===0||day===6;
+function localToday() {
+  const date = new Date();
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 }
-function displayDate(value){try{return new Date(`${value}T12:00:00`).toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'})}catch{return value}}
 
-export default function LiveEvents({trip}){
- const location=trip?.userSelection?.location; const city=location?.label||'';
- const startDate=trip?.userSelection?.startDate; const endDate=trip?.userSelection?.endDate;
- const [category,setCategory]=useState('all');
- const [dateFilter,setDateFilter]=useState('trip');
- const [query,setQuery]=useState(''); const [submittedQuery,setSubmittedQuery]=useState('');
- const [data,setData]=useState({events:[],live:false,source:'',message:''}); const [loading,setLoading]=useState(true);
- const load=async({nextCategory=category,search=submittedQuery,nextDateFilter=dateFilter}={})=>{
-   setLoading(true);
-   const localDate=new Date();
-   const today=`${localDate.getFullYear()}-${String(localDate.getMonth()+1).padStart(2,'0')}-${String(localDate.getDate()).padStart(2,'0')}`;
-   let requestStart=startDate, requestEnd=endDate;
-   if(nextDateFilter==='today'){requestStart=today;requestEnd=today;}
-   if(nextDateFilter==='weekend'){
-     const day=localDate.getDay();
-     const daysToSaturday=day===6?0:day===0?-1:6-day;
-     const saturday=new Date(localDate);saturday.setDate(localDate.getDate()+daysToSaturday);
-     const sunday=new Date(saturday);sunday.setDate(saturday.getDate()+1);
-     const fmt=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
-     requestStart=fmt(saturday);requestEnd=fmt(sunday);
-   }
-   try{
-     const result=await getLiveEvents({city,startDate:requestStart,endDate:requestEnd,category:nextCategory,search});
-     setData(result||{events:[],live:false,message:'Event listings are temporarily unavailable.'});
-   }catch(error){
-     setData({events:[],live:false,source:'Event search',message:'We could not load event listings right now. Please try again.'});
-   }finally{setLoading(false);}
- };
- useEffect(()=>{setCategory('all');setSubmittedQuery('');setQuery('');load({nextCategory:'all',search:''})},[city,startDate,endDate]);
- const cityName=city.split(',')[0]||'your destination';
- const filtered=useMemo(()=>{
-   let events=(data.events||[]).filter(e=>!e.directory);
-   if(dateFilter==='today'){
-     const today=new Date().toISOString().slice(0,10); events=events.filter(e=>sameDay(e.date,today));
-   } else if(dateFilter==='weekend') events=events.filter(e=>thisWeekend(e.date));
-   return events;
- },[data.events,dateFilter]);
- const chooseCategory=(id)=>{setCategory(id);setSubmittedQuery('');setQuery('');setDateFilter('trip');load({nextCategory:id,search:'',nextDateFilter:'trip'})};
- const search=(e)=>{e?.preventDefault();const value=query.trim();setSubmittedQuery(value);setCategory('all');setDateFilter('trip');load({nextCategory:'all',search:value,nextDateFilter:'trip'})};
- const chooseDateFilter=(value)=>{setDateFilter(value);load({nextDateFilter:value})};
- return <section className="section-block events-section">
-   <div className="section-title events-title-row"><div><div className="section-kicker"><Sparkles size={13}/> LIVE EXPERIENCES</div><h2>What's actually happening in {cityName}?</h2><span>Discover real local concerts, stand-up, exhibitions, festivals, sports and more — right inside TripSphere.</span></div><button className="small-btn" onClick={()=>load()} disabled={loading}><RefreshCw size={12} className={loading?'spin':''}/> Refresh</button></div>
-
-   <div className="event-discovery-shell">
-    <form className="event-searchbar" onSubmit={search}><Search size={17}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder={`Search events in ${cityName} — e.g. standup, garba, concert...`}/>{query&&<button type="button" className="event-search-clear" onClick={()=>{setQuery('');setSubmittedQuery('');load({nextCategory:category,search:''})}}>×</button>}<button type="submit" className="event-search-submit"><Search size={14}/> Search</button></form>
-    <div className="event-filter-label"><SlidersHorizontal size={13}/> Explore categories</div>
-    <div className="event-category-scroller">{CATEGORIES.map(({id,label,icon:Icon})=><button key={id} className={`event-category-chip ${category===id&&!submittedQuery?'active':''}`} onClick={()=>chooseCategory(id)}><Icon size={14}/>{label}</button>)}</div>
-    <div className="event-date-filters"><span>When</span><button className={dateFilter==='trip'?'active':''} onClick={()=>chooseDateFilter('trip')}>My trip dates</button><button className={dateFilter==='today'?'active':''} onClick={()=>chooseDateFilter('today')}>Today</button><button className={dateFilter==='weekend'?'active':''} onClick={()=>chooseDateFilter('weekend')}>Weekend</button></div>
-   </div>
-
-   <div className="events-results-heading"><div><b>{submittedQuery?`Results for “${submittedQuery}”`:CATEGORIES.find(c=>c.id===category)?.label||'Events'} in {cityName}</b><span>{filtered.length ? `${filtered.length} verified event listing${filtered.length===1?'':'s'} shown` : loading ? 'Finding current listings…' : 'No verified listings for this selection'}</span></div>{data.updatedAt&&filtered.length>0&&<small><BadgeCheck size={11}/> Updated live</small>}</div>
-
-   {loading?<div className="events-grid event-skeletons">{[1,2,3,4,5,6].map(i=><div className="event-card skeleton-card" key={i}><div/><div className="event-body"><div className="skeleton-line short"/><div className="skeleton-line"/><div className="skeleton-line medium"/></div></div>)}
-   </div>:filtered.length?<div className="events-grid">{filtered.map(event=><article className={`event-card ${event.directory?'event-directory-card':''}`} key={event.id}><img src={event.image||'/placeholder.jpg'} alt={event.name}/><div className="event-body"><span className="event-category">{event.category||'LIVE EVENT'}</span><h3>{event.name}</h3><p><CalendarDays size={13}/> {event.directory?'Directory link · not an individual event':`${displayDate(event.date)} · ${event.time}`}</p><p><MapPin size={13}/> {event.venue||'Venue listed by organiser'}</p><div className="event-bottom"><b>{event.price||'See organiser'}</b><a href={event.url} target="_blank" rel="noreferrer">{event.directory?'Explore live listings':'View listing'} <ExternalLink size={12}/></a></div><small className="live-source-label"><BadgeCheck size={11}/> {event.source||data.source}</small></div></article>)}</div>:<div className="event-smart-empty"><div className="event-empty-mark"><CalendarDays size={18}/></div><div><b>{submittedQuery?'No events match your search.':`No ${CATEGORIES.find(c=>c.id===category)?.label?.toLowerCase()||'event'} found in ${cityName} for these dates.`}</b><span>There are no verified individual listings to show right now. Try different dates or explore all events.</span><div className="event-empty-actions"><button type="button" onClick={()=>chooseDateFilter('trip')}>Try trip dates</button><button type="button" onClick={()=>chooseCategory('all')}>Explore all events</button></div></div></div>}
-
-   <div className="events-feed-note"><BadgeCheck size={15}/><div><b>Live local discovery</b><span>{data.message||'Listings are fetched from public event providers for this city and trip date range.'}</span></div></div>
- </section>;
+function tripEndDate(selection, days) {
+  if (selection.endDate) return String(selection.endDate).slice(0, 10);
+  const start = selection.startDate ? new Date(`${selection.startDate}T12:00:00`) : new Date(`${localToday()}T12:00:00`);
+  start.setDate(start.getDate() + Math.max(1, days) - 1);
+  return `${start.getFullYear()}-${String(start.getMonth() + 1).padStart(2, '0')}-${String(start.getDate()).padStart(2, '0')}`;
 }
+
+function formatDate(value) {
+  if (!value) return '';
+  const date = new Date(`${value}T12:00:00`);
+  return Number.isNaN(date.getTime()) ? value : date.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+function formatEventDates(event) {
+  const dates = Array.isArray(event.dates) && event.dates.length
+    ? event.dates
+    : [{ date: event.date, time: event.time }];
+  return [...new Map(dates.map((item) => [`${item.date}|${item.time || ''}`, item])).values()]
+    .map((item) => `${formatDate(item.date)}${item.time && item.time !== 'Time TBA' ? ` · ${item.time}` : ''}`)
+    .join(' · ');
+}
+
+function EventCard({ event }) {
+  const [imageFailed, setImageFailed] = useState(false);
+  const category = CATEGORIES.find((item) => item.id === event.category)?.label || event.category || 'Local event';
+  return (
+    <article className="event-card live-event-card">
+      <div className="live-event-image-wrap">
+        {event.image && !imageFailed
+          ? <img src={event.image} alt={`${event.name} event banner`} loading="lazy" onError={() => setImageFailed(true)} />
+          : <div className="live-event-image-fallback" aria-label="Event image unavailable"><CalendarDays size={26} /><span>Event image unavailable</span></div>}
+        <span className="live-event-source">{event.source}</span>
+      </div>
+      <div className="event-body">
+        <span className="event-category">{category}</span>
+        <h3>{event.name}</h3>
+        <p><CalendarDays size={13} /> {formatEventDates(event)}</p>
+        {event.venue && <p><MapPin size={13} /> {event.venue}</p>}
+        {event.description && <p className="live-event-description">{event.description}</p>}
+        <div className="event-bottom">
+          <b>{event.price || 'See ticket details'}</b>
+          <a href={event.url} target="_blank" rel="noopener noreferrer">Event details <ExternalLink size={12} /></a>
+        </div>
+      </div>
+    </article>
+  );
+}
+
+export default function LiveEvents({ trip }) {
+  const selection = trip?.userSelection || {};
+  const location = selection.location;
+  const city = typeof location === 'string' ? location : location?.label || '';
+  const cityName = city.split(',')[0]?.trim() || 'your destination';
+  const days = Number(selection.noOfDays) || trip?.tripData?.itinerary?.length || 1;
+  const startDate = selection.startDate || localToday();
+  const endDate = tripEndDate(selection, days);
+  const [category, setCategory] = useState('all');
+  const [query, setQuery] = useState('');
+  const [submittedQuery, setSubmittedQuery] = useState('');
+  const [refreshToken, setRefreshToken] = useState(0);
+  const [visibleCount, setVisibleCount] = useState(15);
+  const [data, setData] = useState({ events: [], providers: [], message: '' });
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    getLiveEvents({ city, startDate, endDate })
+      .then((result) => { if (active) setData(result || { events: [], providers: [], message: '' }); })
+      .catch(() => { if (active) setData({ events: [], providers: [], message: 'Event sources are temporarily unavailable. Please try Refresh.' }); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [city, startDate, endDate, refreshToken]);
+
+  useEffect(() => setVisibleCount(15), [city, startDate, endDate, category, submittedQuery]);
+
+  const submitSearch = (event) => {
+    event.preventDefault();
+    setSubmittedQuery(query.trim());
+  };
+  const clearSearch = () => {
+    setQuery('');
+    setSubmittedQuery('');
+  };
+  const filteredEvents = (data.events || []).filter((event) => {
+    const categoryMatches = category === 'all' || event.category === category;
+    const terms = submittedQuery.toLowerCase().trim().split(/\s+/).filter(Boolean);
+    const text = [event.name, event.category, event.venue, event.description, event.source].join(' ').toLowerCase();
+    return categoryMatches && terms.every((term) => text.includes(term));
+  });
+  const visibleEvents = filteredEvents.slice(0, visibleCount);
+  const providerNames = [...new Set(filteredEvents.flatMap((event) => event.sources || [event.source]).filter(Boolean))];
+  const checkedProviders = [...new Set((data.providers || []).filter((provider) => provider.ok).map((provider) => provider.name))];
+  const unavailableProviders = (data.providers || []).filter((provider) => !provider.ok).map((provider) => provider.name);
+  const sourceStatus = loading
+    ? 'Checking live event sources…'
+    : [
+      checkedProviders.length ? `Sources checked: ${checkedProviders.join(', ')}` : '',
+      unavailableProviders.length ? `Unavailable right now: ${unavailableProviders.join(', ')}` : '',
+    ].filter(Boolean).join(' · ') || 'No event source returned a dated listing for this trip.';
+  const dateLabel = `${formatDate(startDate)}${endDate !== startDate ? ` – ${formatDate(endDate)}` : ''}`;
+
+  return (
+    <section className="section-block events-section live-events-section" aria-labelledby="live-events-title">
+      <div className="section-title events-title-row">
+        <div>
+          <div className="section-kicker"><Sparkles size={13} /> LIVE LOCAL EVENTS</div>
+          <h2 id="live-events-title">What&apos;s happening in {cityName}?</h2>
+          <span>Real event listings during your trip, collected across local ticketing and event sites.</span>
+        </div>
+        <button type="button" className="small-btn live-events-refresh" onClick={() => setRefreshToken((value) => value + 1)} disabled={loading}>
+          <RefreshCw size={13} className={loading ? 'live-refresh-spin' : ''} /> Refresh
+        </button>
+      </div>
+
+      <div className="event-discovery-shell live-events-shell">
+        <div className="live-events-trip-summary">
+          <span className="live-events-city"><MapPin size={16} /> {cityName}</span>
+          <span className="live-events-date-range"><CalendarDays size={15} /> {dateLabel}</span>
+          <span className="live-events-source-caption">{sourceStatus}</span>
+        </div>
+
+        <form className="event-searchbar" onSubmit={submitSearch} role="search">
+          <Search size={17} aria-hidden="true" />
+          <input value={query} onChange={(event) => setQuery(event.target.value)} aria-label={`Search events in ${cityName}`} placeholder={`Search events in ${cityName} — music, comedy, food...`} />
+          {query && <button type="button" className="event-search-clear" onClick={clearSearch} aria-label="Clear event search">×</button>}
+          <button type="submit" className="event-search-submit"><Search size={14} /> Search</button>
+        </form>
+
+        <div className="event-filter-label"><Sparkles size={13} /> Explore categories</div>
+        <div className="event-category-scroller" role="group" aria-label="Filter live events by category">
+          {CATEGORIES.map(({ id, label, icon: Icon }) => (
+            <button key={id} type="button" className={`event-category-chip ${category === id ? 'active' : ''}`} aria-pressed={category === id} onClick={() => setCategory(id)}>
+              <Icon size={14} /> {label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="events-results-heading">
+        <div>
+          <b>{submittedQuery ? `Events matching “${submittedQuery}”` : `${CATEGORIES.find((item) => item.id === category)?.label || 'Events'} in ${cityName}`}</b>
+          <span>{loading ? 'Checking current listings…' : `${filteredEvents.length} event${filteredEvents.length === 1 ? '' : 's'} · ${dateLabel}`}</span>
+        </div>
+        {!loading && providerNames.length > 0 && <small><CheckCircle2 size={12} /> From {providerNames.join(', ')}</small>}
+      </div>
+
+      {loading ? (
+        <div className="events-grid live-event-skeletons" aria-label="Loading events">
+          {[0, 1, 2].map((index) => <div className="event-card skeleton-card" key={index}><div /><div className="event-body"><div className="skeleton-line short" /><div className="skeleton-line" /><div className="skeleton-line medium" /></div></div>)}
+        </div>
+      ) : filteredEvents.length ? (
+        <>
+          <div className="events-grid live-events-grid">{visibleEvents.map((event) => <EventCard key={event.id} event={event} />)}</div>
+          {(filteredEvents.length > 15 || visibleCount > 15) && (
+            <div className="live-events-pagination">
+              {visibleCount < filteredEvents.length && <button type="button" onClick={() => setVisibleCount((count) => Math.min(count + 15, filteredEvents.length))}>View more ({filteredEvents.length - visibleCount} remaining)</button>}
+              {visibleCount > 15 && <button type="button" className="secondary" onClick={() => setVisibleCount(15)}>Show fewer</button>}
+            </div>
+          )}
+        </>
+      ) : (
+        <div className="event-smart-empty live-events-empty">
+          <CalendarDays size={21} />
+          <div>
+            <b>No verified listings found for these dates.</b>
+            <span>{data.message || 'Try another category or search term. Listings are only shown when the source provides a verifiable event date.'}</span>
+          </div>
+        </div>
+      )}
+
+      {!loading && <p className="live-events-note">Dates and listings are checked against the saved trip window. Similar listings across sources are combined to avoid duplicates. Confirm ticket availability on the event page before booking.</p>}
+    </section>
+  );
+}
+

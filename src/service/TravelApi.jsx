@@ -3,13 +3,19 @@ import { buildProviderSearchUrl, normalizeCalendarDate } from './TravelSearch.js
 export { buildProviderSearchUrl } from './TravelSearch.js';
 
 export async function getLiveEvents({ city, startDate, endDate, category = 'all', search = '' }) {
-  const start = startDate || new Date().toISOString().slice(0,10);
-  const end = endDate || new Date(Date.now() + 14 * 86400000).toISOString().slice(0,10);
   try {
-    const response = await axios.get('/api/events', { params: { city, startDate: start, endDate: end, category, search } });
-    return { events: response.data?.events || [], live: Boolean(response.data?.live), source: response.data?.source || 'Live sources', message: response.data?.message || '', updatedAt: response.data?.updatedAt || null };
-  } catch {
-    return { events: [], live: false, source: 'Live event sources unavailable', message: 'Live event providers could not be reached. Try Refresh or another category.' };
+    const response = await axios.get('/api/events', {
+      params: { city, startDate, endDate, category, search },
+      timeout: 12000,
+    });
+    return response.data;
+  } catch (error) {
+    return {
+      live: false,
+      events: [],
+      providers: [],
+      message: error?.response?.data?.message || 'Live event listings are temporarily unavailable. Please refresh and try again.',
+    };
   }
 }
 
