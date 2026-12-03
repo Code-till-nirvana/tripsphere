@@ -1,16 +1,16 @@
 const CATEGORY_RULES = {
-  music: /music|concert|singer|band|dj|qawwali|live show/i,
-  comedy: /comedy|stand.?up|comic|humou?r/i,
-  arts: /art|culture|craft|painting|photography|gallery/i,
-  exhibitions: /exhibition|expo|fair|trade show/i,
-  dance: /dance|party|club|garba|dandiya|nightlife/i,
-  festivals: /festival|mela|christmas|new year|holi|diwali/i,
-  sports: /sport|cricket|football|marathon|badminton|tennis|race|cycling|\bodi\b|match screening/i,
-  theatre: /theatre|theater|play|drama|musical|performance/i,
-  workshops: /workshop|masterclass|class|training/i,
-  food: /food|wine|dining|brunch|tasting|culinary|restaurant|cooking/i,
-  business: /business|networking|conference|summit|meetup|seminar/i,
-  family: /family|kids?|children/i,
+  sports: /\b(sports?|cricket|football|marathon|badminton|tennis|race|cycling|odi|match screening|tournament|league)\b/i,
+  workshops: /\b(workshops?|masterclass|training|bootcamp)\b/i,
+  food: /\b(food|wine|dining|brunch|tasting|culinary|restaurant|cooking|street food)\b/i,
+  business: /\b(business|networking|conference|summit|meetup|seminar|congress|expo)\b/i,
+  family: /\b(family|kids?|children|parent.?child)\b/i,
+  exhibitions: /\b(exhibition|expo|fair|trade show)\b/i,
+  dance: /\b(dance|party|garba|dandiya|nightlife|club night|nightclub)\b/i,
+  festivals: /\b(festival|mela|christmas|new year|holi|diwali)\b/i,
+  comedy: /\b(comedy|stand.?up|comic|humou?r|open mic)\b/i,
+  music: /\b(music|concert|singer|band|dj|qawwali|live show|sufi|orchestra)\b/i,
+  theatre: /\b(theatre|theater|stage play|drama|musical|performance|play)\b/i,
+  arts: /\b(art|arts|culture|craft|painting|photography|gallery|museum)\b/i,
 };
 
 const CATEGORIES = {
@@ -133,6 +133,8 @@ function eventFromStructuredData(item, baseUrl, source) {
 }
 
 function classifyCategory(name = '', details = '') {
+  // Avoid classifying venue names such as "Sporting Club" as event categories.
+  // Lead with concrete activity terms, then consider the provider's description.
   const text = `${name} ${decodeHtml(details)}`;
   return Object.entries(CATEGORY_RULES).find(([, rule]) => rule.test(text))?.[0] || 'other';
 }
@@ -247,9 +249,15 @@ function dedupeEvents(events, city = '') {
   for (const event of events) {
     const eventName = normalizeName(event.name, city);
     const venue = normalizeVenue(event.venue, city);
-    const key = `${eventName}|${venue}|${event.date}`;
-    const current = seen.get(key);
     const occurrence = { date: event.date, time: event.time || 'Time TBA' };
+    // Provider cards often disagree on venue formatting (or one omits it).
+    // A matching normalized title/date from separate providers is one listing.
+    const key = [...seen.entries()].find(([, current]) =>
+      normalizeName(current.name, city) === eventName
+      && (current.date === event.date || current.dates?.some((item) => item.date === event.date))
+      && (current.source !== event.source || normalizeVenue(current.venue, city) === venue)
+    )?.[0] || `${eventName}|${venue}|${event.date}`;
+    const current = seen.get(key);
     if (!current) seen.set(key, { ...event, dates: [occurrence], sources: [event.source] });
     else {
       const dates = mergeEventDates([...current.dates, occurrence]);
