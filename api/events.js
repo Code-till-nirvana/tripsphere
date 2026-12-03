@@ -5,7 +5,7 @@ const CATEGORY_RULES = {
   exhibitions: /exhibition|expo|fair|trade show/i,
   dance: /dance|party|club|garba|dandiya|nightlife/i,
   festivals: /festival|mela|christmas|new year|holi|diwali/i,
-  sports: /sport|cricket|football|marathon|badminton|tennis|race|cycling/i,
+  sports: /sport|cricket|football|marathon|badminton|tennis|race|cycling|\bodi\b|match screening/i,
   theatre: /theatre|theater|play|drama|musical|performance/i,
   workshops: /workshop|masterclass|class|training/i,
   food: /food|wine|dining|brunch|tasting|culinary|restaurant|cooking/i,
@@ -185,13 +185,15 @@ async function fetchEventDetails(urls, source, start, end) {
 }
 
 function monthPages(start, end, slug) {
-  const cursor = new Date(`${start}T12:00:00`);
-  const last = new Date(`${end}T12:00:00`);
+  const [startYear, startMonth] = start.split('-').map(Number);
+  const [endYear, endMonth] = end.split('-').map(Number);
+  const cursor = new Date(startYear, startMonth - 1, 1, 12);
+  const last = new Date(endYear, endMonth - 1, 1, 12);
   const pages = [];
   for (let count = 0; cursor <= last && count < 3; count += 1) {
     const month = cursor.toLocaleString('en', { month: 'long' }).toLowerCase();
     pages.push(`https://allevents.in/${slug}/${month}`);
-    cursor.setMonth(cursor.getMonth() + 1);
+    cursor.setMonth(cursor.getMonth() + 1, 1);
   }
   return [...new Set(pages)];
 }
@@ -205,6 +207,7 @@ function normalizeName(value = '', city = '') {
   const trimmed = cityPattern ? decodeHtml(value).replace(cityPattern, '') : decodeHtml(value);
   return trimmed.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
     .replace(/\b(in|at|tickets?|book now|official)\b/g, ' ')
+    .replace(/\b(?:19|20)\d{2}\b/g, ' ')
     .replace(/[^a-z0-9]+/g, ' ').trim().replace(/\s+/g, ' ');
 }
 

@@ -21,6 +21,7 @@ const CATEGORIES = [
   { id: 'food', label: 'Food & drink', icon: Utensils },
   { id: 'business', label: 'Business', icon: Activity },
   { id: 'family', label: 'Family', icon: Baby },
+  { id: 'other', label: 'Other', icon: Sparkles },
 ];
 
 function localToday() {
@@ -101,6 +102,13 @@ export default function LiveEvents({ trip }) {
     setSubmittedQuery('');
   };
   const providerNames = [...new Set((data.events || []).map((event) => event.source).filter(Boolean))];
+  const unavailableProviders = (data.providers || []).filter((provider) => !provider.ok).map((provider) => provider.name);
+  const sourceStatus = loading
+    ? 'Checking live event sources…'
+    : [
+      providerNames.length ? `Live listings: ${providerNames.join(', ')}` : '',
+      unavailableProviders.length ? `${unavailableProviders.join(', ')} unavailable right now` : '',
+    ].filter(Boolean).join(' · ') || 'No event source returned a dated listing for this trip.';
   const dateLabel = `${formatDate(startDate)}${endDate !== startDate ? ` – ${formatDate(endDate)}` : ''}`;
 
   return (
@@ -120,7 +128,7 @@ export default function LiveEvents({ trip }) {
         <div className="live-events-trip-summary">
           <span className="live-events-city"><MapPin size={16} /> {cityName}</span>
           <span className="live-events-date-range"><CalendarDays size={15} /> {dateLabel}</span>
-          <span className="live-events-source-caption">Listings from AllEvents, BookMyShow and District</span>
+          <span className="live-events-source-caption">{sourceStatus}</span>
         </div>
 
         <form className="event-searchbar" onSubmit={submitSearch} role="search">
