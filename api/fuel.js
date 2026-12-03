@@ -45,7 +45,6 @@ function isRecent(updatedAt, maxAgeHours = 48) {
   return Number.isFinite(age) && age >= -6 * 60 * 60 * 1000 && age <= maxAgeHours * 60 * 60 * 1000;
 }
 
-// Last published Bhopal snapshot, clearly marked cached and limited to 72 hours.
 const VERIFIED_CITY_SNAPSHOTS = {
   bhopal: {
     updatedAt: '2026-12-03T04:41:00+05:30',
@@ -62,7 +61,7 @@ function getRecentVerifiedSnapshot(city, state) {
   const snapshot = VERIFIED_CITY_SNAPSHOTS[slug(city)];
   if (!snapshot || !isRecent(snapshot.updatedAt, 72)) return null;
   return {
-    available: true, city, state, prices: snapshot.prices,
+    available: true, city: city, state: state, prices: snapshot.prices,
     source: snapshot.source, sourceUrl: snapshot.sourceUrl,
     updatedAt: new Date(snapshot.updatedAt).toISOString(),
     fetchedAt: new Date().toISOString(), cached: true,
@@ -73,9 +72,9 @@ function buildSources(city, state) {
   const citySlug = slug(city);
   const stateSlug = slug(state || 'madhya-pradesh');
   return [
-    { name: 'FuelPriceToday.in', url: \`https://www.fuelpricetoday.in/\${citySlug}/\` },
-    { name: 'CarBike360', url: \`https://www.carbike360.com/fuel-prices/\${citySlug}\` },
-    { name: 'TimesAuto', url: \`https://www.timesauto.net/fuel-price/\${stateSlug}/\${citySlug}\` },
+    { name: 'FuelPriceToday.in', url: 'https://www.fuelpricetoday.in/' + citySlug + '/' },
+    { name: 'CarBike360', url: 'https://www.carbike360.com/fuel-prices/' + citySlug },
+    { name: 'TimesAuto', url: 'https://www.timesauto.net/fuel-price/' + stateSlug + '/' + citySlug },
   ];
 }
 async function readSource(source, city, state) {
@@ -83,26 +82,26 @@ async function readSource(source, city, state) {
     headers: { Accept: 'text/html,application/xhtml+xml', 'User-Agent': 'Mozilla/5.0 (compatible; TripSphereFuelPrice/1.0)' },
     signal: AbortSignal.timeout(3500),
   });
-  if (!response.ok) throw new Error(\`\${source.name} returned HTTP \${response.status}\`);
+  if (!response.ok) throw new Error(source.name + ' returned HTTP ' + response.status);
   const text = pageText(await response.text());
   const prices = { petrol: extractPrice(text, 'Petrol'), diesel: extractPrice(text, 'Diesel'), cng: extractPrice(text, 'CNG') };
   const updatedAt = parseDate(text);
-  if (Object.values(prices).some((value) => !value)) throw new Error(\`\${source.name} did not expose all three prices\`);
-  if (!updatedAt || !isRecent(updatedAt, 48)) throw new Error(\`\${source.name} has no verifiable update within 48 hours\`);
+  if (Object.values(prices).some((value) => !value)) throw new Error(source.name + ' did not expose all three prices');
+  if (!updatedAt || !isRecent(updatedAt, 48)) throw new Error(source.name + ' has no verifiable update within 48 hours');
   return {
-    available: true, city, state,
+    available: true, city: city, state: state,
     prices: {
       petrol: { amount: prices.petrol, unit: 'per litre' },
       diesel: { amount: prices.diesel, unit: 'per litre' },
       cng: { amount: prices.cng, unit: 'per kg' },
     },
-    source: source.name, sourceUrl: source.url, updatedAt,
+    source: source.name, sourceUrl: source.url, updatedAt: updatedAt,
     fetchedAt: new Date().toISOString(), cached: false, reason: '',
   };
 }
 export default async function handler(req, res) {
-  const requested = String(req.query?.city || '').trim();
-  const state = String(req.query?.state || '').trim();
+  const requested = String(req.query && req.query.city || '').trim();
+  const state = String(req.query && req.query.state || '').trim();
   if (!requested) return res.status(400).json({ available: false, prices: {}, reason: 'Choose an origin city to check fuel prices.' });
   const city = requested.split(',')[0].trim();
   const resolvedState = state || requested.split(',')[1]?.trim() || '';
@@ -112,10 +111,10 @@ export default async function handler(req, res) {
   if (liveResult) return res.status(200).json(liveResult.value);
   const snapshot = getRecentVerifiedSnapshot(city, resolvedState);
   if (snapshot) return res.status(200).json(snapshot);
-  const diagnostics = attempts.map((attempt, index) => \`\${sources[index].name}: \${attempt.reason?.message || 'unavailable'}\`);
+  const diagnostics = attempts.map((attempt, index) => sources[index].name + ': ' + (attempt.reason?.message || 'unavailable'));
   diagnostics.forEach((message) => console.warn('Fuel price source failed:', message));
   return res.status(200).json({
-    available: false, city, state: resolvedState, prices: {}, source: '', sourceUrl: '', updatedAt: null,
+    available: false, city: city, state: resolvedState, prices: {}, source: '', sourceUrl: '', updatedAt: null,
     reason: 'Current petrol, diesel and CNG rates could not be verified for this city. Please retry shortly.',
     diagnostics: process.env.NODE_ENV === 'development' ? diagnostics : undefined,
   });
