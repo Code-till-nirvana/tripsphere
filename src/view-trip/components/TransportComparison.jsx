@@ -20,7 +20,7 @@ const MODES = [
   { id: 'train', title: 'Train', subtitle: 'Date matched schedules', Icon: TrainFront },
   { id: 'flight', title: 'Flight', subtitle: 'Airline search and fares', Icon: Plane }
 ];
-const TRAIN_CLASSES = ['1A', '2A', '3A', '3E', 'SL'];
+const TRAIN_CLASSES = ['ALL', 'SL', '3E', '3A', '2A', '1A', 'CC', 'EC', '2S'];
 const BUS_TYPES = ['Any type', 'AC Sleeper', 'Non-AC Sleeper', 'AC Seater', 'Volvo / Premium AC'];
 const DIRECTION_NAMES = { outbound: 'Outbound', return: 'Return' };
 const preferenceKey = (trip) => `tripsphere:smart-comparison:${trip?.id || 'new'}`;
@@ -222,17 +222,79 @@ function BusResult({ bus, travellers, selected, onSelect, abhibusUrl, redbusUrl 
   </article>;
 }
 
-function TrainResult({ train, selected, selectedClass, onSelect, date }) {
-  const inventory = train.classes?.find((item) => String(item.class || item.code).toUpperCase() === selectedClass);
-  const fare = inventory?.fare;
-  const availability = inventory?.availabilityText || inventory?.status;
-  const updated = inventory?.lastUpdatedAt ? new Date(inventory.lastUpdatedAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }) : '';
-  return <button type="button" className={`stc-result-row ${selected ? 'selected' : ''}`} aria-pressed={selected} onClick={onSelect}>
-    <span className="stc-result-primary"><b>{train.trainNumber ? `${train.trainNumber} · ` : ''}{train.trainName}</b><small>{train.departureStation || 'Origin station'} {train.departure || ''} → {train.arrivalStation || 'Destination station'} {train.arrival || ''}</small></span>
-    <span><small>Scheduled segment</small><b>{formatTravelDuration(durationMinutes(train.duration))}</b></span>
-    <span><small>{selectedClass} fare · {availability || 'Availability not returned'}</small><b>{Number.isFinite(Number(fare)) && Number(fare) > 0 ? money(fare) : 'Not returned'}</b>{updated && <small>Provider updated {updated} IST</small>}</span>
-    <span className="stc-row-action">{selected ? <><Check size={15}/> Selected</> : date}</span>
-  </button>;
+function trainClassEntry(train, selectedClass) {
+  const classes = Array.isArray(train?.classes) ? train.classes : [];
+  if (!classes.length) return null;
+  if (selectedClass && selectedClass !== 'ALL') {
+    return classes.find((item) => String(item.class || item.code).toUpperCase() === selectedClass) || null;
+  }
+  const priced = classes.filter((item) => Number.isFinite(Number(item.fare)) && Number(item.fare) > 0);
+  return priced.sort((a, b) => Number(a.fare) - Number(b.fare))[0] || classes[0];
+}
+
+function trainAvailabilityTone(text = '') {
+  const value = String(text || '').toLowerCase();
+  if (value.includes('avl') || value.includes('available') && !value.includes('not available')) return 'is-avl';
+  if (value.includes('not available') || value.includes('regret')) return 'is-regret';
+  if (value.includes('wl') || value.includes('rac')) return 'is-wl';
+  return '';
+}
+
+function TrainResult({ train, travellers, selected, selectedClass, onSelect, onSelectClass, abhibusUrl, redbusUrl }) {
+  const classes = Array.isArray(train.classes) ? train.classes : [];
+  const inventory = trainClassEntry(train, selectedClass);
+  const fare = Number(inventory?.fare);
+  const hasFare = Number.isFinite(fare) && fare > 0;
+  const activeClass = inventory?.class || selectedClass;
+  const bookAbhi = train.bookingUrl || abhibusUrl;
+  const bookRed = train.redbusUrl || redbusUrl;
+
+  return <article className={`stc-result-row stc-train-card ${selected ? 'selected' : ''}`}>
+    <div className="stc-result-primary">
+      <div className="stc-bus-head">
+        <b>{train.trainNumber ? `${train.trainNumber} · ` : ''}{train.trainName}</b>
+        {train.hasPantry && <span className="stc-bus-badge is-govt">Pantry</span>}
+        {Number.isFinite(Number(train.trainRating)) && Number(train.trainRating) > 0 && <span className="stc-bus-badge is-rating">★ {Number(train.trainRating).toFixed(1)}</span>}
+      </div>
+      <div className="stc-bus-meta">
+        <span>{train.departure || '—'} {train.departureStation || ''} → {train.arrival || '—'} {train.arrivalStation || ''}</span>
+        {train.distanceKm && <><span>·</span><span>{train.distanceKm} km</span></>}
+      </div>
+      {classes.length > 0 && <div className="stc-train-classes">
+        {classes.map((cls) => {
+          const code = String(cls.class || cls.code || '').toUpperCase();
+          const cFare = Number(cls.fare);
+          const avail = cls.availabilityText || cls.status || 'Check';
+          const tone = trainAvailabilityTone(avail);
+          const isActive = code === activeClass;
+          return <button
+            type="button"
+            key={code}
+            className={`stc-train-class-pill ${tone} ${isActive ? 'is-active' : ''}`}
+            onClick={() => onSelectClass(code)}
+          >
+            <span className="stc-tcp-top"><b>{code}</b>{Number.isFinite(cFare) && cFare > 0 && <em>₹{Math.round(cFare).toLocaleString('en-IN')}</em>}</span>
+            <small>{avail}</small>
+          </button>;
+        })}
+      </div>}
+    </div>
+    <div className="stc-bus-stat"><small>Duration</small><b>{formatTravelDuration(durationMinutes(train.duration))}</b></div>
+    <div className="stc-bus-stat">
+      <small>{activeClass === 'ALL' ? 'Fare' : `${activeClass} fare`} · {travellers} traveller{travellers === 1 ? '' : 's'}</small>
+      <b>{hasFare ? money(fare * travellers) : 'Not returned'}</b>
+      {inventory?.availabilityText && <small>{inventory.availabilityText}</small>}
+    </div>
+    <div className="stc-bus-actions">
+      <button type="button" className={`stc-row-action stc-row-select-btn ${selected ? 'selected' : ''}`} aria-pressed={selected} onClick={onSelect}>
+        {selected ? <><Check size={15}/> Selected</> : 'Select train'}
+      </button>
+      <div className="stc-bus-book-links">
+        {bookAbhi && <a href={bookAbhi} target="_blank" rel="noreferrer">AbhiBus <ExternalLink size={11}/></a>}
+        {bookRed && <a href={bookRed} target="_blank" rel="noreferrer">RedBus <ExternalLink size={11}/></a>}
+      </div>
+    </div>
+  </article>;
 }
 
 function FlightResult({ flight, travellers, selected, onSelect }) {
@@ -326,6 +388,8 @@ export default function TransportComparison({ trip }) {
         trains: trainResult.status === 'fulfilled' ? trainResult.value.trains || [] : [],
         railSource: trainResult.status === 'fulfilled' ? trainResult.value.source || '' : '',
         railError: trainResult.status === 'fulfilled' ? trainResult.value.error || '' : trainResult.reason?.message || 'Train search unavailable.',
+        railAbhiUrl: trainResult.status === 'fulfilled' ? trainResult.value.bookingUrl || '' : '',
+        railRedUrl: trainResult.status === 'fulfilled' ? trainResult.value.redbusUrl || '' : '',
         buses: busResult.status === 'fulfilled' ? busResult.value.buses || [] : [],
         busAvailable: busResult.status === 'fulfilled' && busResult.value.available === true,
         busReason: busResult.status === 'fulfilled' ? busResult.value.reason || '' : busResult.reason?.message || 'Bus inventory unavailable.',
@@ -410,7 +474,8 @@ export default function TransportComparison({ trip }) {
     if (mode === 'train') {
       const train = result.trains.find((item) => String(item.id || item.trainNumber) === selectedTrain[direction]) || result.trains[0];
       if (!train) return null;
-      const fare = Number(train.classes?.find((item) => String(item.class || item.code).toUpperCase() === selectedClasses[direction])?.fare);
+      const entry = trainClassEntry(train, selectedClasses[direction]);
+      const fare = Number(entry?.fare);
       const duration = durationMinutes(train.duration);
       return { id: `${direction}-train-${train.trainNumber || train.id}`, mode, title: train.trainName, durationMinutes: Number.isFinite(duration) ? duration : null, totalCost: Number.isFinite(fare) && fare > 0 ? fare * travellers : null, complete: Number.isFinite(fare) && fare > 0, estimated: false };
     }
@@ -440,9 +505,13 @@ export default function TransportComparison({ trip }) {
   const currentResult = legResults[activeDirection];
   const currentRoute = routeData(currentResult, routeChoices[activeDirection]);
   const currentCar = carEconomics(activeDirection);
-  const currentTrains = (currentResult?.trains || []).slice().sort((a, b) => sort === 'price'
-    ? (Number(a.classes?.find((item) => String(item.class || item.code).toUpperCase() === selectedClasses[activeDirection])?.fare) || Infinity) - (Number(b.classes?.find((item) => String(item.class || item.code).toUpperCase() === selectedClasses[activeDirection])?.fare) || Infinity)
-    : sort === 'departure' ? String(a.departure || '99:99').localeCompare(String(b.departure || '99:99')) : (durationMinutes(a.duration) ?? Infinity) - (durationMinutes(b.duration) ?? Infinity));
+  const activeTrainClass = selectedClasses[activeDirection];
+  const currentTrains = (currentResult?.trains || [])
+    .filter((train) => !activeTrainClass || activeTrainClass === 'ALL' || (train.classes || []).some((cls) => String(cls.class || cls.code).toUpperCase() === activeTrainClass))
+    .slice()
+    .sort((a, b) => sort === 'price'
+      ? (Number(trainClassEntry(a, activeTrainClass)?.fare) || Infinity) - (Number(trainClassEntry(b, activeTrainClass)?.fare) || Infinity)
+      : sort === 'departure' ? String(a.departure || '99:99').localeCompare(String(b.departure || '99:99')) : (durationMinutes(a.duration) ?? Infinity) - (durationMinutes(b.duration) ?? Infinity));
   const currentBuses = (currentResult?.buses || []).filter((bus) => matchesBusType(bus, busFilter)).sort((a, b) => sort === 'price' ? (a.fare ?? Infinity) - (b.fare ?? Infinity) : sort === 'departure' ? String(a.departure || '99:99').localeCompare(String(b.departure || '99:99')) : (a.durationMinutes ?? Infinity) - (b.durationMinutes ?? Infinity));
   const currentFlights = (currentResult?.flights || []).slice().sort((a, b) => sort === 'price' ? (a.price ?? Infinity) - (b.price ?? Infinity) : sort === 'departure' ? String(a.departure || '99:99').localeCompare(String(b.departure || '99:99')) : (a.durationMinutes ?? Infinity) - (b.durationMinutes ?? Infinity));
   const selectedJourney = directions.map((direction) => modeOption(direction, selectedModes[direction])).filter(Boolean);
@@ -567,9 +636,9 @@ export default function TransportComparison({ trip }) {
         </div>}
 
         {activeMode === 'train' && <div className="stc-provider-content">
-          <div className="stc-station-searches"><StationPicker id={`stc-rail-from-${activeDirection}`} label="From station" city={context.from} value={activeDirection === 'outbound' ? stationFrom : stationTo} onChange={activeDirection === 'outbound' ? setStationFrom : setStationTo}/><StationPicker id={`stc-rail-to-${activeDirection}`} label="To station" city={context.to} value={activeDirection === 'outbound' ? stationTo : stationFrom} onChange={activeDirection === 'outbound' ? setStationTo : setStationFrom}/><label className="stc-class-field">Train class<select value={selectedClasses[activeDirection]} onChange={(event) => setSelectedClasses((value) => ({ ...value, [activeDirection]: event.target.value }))}>{TRAIN_CLASSES.map((code) => <option key={code} value={code}>{code === 'SL' ? 'SL · Sleeper' : `${code} · ${code === '1A' ? 'First' : code === '2A' ? 'Second' : 'Third'} AC`}</option>)}</select></label></div>
-          {currentTrains.length ? <><div className="stc-provider-intro"><div><span className="section-kicker">{currentResult.railSource || 'Rail schedule search'}</span><p>{currentResult.railError || `${currentTrains.length} scheduled service(s) returned for ${formatIndiaCalendarDate(context.date)}. Fares and seats are not inferred.`}</p></div><label>Sort<select value={sort} onChange={(event) => setSort(event.target.value)}><option value="recommended">Recommended</option><option value="price">Fare</option><option value="duration">Duration</option><option value="departure">Departure time</option></select></label></div><div className="stc-result-list">{currentTrains.map((train) => <TrainResult key={train.id || train.trainNumber} train={train} date={formatIndiaCalendarDate(context.date)} selected={selectedTrain[activeDirection] === String(train.id || train.trainNumber)} selectedClass={selectedClasses[activeDirection]} onSelect={() => setSelectedTrain((value) => ({ ...value, [activeDirection]: String(train.id || train.trainNumber) }))}/>)}</div></> : <div className="stc-provider-empty"><TrainFront size={22}/><b>No train results returned for this exact route and date</b><span>{currentResult?.railError || 'Connect RAILRADAR_API_KEY for route schedules and RAILCORE_API_KEY for class-wise fare and seat availability. No fares or seats are fabricated.'}</span></div>}
-          <div className="stc-fallback-row"><span>Seat availability and fares are returned by RailCore only when RAILCORE_API_KEY is configured. Otherwise this list contains schedule-only data.</span><a className="small-btn" href={externalUrls(activeDirection).rail} target="_blank" rel="noreferrer">Check this date on redRail <ExternalLink size={13}/></a><a className="small-btn" href="https://www.irctc.co.in/nget/train-search" target="_blank" rel="noreferrer">Open official IRCTC <ExternalLink size={13}/></a></div>
+          <div className="stc-station-searches"><StationPicker id={`stc-rail-from-${activeDirection}`} label="From station" city={context.from} value={activeDirection === 'outbound' ? stationFrom : stationTo} onChange={activeDirection === 'outbound' ? setStationFrom : setStationTo}/><StationPicker id={`stc-rail-to-${activeDirection}`} label="To station" city={context.to} value={activeDirection === 'outbound' ? stationTo : stationFrom} onChange={activeDirection === 'outbound' ? setStationTo : setStationFrom}/><label className="stc-class-field">Train class<select value={selectedClasses[activeDirection]} onChange={(event) => setSelectedClasses((value) => ({ ...value, [activeDirection]: event.target.value }))}>{TRAIN_CLASSES.map((code) => <option key={code} value={code}>{code === 'ALL' ? 'ALL · All classes' : code === 'SL' ? 'SL · Sleeper' : code === '2S' ? '2S · Second Sitting' : code === 'CC' ? 'CC · AC Chair Car' : code === 'EC' ? 'EC · Exec. Chair Car' : code === '3E' ? '3E · AC 3 Economy' : `${code} · ${code === '1A' ? 'First' : code === '2A' ? 'Second' : 'Third'} AC`}</option>)}</select></label></div>
+          {currentTrains.length ? <><div className="stc-provider-intro"><div><span className="section-kicker">{currentResult.railSource || 'RAIL INVENTORY'}</span><h4>{currentTrains.length} of {currentResult.trains.length} train(s)</h4><p>{currentResult.railError || `Showing live trains for ${formatIndiaCalendarDate(context.date)}. Click any class pill or Select train to compare fares; book on AbhiBus or RedBus.`}</p></div><label>Sort<select value={sort} onChange={(event) => setSort(event.target.value)}><option value="recommended">Recommended</option><option value="price">Fare</option><option value="duration">Duration</option><option value="departure">Departure time</option></select></label></div><div className="stc-result-list">{currentTrains.map((train) => <TrainResult key={train.id || train.trainNumber} train={train} travellers={travellers} selected={selectedTrain[activeDirection] === String(train.id || train.trainNumber)} selectedClass={selectedClasses[activeDirection]} onSelect={() => setSelectedTrain((value) => ({ ...value, [activeDirection]: String(train.id || train.trainNumber) }))} onSelectClass={(clsCode) => { setSelectedTrain((value) => ({ ...value, [activeDirection]: String(train.id || train.trainNumber) })); setSelectedClasses((value) => ({ ...value, [activeDirection]: clsCode })); }} abhibusUrl={currentResult?.railAbhiUrl} redbusUrl={currentResult?.railRedUrl || externalUrls(activeDirection).rail}/>)}</div></> : <div className="stc-provider-empty"><TrainFront size={22}/><b>{currentResult?.trains?.length ? `No trains offer ${selectedClasses[activeDirection]} class on this route` : 'No train results returned for this exact route and date'}</b><span>{currentResult?.trains?.length ? 'Try switching Train class to "ALL · All classes" to view all available trains.' : currentResult?.railError || 'Try checking AbhiBus Trains or RedBus directly below.'}</span></div>}
+          <div className="stc-fallback-row"><span>Select any train and class above to compare its fare against Car, Bus, and Flight. Final booking happens on AbhiBus or RedBus.</span><div className="stc-bus-book-links"><a className="small-btn" href={currentResult?.railAbhiUrl || 'https://trains.abhibus.com/'} target="_blank" rel="noreferrer">Book on AbhiBus <ExternalLink size={13}/></a><a className="small-btn" href={currentResult?.railRedUrl || externalUrls(activeDirection).rail} target="_blank" rel="noreferrer">Book on RedBus <ExternalLink size={13}/></a></div></div>
         </div>}
 
         {activeMode === 'flight' && <div className="stc-provider-content">

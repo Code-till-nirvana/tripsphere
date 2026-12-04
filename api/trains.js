@@ -71,6 +71,59 @@ async function getRailCoreAvailability({ trainNumber, fromCode, toCode, date, tr
    return { available: false, reason: 'Rail availability provider is temporarily unavailable.' };
  }
 }
+function abhibusTrainUrl(fromCode, toCode, ddmmyyyy) {
+  return `https://trains.abhibus.com/trains/from/${encodeURIComponent(fromCode)}/to/${encodeURIComponent(toCode)}/${encodeURIComponent(ddmmyyyy)}`;
+}
+function redbusTrainUrl(fromCode, toCode, isoDate) {
+  const doj = String(isoDate || '').replace(/-/g, '');
+  return `https://www.redbus.in/railways/search?src=${encodeURIComponent(fromCode)}&dst=${encodeURIComponent(toCode)}&doj=${encodeURIComponent(doj)}`;
+}
+function normalizeConfirmTkt(trainList = [], fromCode, toCode, formattedDate, isoDate) {
+  const bookingUrl = abhibusTrainUrl(fromCode, toCode, formattedDate);
+  const redbusUrl = redbusTrainUrl(fromCode, toCode, isoDate);
+  return (Array.isArray(trainList) ? trainList : []).map((item) => {
+    const cache = item.availabilityCache || {};
+    const classOrder = Array.isArray(item.avlClassesSorted) && item.avlClassesSorted.length
+      ? item.avlClassesSorted
+      : Object.keys(cache);
+    const classes = classOrder
+      .map((code) => {
+        const entry = cache[code];
+        const fare = Number(entry?.fare);
+        return {
+          class: code,
+          fare: Number.isFinite(fare) && fare > 0 ? fare : null,
+          availabilityText: entry?.availabilityDisplayName || entry?.regretDisplayName || entry?.availability || 'Check availability',
+          status: entry?.predictionDisplayName || entry?.prediction || entry?.availabilityDisplayName || 'Check availability',
+          confirmStatus: entry?.confirmTktStatus || '',
+          lastUpdatedAt: entry?.cacheTime || null,
+          predictionPercentage: Number.isFinite(Number(entry?.predictionPercentage)) ? Number(entry.predictionPercentage) : null,
+        };
+      })
+      .filter((c) => c.class);
+
+    return {
+      id: String(item.trainNumber || ''),
+      trainNumber: String(item.trainNumber || ''),
+      trainName: String(item.trainName || 'Train service'),
+      departureStation: item.fromStnCode || fromCode,
+      departureStationName: item.fromStnName || '',
+      arrivalStation: item.toStnCode || toCode,
+      arrivalStationName: item.toStnName || '',
+      departure: item.departureTime || '—',
+      arrival: item.arrivalTime || '—',
+      duration: Number(item.duration) || '—',
+      distanceKm: Number(item.distance) || null,
+      hasPantry: Boolean(item.hasPantry),
+      trainRating: Number(item.trainRating) > 0 ? Number(item.trainRating) : null,
+      runDays: item.runningDays || '',
+      availableClasses: classOrder,
+      classes,
+      bookingUrl,
+      redbusUrl,
+    };
+  }).filter((item) => item.trainNumber);
+}
 function normalizeRailRadar(payload, fromCode, toCode) {
  const trains = payload?.data?.trains || [];
  return Array.isArray(trains) ? trains.map((item) => {
@@ -104,7 +157,9 @@ export default async function handler(req,res){
    return res.status(200).json({stations,source:'TripSphere station directory'});
  }
  const from=q.from||'';const to=q.to||'';const fromCode=codeFor(from);const toCode=codeFor(to);const indiaDate=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());const date=q.date||indiaDate;const formatted=formatDate(date);
- const base={from:fromCode||from,to:toCode||to,date:formatted||date,bookingUrl:routeUrl(from,to,formatted),searchUrl:googleUrl(from,to,formatted),updatedAt:new Date().toISOString()};
+ const abhibusUrl = fromCode && toCode && formatted ? abhibusTrainUrl(fromCode, toCode, formatted) : routeUrl(from, to, formatted);
+ const redbusUrl = fromCode && toCode && date ? redbusTrainUrl(fromCode, toCode, date) : '';
+ const base={from:fromCode||from,to:toCode||to,date:formatted||date,bookingUrl:abhibusUrl,redbusUrl,searchUrl:googleUrl(from,to,formatted),updatedAt:new Date().toISOString()};
  if(!fromCode||!toCode||!formatted){return res.status(200).json({...base,live:false,fallback:true,trains:[],source:'Rail schedule search',error:'Station lookup is not available for this city yet. Use the official rail search below.'});}
  if(fromCode===toCode)return res.status(400).json({live:false,trains:[],error:'Origin and destination railway stations must be different.'});
  if(process.env.RAILCORE_API_KEY){
@@ -153,6 +208,41 @@ export default async function handler(req,res){
      console.error('RailRadar request failed:',error);
    }
  }
- return res.status(200).json({...base,live:false,fallback:true,providerAvailable:false,source:'RailRadar provider not connected',trains:[],inventoryNote:'No authorized rail schedule provider is configured. Fares, seats and schedules are not available here; use an external railway search for the selected route and date.',error:'Rail schedule provider is not configured.'});
+ try {
+   const url = new URL('https://cttrainsapi.confirmtkt.com/api/v1/trains/search');
+   url.searchParams.set('sourceStationCode', fromCode);
+   url.searchParams.set('destinationStationCode', toCode);
+   url.searchParams.set('addAvailabilityCache', 'true');
+   url.searchParams.set('sortBy', 'DEFAULT');
+   url.searchParams.set('dateOfJourney', formatted);
+   url.searchParams.set('enableNearby', 'true');
+   const response = await fetch(url, {
+     headers: {
+       Accept: 'application/json',
+       Origin: 'https://trains.abhibus.com',
+       Referer: 'https://trains.abhibus.com/',
+       'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+     },
+     signal: AbortSignal.timeout(9000),
+   });
+   if (!response.ok) throw new Error(`AbhiBus Trains HTTP ${response.status}`);
+   const payload = await response.json();
+   const trains = normalizeConfirmTkt(payload?.data?.trainList, fromCode, toCode, formatted, date);
+   return res.status(200).json({
+     ...base,
+     live: true,
+     fallback: false,
+     providerAvailable: true,
+     source: 'AbhiBus Trains',
+     updatedAt: new Date().toISOString(),
+     trains,
+     inventoryNote: trains.length
+       ? 'Showing live train schedules, class-wise fares, and seat availability from AbhiBus Trains. Book on AbhiBus or RedBus.'
+       : 'No direct trains were returned for this route and date.',
+   });
+ } catch (error) {
+   console.error('AbhiBus Trains search failed:', error);
+ }
+ return res.status(200).json({...base,live:false,fallback:true,providerAvailable:false,source:'AbhiBus Trains unavailable',trains:[],inventoryNote:'Live train search is temporarily unavailable. Use AbhiBus or RedBus below.',error:'Train search is temporarily unavailable.'});
 }
 

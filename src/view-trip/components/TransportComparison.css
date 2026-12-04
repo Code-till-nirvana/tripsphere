@@ -112,3 +112,20 @@
 .stc-recommendation>b{color:#17382e;font-size:15px;font-weight:700;line-height:1.38;letter-spacing:-.01em}
 .stc-rec-arrow{font-style:normal;color:#078570;padding:0 3px;font-weight:800}
 .stc-recommendation>small{margin-top:auto;color:#5f7067;font-size:12px;font-weight:500;line-height:1.45}
+
+/* Train class & availability pills */
+.stc-train-card{align-items:center}
+.stc-train-classes{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.stc-train-class-pill{display:grid;gap:2px;min-width:86px;padding:6px 9px;border:1px solid #dce5df;border-radius:9px;background:#f8fbf9;color:#203c32;font:inherit;text-align:left;cursor:pointer;transition:border-color .15s,box-shadow .15s,background .15s}
+.stc-train-class-pill:hover{border-color:#81b9a4}
+.stc-train-class-pill.is-avl{background:#eefaf3;border-color:#bfe3cd}
+.stc-train-class-pill.is-avl small{color:#14745f}
+.stc-train-class-pill.is-wl{background:#fff8eb;border-color:#f0d49c}
+.stc-train-class-pill.is-wl small{color:#9a6408}
+.stc-train-class-pill.is-regret{background:#fdf2f2;border-color:#efc7c7}
+.stc-train-class-pill.is-regret small{color:#a83838}
+.stc-train-class-pill.is-active{border-color:#17483d;box-shadow:0 0 0 2px rgba(23,72,61,.14)}
+.stc-tcp-top{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11px}
+.stc-tcp-top b{font-weight:800;color:#17382e}
+.stc-tcp-top em{font-style:normal;font-weight:750;color:#233e34}
+.stc-train-class-pill small{font-size:9.5px;font-weight:700;white-space:nowrap}

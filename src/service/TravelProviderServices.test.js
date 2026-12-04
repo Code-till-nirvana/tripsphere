@@ -5,6 +5,7 @@ import fuelHandler from '../../api/fuel.js';
 import tollHandler from '../../api/tolls.js';
 import busHandler from '../../api/buses.js';
 import flightHandler from '../../api/flights.js';
+import trainHandler from '../../api/trains.js';
 import { getFuelPrices } from './FuelPriceService.js';
 import { getTollQuote } from './TollCalculationService.js';
 
@@ -72,6 +73,24 @@ test('bus handler returns live AbhiBus inventory when eTravelSmart is not config
     if (previous.base !== undefined) process.env.ETRAVELSMART_API_BASE_URL = previous.base;
     if (previous.username !== undefined) process.env.ETRAVELSMART_USERNAME = previous.username;
     if (previous.password !== undefined) process.env.ETRAVELSMART_PASSWORD = previous.password;
+  }
+});
+
+test('train handler returns live AbhiBus Trains inventory with class fares and availability', async () => {
+  const prevCore = process.env.RAILCORE_API_KEY;
+  const prevRadar = process.env.RAILRADAR_API_KEY;
+  delete process.env.RAILCORE_API_KEY;
+  delete process.env.RAILRADAR_API_KEY;
+  try {
+    const train = responseRecorder();
+    await trainHandler({ query: { from: 'Bhopal', to: 'Delhi', date: '2026-12-17', trainClass: 'SL' } }, train);
+    assert.equal(train.payload.live, true);
+    assert.equal(train.payload.source, 'AbhiBus Trains');
+    assert.ok(Array.isArray(train.payload.trains) && train.payload.trains.length > 0);
+    assert.ok(train.payload.trains[0].classes.length > 0);
+  } finally {
+    if (prevCore !== undefined) process.env.RAILCORE_API_KEY = prevCore;
+    if (prevRadar !== undefined) process.env.RAILRADAR_API_KEY = prevRadar;
   }
 });
 
