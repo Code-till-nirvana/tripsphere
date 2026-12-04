@@ -408,7 +408,7 @@ export default function TransportComparison({ trip }) {
           <button type="button" aria-pressed={!roundTrip} className={!roundTrip ? 'active' : ''} onClick={() => { if (roundTrip) invalidateSearch(); setRoundTrip(false); }}>One way</button>
           <button type="button" aria-pressed={roundTrip} className={roundTrip ? 'active' : ''} onClick={() => { if (!roundTrip) invalidateSearch(); setRoundTrip(true); }}>Round trip</button>
         </div>
-        <div className="stc-form-grid">
+        <div className={`stc-form-grid ${roundTrip ? 'is-round-trip' : 'is-one-way'}`}>
           <div className="stc-form-field"><label htmlFor="stc-origin">Origin city</label><GoogleAddressAutocomplete inputId="stc-origin" value={origin} placeholder="Search origin city" onQueryChange={(value) => setCity('origin', typedPlace(value))} onChange={(value) => setCity('origin', value)}/></div>
           <button type="button" className="stc-swap-button" aria-label="Swap origin and destination" onClick={() => { setOrigin(destination); setDestination(origin); invalidateSearch(); }}><ArrowDownUp size={16}/></button>
           <div className="stc-form-field"><label htmlFor="stc-destination">Destination city</label><GoogleAddressAutocomplete inputId="stc-destination" value={destination} placeholder="Search destination city" onQueryChange={(value) => setCity('destination', typedPlace(value))} onChange={(value) => setCity('destination', value)}/></div>
