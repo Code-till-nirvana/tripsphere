@@ -1,7 +1,7 @@
 const destinationCache = new Map();
 const placeCache = new Map();
 const claimedFilesByCity = new Map();
-const COMMONS_CACHE_PREFIX = 'tripsphere:commons-photo:v3:';
+const COMMONS_CACHE_PREFIX = 'tripsphere:commons-photo:v4:';
 const COMMONS_CACHE_TTL = 7 * 24 * 60 * 60 * 1000;
 const commonsQueue = [];
 let activeCommonsRequests = 0;
@@ -331,11 +331,52 @@ export function getPlaceImageRecord(name = '', destination = '', extra = '', kin
   return commonsSearch({ place: name, location: destination, address: extra, kind, coordinates, requestId });
 }
 
+async function webPlaceImageSearch({ place, location = '', kind = 'attraction' }) {
+  if (typeof window === 'undefined') return null;
+  const name = clean(place);
+  const city = clean(location).split(',')[0].trim();
+  if (!name) return null;
+  const key = cacheKey('web', kind, name, city);
+  if (placeCache.has(key)) return placeCache.get(key);
+  const persisted = readPersistentImage(key);
+  if (persisted !== undefined) {
+    placeCache.set(key, Promise.resolve(persisted));
+    return persisted;
+  }
+  const task = (async () => {
+    try {
+      const params = new URLSearchParams({ q: name, city, kind });
+      const response = await fetch(`/api/place-image?${params}`, {
+        headers: { Accept: 'application/json' },
+        signal: AbortSignal.timeout(7000),
+      });
+      if (!response.ok) return null;
+      const data = await response.json();
+      if (!data?.available || !data?.url) return null;
+      return {
+        url: data.url,
+        title: name,
+        sourceUrl: data.sourceUrl || data.url,
+        creator: data.creator || 'Web search',
+        license: data.license || { name: 'Source linked', url: data.sourceUrl || data.url },
+        candidates: Array.isArray(data.candidates) ? data.candidates : [{ url: data.url, sourceUrl: data.sourceUrl || data.url }],
+      };
+    } catch {
+      return null;
+    }
+  })();
+  placeCache.set(key, task);
+  const result = await task;
+  persistImage(key, result);
+  return result;
+}
+
 export async function getPlaceImageWithNearbyRecord(name = '', destination = '', extra = '', kind = 'attraction', coordinates = null, requestId = '') {
   const exact = await getPlaceImageRecord(name, destination, extra, kind, coordinates, requestId);
   if (exact) return exact;
-  const nearby = await nearbyCommonsSearch({ place: name, location: destination, address: extra, kind, coordinates, requestId });
-  return nearby ? { ...nearby, nearby: true } : null;
+  const web = await webPlaceImageSearch({ place: name, location: destination, kind });
+  if (web) return web;
+  return null;
 }
 
 export async function getPlaceImage(name = '', destination = '', extra = '', kind = 'attraction', coordinates = null) {

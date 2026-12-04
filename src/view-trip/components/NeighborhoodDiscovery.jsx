@@ -20,12 +20,23 @@ function coords(value) {
 }
 
 function DiscoveryPhoto({ photo, name }) {
+  const [candidateIdx, setCandidateIdx] = useState(0);
   const [failed, setFailed] = useState(false);
-  useEffect(() => setFailed(false), [photo?.url]);
-  if (!photo?.url || failed) return <div className="discovery-photo"><Compass size={25} /><span>Photo unavailable</span></div>;
+  useEffect(() => { setFailed(false); setCandidateIdx(0); }, [photo?.url]);
+  const activeCandidate = photo?.candidates?.[candidateIdx];
+  const imgSrc = activeCandidate?.url || (candidateIdx === 0 ? photo?.url : '');
+  const imgSourceUrl = activeCandidate?.sourceUrl || photo?.sourceUrl;
+  const handleErr = () => {
+    if (photo?.candidates && candidateIdx + 1 < photo.candidates.length) {
+      setCandidateIdx((i) => i + 1);
+    } else {
+      setFailed(true);
+    }
+  };
+  if (!imgSrc || failed) return <div className="discovery-photo"><Compass size={25} /><span>Photo unavailable</span></div>;
   return <div className="discovery-photo-wrap">
-    <img src={photo.url} alt={`${name} photo`} loading="lazy" onError={() => setFailed(true)} />
-    <a className="discovery-photo-credit" href={photo.sourceUrl} target="_blank" rel="noreferrer">{photo.nearby ? `Nearby photo: ${photo.title}` : 'Photo'} · {photo.creator || 'Wikimedia Commons'} · {photo.license.name}</a>
+    <img src={imgSrc} alt={`${name} photo`} loading="lazy" onError={handleErr} />
+    <a className="discovery-photo-credit" href={imgSourceUrl} target="_blank" rel="noreferrer">{photo.nearby ? `Nearby photo: ${photo.title}` : 'Photo'} · {photo.creator || 'Wikimedia Commons'} · {photo.license?.name || 'Source'}</a>
   </div>;
 }
 

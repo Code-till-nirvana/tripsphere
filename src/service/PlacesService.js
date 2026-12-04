@@ -5,6 +5,20 @@ const OVERPASS = 'https://overpass-api.de/api/interpreter';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+const PLACEHOLDER_NAME = /^(hotel\s*\d+|test|demo|sample|unknown|unnamed|null|none|na|n\/a|home|house|building|shop|store|office|\d+)$/i;
+const JUNK_PLACE_WORDS = /\b(composites|industries|industrial|pvt\.?\s*ltd|private\s+limited|llp|enterprises|logistics|warehouse|factory|manufacturing|workshop|clinic|hospital|diagnostic|pathology|pharmacy|petrol|diesel|cng\s*pump|atm|hardware|cement|steels?|traders?|coaching|tuition)\b/i;
+const FOOD_ONLY_FOR_HOTEL = /\b(biryani|dhaba|tiffin|bakery|sweets|namkeen|juice|tea\s*stall|pan\s*shop|salon|barber)\b/i;
+const HOTEL_WORDS = /\b(hotel|resort|inn|lodge|palace|suites|stay|residency|hostel|guest\s*house|motel|villa)\b/i;
+
+function isValidPlaceName(name = '', kind = 'place') {
+  const cleanName = String(name || '').trim();
+  if (cleanName.length < 3 || PLACEHOLDER_NAME.test(cleanName)) return false;
+  if (!/[a-zA-Z]/.test(cleanName)) return false;
+  if (JUNK_PLACE_WORDS.test(cleanName)) return false;
+  if (kind === 'hotel' && FOOD_ONLY_FOR_HOTEL.test(cleanName) && !HOTEL_WORDS.test(cleanName)) return false;
+  return true;
+}
+
 function unique(items) {
   const seen = new Set();
   return items.filter((item) => {
@@ -21,11 +35,11 @@ export async function discoverPlaces({ city, lat, lon, category = 'tourist attra
   try {
     const around = lat && lon ? `around:${Math.min(8000, Math.max(2500, limit * 500))},${lat},${lon}` : '';
     const tagMap = {
-      attractions: '(node["tourism"]({around});way["tourism"]({around});relation["tourism"]({around});node["historic"]({around});way["historic"]({around});)',
+      attractions: '(node["tourism"~"^(attraction|museum|gallery|viewpoint|theme_park|zoo|aquarium)$"]({around});way["tourism"~"^(attraction|museum|gallery|viewpoint|theme_park|zoo|aquarium)$"]({around});relation["tourism"~"^(attraction|museum|gallery|viewpoint|theme_park|zoo|aquarium)$"]({around});node["historic"~"^(monument|memorial|fort|palace|castle|ruins|archaeological_site|heritage)$"]({around});way["historic"~"^(monument|memorial|fort|palace|castle|ruins|archaeological_site|heritage)$"]({around});)',
       food: '(node["amenity"="restaurant"]({around});node["amenity"="fast_food"]({around});way["amenity"="restaurant"]({around});)',
       cafes: '(node["amenity"="cafe"]({around});way["amenity"="cafe"]({around});)',
-      shopping: '(node["shop"]({around});way["shop"]({around});)',
-      parks: '(node["leisure"="park"]({around});way["leisure"="park"]({around});)'
+      shopping: '(node["shop"~"^(mall|department_store|clothes|jewelry|gift|books|handicraft|market)$"]({around});way["shop"~"^(mall|department_store|clothes|jewelry|gift|books|handicraft|market)$"]({around});)',
+      parks: '(node["leisure"~"^(park|garden|nature_reserve)$"]({around});way["leisure"~"^(park|garden|nature_reserve)$"]({around});)'
     };
     const key = String(category).toLowerCase();
     const template = Object.entries(tagMap).find(([k]) => key.includes(k))?.[1];
@@ -44,7 +58,7 @@ export async function discoverPlaces({ city, lat, lon, category = 'tourist attra
           rating: null,
           uri: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(tags.name || '')}`
         };
-      }).filter((x) => x.name && Number.isFinite(x.lat) && Number.isFinite(x.lon));
+      }).filter((x) => isValidPlaceName(x.name, key) && Number.isFinite(x.lat) && Number.isFinite(x.lon));
       if (rows.length) return unique(rows).slice(0, limit);
     }
   } catch { /* fall through to Nominatim */ }
@@ -57,7 +71,7 @@ export async function discoverPlaces({ city, lat, lon, category = 'tourist attra
       id: x.place_id, name: x.display_name?.split(',')[0] || 'Local place', address: x.display_name || '',
       lat: Number(x.lat), lon: Number(x.lon), category, rating: null,
       uri: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(x.display_name || '')}`
-    })).filter((x) => Number.isFinite(x.lat) && Number.isFinite(x.lon))).slice(0, limit);
+    })).filter((x) => isValidPlaceName(x.name, key) && Number.isFinite(x.lat) && Number.isFinite(x.lon))).slice(0, limit);
   } catch { return []; }
 }
 
@@ -111,7 +125,7 @@ export async function discoverHotels({ city, lat, lon, limit = 8 }) {
     const key = normalize(name);
     const latitude = Number(item?.lat);
     const longitude = Number(item?.lon);
-    if (!name || !key || seen.has(key) || !Number.isFinite(latitude) || !Number.isFinite(longitude)) return;
+    if (!isValidPlaceName(name, 'hotel') || !key || seen.has(key) || !Number.isFinite(latitude) || !Number.isFinite(longitude)) return;
     seen.add(key);
     const address = item.address || safeCity;
     rows.push({

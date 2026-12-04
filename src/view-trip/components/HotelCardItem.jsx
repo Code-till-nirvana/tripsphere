@@ -29,8 +29,9 @@ function tripDates(trip) {
  return {checkin:start,checkout};
 }
 
-export default function HotelCardItem({hotel,destination,trip}){
+ export default function HotelCardItem({hotel,destination,trip}){
  const [photo,setPhoto]=useState(null);
+ const [candidateIdx,setCandidateIdx]=useState(0);
  const hotelName=hotel?.name;
  const hotelAddress=hotel?.address;
  const hotelImageUrl=hotel?.image_url;
@@ -43,14 +44,18 @@ export default function HotelCardItem({hotel,destination,trip}){
    let active=true;
    (async()=>{
      const saved=hotelImageUrl&&hotelImageAttribution?.sourceUrl&&hotelImageAttribution?.license?.name?{url:hotelImageUrl,...hotelImageAttribution}:null;
-     if(saved){setPhoto(saved);return;}
-     setPhoto(null);
+     if(saved){setPhoto(saved);setCandidateIdx(0);return;}
+     setPhoto(null);setCandidateIdx(0);
      const coordinates=Number.isFinite(hotelLatitude)&&Number.isFinite(hotelLongitude)?{lat:hotelLatitude,lng:hotelLongitude}:null;
      const img=await getPlaceImageWithNearbyRecord(hotelName,destination,hotelAddress,'hotel',coordinates,`hotel-${tripId}-${hotelId||hotelName}-${hotelAddress}`);
-     if(active)setPhoto(img);
+     if(active){setPhoto(img);setCandidateIdx(0);}
    })();
    return()=>{active=false};
  },[hotelName,hotelAddress,destination,hotelImageUrl,hotelImageAttribution,hotelLatitude,hotelLongitude,tripId,hotelId]);
+ const activeCandidate=photo?.candidates?.[candidateIdx];
+ const imgSrc=activeCandidate?.url||(candidateIdx===0?photo?.url:'');
+ const imgSourceUrl=activeCandidate?.sourceUrl||photo?.sourceUrl;
+ const handleImgError=()=>{if(photo?.candidates&&candidateIdx+1<photo.candidates.length){setCandidateIdx((i)=>i+1);}else{setPhoto(null);}};
  const {checkin,checkout}=tripDates(trip);
  const query=[hotel?.name,hotel?.address,destination].filter(Boolean).join(' ');
  const guests=Math.max(1,Number(trip?.userSelection?.travelerCount||trip?.userSelection?.adults||2)||2);
@@ -66,9 +71,9 @@ export default function HotelCardItem({hotel,destination,trip}){
  const mapUrl=hotel?.map_url||`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
  return <article className="hotel-card">
    <a href={mapUrl} target="_blank" rel="noreferrer" className="hotel-card-photo-link" aria-label={`View ${hotel?.name} on Google Maps`}>
-    {photo?.url?<img src={photo.url} alt={`${hotel?.name} photo`} loading="lazy" onError={()=>setPhoto(null)}/>:<div className="hotel-photo-fallback"><MapPin size={24}/><span>Hotel photo unavailable</span></div>}
+    {imgSrc?<img src={imgSrc} alt={`${hotel?.name} photo`} loading="lazy" onError={handleImgError}/>:<div className="hotel-photo-fallback"><MapPin size={24}/><span>Hotel photo unavailable</span></div>}
    </a>
-   {photo?.url&&<div className="place-image-attribution"><a href={photo.sourceUrl} target="_blank" rel="noreferrer">Photo: {photo.creator||'Wikimedia Commons'} · {photo.license.name}</a></div>}
+   {imgSrc&&<div className="place-image-attribution"><a href={imgSourceUrl} target="_blank" rel="noreferrer">Photo: {photo.creator||'Wikimedia Commons'} · {photo.license?.name||'Source'}</a></div>}
    <div className="hotel-card-body"><h3>{hotel?.name}</h3><p><MapPin size={12}/> {hotel?.address||destination}</p>
     <div className="hotel-meta">{hotel?.price&&<span>₹ {hotel.price}</span>}{hotel?.rating&&<span><Star size={12}/> {hotel.rating}</span>}</div>
     <div className="hotel-link-row"><a className="hotel-link" href={hotelUrl} target="_blank" rel="noreferrer">Google Hotels · {checkin&&checkout?`${checkin} – ${checkout}`:'Choose dates'} <ExternalLink size={12}/></a><a className="hotel-link secondary" href={bookingUrl} target="_blank" rel="noreferrer">Booking.com · same dates <ExternalLink size={12}/></a><a className="hotel-link secondary" href={mapUrl} target="_blank" rel="noreferrer">View map <ExternalLink size={12}/></a></div>
