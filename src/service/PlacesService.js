@@ -1,7 +1,14 @@
 import axios from 'axios';
 
 const NOMINATIM = 'https://nominatim.openstreetmap.org/search';
-const OVERPASS = 'https://overpass-api.de/api/interpreter';
+const OVERPASS_ENDPOINTS = [
+  'https://overpass-api.de/api/interpreter',
+  'https://overpass.kumi.systems/api/interpreter',
+  'https://overpass.private.coffee/api/interpreter',
+];
+
+const discoveryCache = new Map();
+const DISCOVERY_CACHE_MS = 10 * 60 * 1000;
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -10,7 +17,7 @@ const JUNK_PLACE_WORDS = /\b(composites|industries|industrial|pvt\.?\s*ltd|priva
 const FOOD_ONLY_FOR_HOTEL = /\b(biryani|dhaba|tiffin|bakery|sweets|namkeen|juice|tea\s*stall|pan\s*shop|salon|barber)\b/i;
 const HOTEL_WORDS = /\b(hotel|resort|inn|lodge|palace|suites|stay|residency|hostel|guest\s*house|motel|villa)\b/i;
 
-function isValidPlaceName(name = '', kind = 'place') {
+export function isValidPlaceName(name = '', kind = 'place') {
   const cleanName = String(name || '').trim();
   if (cleanName.length < 3 || PLACEHOLDER_NAME.test(cleanName)) return false;
   if (!/[a-zA-Z]/.test(cleanName)) return false;
@@ -22,77 +29,132 @@ function isValidPlaceName(name = '', kind = 'place') {
 function unique(items) {
   const seen = new Set();
   return items.filter((item) => {
-    const key = `${item.name}`.toLowerCase();
-    if (!item.name || seen.has(key)) return false;
-    seen.add(key); return true;
+    const key = String(item.name || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    if (!key || seen.has(key)) return false;
+    seen.add(key);
+    return true;
   });
+}
+
+function nominatimQueryFor(category, city) {
+  const key = String(category || '').toLowerCase();
+  if (key.includes('cafe')) return `cafes in ${city}`;
+  if (key.includes('food') || key.includes('restaurant')) return `restaurants in ${city}`;
+  if (key.includes('shop')) return `shopping mall market in ${city}`;
+  if (key.includes('park') || key.includes('garden')) return `parks gardens in ${city}`;
+  if (key.includes('historic')) return `fort palace monument in ${city}`;
+  if (key.includes('museum')) return `museum in ${city}`;
+  if (key.includes('viewpoint')) return `viewpoint in ${city}`;
+  return `tourist attractions monuments in ${city}`;
 }
 
 export async function discoverPlaces({ city, lat, lon, category = 'tourist attractions', limit = 12 }) {
   const safeCity = String(city || '').split(',')[0].trim();
   if (!safeCity && (!lat || !lon)) return [];
 
-  try {
-    const around = lat && lon ? `around:${Math.min(8000, Math.max(2500, limit * 500))},${lat},${lon}` : '';
-    const tagMap = {
-      attractions: '(node["tourism"~"^(attraction|museum|gallery|viewpoint|theme_park|zoo|aquarium)$"]({around});way["tourism"~"^(attraction|museum|gallery|viewpoint|theme_park|zoo|aquarium)$"]({around});relation["tourism"~"^(attraction|museum|gallery|viewpoint|theme_park|zoo|aquarium)$"]({around});node["historic"~"^(monument|memorial|fort|palace|castle|ruins|archaeological_site|heritage)$"]({around});way["historic"~"^(monument|memorial|fort|palace|castle|ruins|archaeological_site|heritage)$"]({around});)',
-      food: '(node["amenity"="restaurant"]({around});node["amenity"="fast_food"]({around});way["amenity"="restaurant"]({around});)',
-      cafes: '(node["amenity"="cafe"]({around});way["amenity"="cafe"]({around});)',
-      shopping: '(node["shop"~"^(mall|department_store|clothes|jewelry|gift|books|handicraft|market)$"]({around});way["shop"~"^(mall|department_store|clothes|jewelry|gift|books|handicraft|market)$"]({around});)',
-      parks: '(node["leisure"~"^(park|garden|nature_reserve)$"]({around});way["leisure"~"^(park|garden|nature_reserve)$"]({around});)'
-    };
-    const key = String(category).toLowerCase();
-    const template = Object.entries(tagMap).find(([k]) => key.includes(k))?.[1];
-    if (template && around) {
-      const query = `[out:json][timeout:12];${template.replaceAll('{around}', around)}out center tags;`;
-      const { data } = await axios.post(OVERPASS, query, { headers: { 'Content-Type': 'text/plain' }, timeout: 15000 });
-      const rows = (data?.elements || []).map((e) => {
-        const tags = e.tags || {};
-        return {
-          id: String(e.id), name: tags.name || tags.brand || tags.operator,
-          address: [tags['addr:housenumber'], tags['addr:street'], tags['addr:city']].filter(Boolean).join(' '),
-          lat: e.lat ?? e.center?.lat, lon: e.lon ?? e.center?.lon,
-          category: tags.amenity || tags.tourism || tags.historic || tags.leisure || tags.shop || category,
-          image_url: tags.image || '',
-          website: tags.website || tags['contact:website'] || '',
-          rating: null,
-          uri: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(tags.name || '')}`
-        };
-      }).filter((x) => isValidPlaceName(x.name, key) && Number.isFinite(x.lat) && Number.isFinite(x.lon));
-      if (rows.length) return unique(rows).slice(0, limit);
-    }
-  } catch { /* fall through to Nominatim */ }
+  const key = String(category).toLowerCase();
+  const cLat = Number(lat);
+  const cLon = Number(lon);
+  const hasCoords = Number.isFinite(cLat) && Number.isFinite(cLon) && !(cLat === 0 && cLon === 0);
+  const cacheKey = `${safeCity.toLowerCase()}|${hasCoords ? cLat.toFixed(2) : ''}|${hasCoords ? cLon.toFixed(2) : ''}|${key}|${limit}`;
+  const cached = discoveryCache.get(cacheKey);
+  if (cached && Date.now() - cached.cachedAt < DISCOVERY_CACHE_MS) {
+    return cached.rows;
+  }
 
-  await sleep(350);
+  const tagMap = {
+    attractions: '(node["tourism"~"^(attraction|museum|gallery|viewpoint|theme_park|zoo|aquarium)$"]({around});way["tourism"~"^(attraction|museum|gallery|viewpoint|theme_park|zoo|aquarium)$"]({around});relation["tourism"~"^(attraction|museum|gallery|viewpoint|theme_park|zoo|aquarium)$"]({around});node["historic"~"^(monument|memorial|fort|palace|castle|ruins|archaeological_site|heritage)$"]({around});way["historic"~"^(monument|memorial|fort|palace|castle|ruins|archaeological_site|heritage)$"]({around});)',
+    historic: '(node["historic"~"^(monument|memorial|fort|palace|castle|ruins|archaeological_site|heritage)$"]({around});way["historic"~"^(monument|memorial|fort|palace|castle|ruins|archaeological_site|heritage)$"]({around});)',
+    museums: '(node["tourism"~"^(museum|gallery)$"]({around});way["tourism"~"^(museum|gallery)$"]({around});)',
+    viewpoints: '(node["tourism"="viewpoint"]({around});way["tourism"="viewpoint"]({around});)',
+    food: '(node["amenity"="restaurant"]({around});way["amenity"="restaurant"]({around});node["amenity"="fast_food"]({around});)',
+    cafes: '(node["amenity"="cafe"]({around});way["amenity"="cafe"]({around});node["shop"="bakery"]({around});)',
+    shopping: '(node["shop"~"^(mall|department_store|clothes|jewelry|gift|books|handicraft|supermarket)$"]({around});way["shop"~"^(mall|department_store|clothes|jewelry|gift|books|handicraft|supermarket)$"]({around});node["amenity"="marketplace"]({around});way["amenity"="marketplace"]({around});)',
+    parks: '(node["leisure"~"^(park|garden|nature_reserve)$"]({around});way["leisure"~"^(park|garden|nature_reserve)$"]({around});)',
+  };
+
+  const template = Object.entries(tagMap).find(([k]) => key.includes(k))?.[1];
+  if (template && hasCoords) {
+    const radius = Math.min(12000, Math.max(5000, limit * 800));
+    const around = `around:${radius},${cLat},${cLon}`;
+    const query = `[out:json][timeout:14];${template.replaceAll('{around}', around)}out center tags;`;
+    for (const endpoint of OVERPASS_ENDPOINTS) {
+      try {
+        const { data } = await axios.post(endpoint, query, {
+          headers: { 'Content-Type': 'text/plain', Accept: 'application/json' },
+          timeout: 15000,
+        });
+        const rows = (data?.elements || [])
+          .map((e) => {
+            const tags = e.tags || {};
+            const name = tags['name:en'] || tags.name || tags.brand || tags.operator;
+            const eLat = e.lat ?? e.center?.lat;
+            const eLon = e.lon ?? e.center?.lon;
+            return {
+              id: String(e.id),
+              name,
+              address: [tags['addr:housenumber'], tags['addr:street'], tags['addr:suburb'], tags['addr:city'] || safeCity].filter(Boolean).join(', '),
+              lat: eLat,
+              lon: eLon,
+              category: tags.amenity || tags.tourism || tags.historic || tags.leisure || tags.shop || category,
+              image_url: tags.image || '',
+              website: tags.website || tags['contact:website'] || '',
+              rating: null,
+              uri: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([name, safeCity].filter(Boolean).join(' '))}`,
+            };
+          })
+          .filter((x) => isValidPlaceName(x.name, key) && Number.isFinite(x.lat) && Number.isFinite(x.lon));
+        if (rows.length) {
+          const result = unique(rows).slice(0, limit);
+          discoveryCache.set(cacheKey, { rows: result, cachedAt: Date.now() });
+          return result;
+        }
+      } catch {
+        /* Try next Overpass mirror */
+      }
+    }
+  }
+
+  await sleep(250);
   try {
-    const q = `${category} in ${safeCity}`;
-    const { data } = await axios.get(NOMINATIM, { params: { q, format: 'jsonv2', limit, addressdetails: 1 }, headers: { Accept: 'application/json' }, timeout: 12000 });
-    return unique((data || []).map((x) => ({
-      id: x.place_id, name: x.display_name?.split(',')[0] || 'Local place', address: x.display_name || '',
-      lat: Number(x.lat), lon: Number(x.lon), category, rating: null,
-      uri: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(x.display_name || '')}`
-    })).filter((x) => isValidPlaceName(x.name, key) && Number.isFinite(x.lat) && Number.isFinite(x.lon))).slice(0, limit);
-  } catch { return []; }
+    const q = nominatimQueryFor(category, safeCity);
+    const { data } = await axios.get(NOMINATIM, {
+      params: { q, format: 'jsonv2', limit: Math.max(limit, 12), addressdetails: 1 },
+      headers: { Accept: 'application/json' },
+      timeout: 12000,
+    });
+    const result = unique(
+      (data || [])
+        .map((x) => ({
+          id: x.place_id,
+          name: x.name || x.display_name?.split(',')[0] || '',
+          address: x.display_name || safeCity,
+          lat: Number(x.lat),
+          lon: Number(x.lon),
+          category,
+          rating: null,
+          uri: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(x.display_name || '')}`,
+        }))
+        .filter((x) => isValidPlaceName(x.name, key) && Number.isFinite(x.lat) && Number.isFinite(x.lon))
+    ).slice(0, limit);
+    if (result.length) discoveryCache.set(cacheKey, { rows: result, cachedAt: Date.now() });
+    return result;
+  } catch {
+    return [];
+  }
 }
 
 export async function discoverDestinationStops({ city, lat, lon, days = 3 }) {
-  const categories = ['attractions', 'historic sites', 'museums', 'parks', 'markets', 'viewpoints'];
+  const categories = ['attractions', 'historic', 'museums', 'parks', 'viewpoints'];
   const results = [];
   for (const category of categories) {
-    const found = await discoverPlaces({ city, lat, lon, category, limit: Math.max(4, days * 2) });
+    const found = await discoverPlaces({ city, lat, lon, category, limit: Math.max(5, days * 2) });
     results.push(...found);
-    if (results.length >= days * 4) break;
+    if (unique(results).length >= days * 4) break;
   }
   return unique(results).slice(0, Math.max(days * 3, 6));
 }
 
-
-/**
- * Discover real accommodation listings for any destination.
- * Resolve a city centre when coordinates are missing, then query multiple
- * Overpass mirrors and Nominatim. Only provider-returned named properties
- * become hotel cards; no synthetic hotel names are generated.
- */
 export async function discoverHotels({ city, lat, lon, limit = 8 }) {
   const safeCity = String(city || '').split(',')[0].trim();
   if (!safeCity && (!Number.isFinite(Number(lat)) || !Number.isFinite(Number(lon)))) return [];
@@ -101,13 +163,12 @@ export async function discoverHotels({ city, lat, lon, limit = 8 }) {
   let centerLon = Number(lon);
   let hasCenter = Number.isFinite(centerLat) && Number.isFinite(centerLon) && !(centerLat === 0 && centerLon === 0);
 
-  // City autocomplete entries sometimes contain only a label/city name.
-  // Geocode that destination instead of returning an empty hotel section.
   if (!hasCenter && safeCity) {
     try {
       const { data } = await axios.get(NOMINATIM, {
         params: { q: safeCity, format: 'jsonv2', limit: 1, addressdetails: 1 },
-        headers: { Accept: 'application/json' }, timeout: 12000
+        headers: { Accept: 'application/json' },
+        timeout: 12000,
       });
       if (data?.[0]) {
         centerLat = Number(data[0].lat);
@@ -129,41 +190,47 @@ export async function discoverHotels({ city, lat, lon, limit = 8 }) {
     seen.add(key);
     const address = item.address || safeCity;
     rows.push({
-      id: item.id || `hotel-${key}`, name, address,
-      lat: latitude, lon: longitude, rating: item.rating || null, price: null,
+      id: item.id || `hotel-${key}`,
+      name,
+      address,
+      lat: latitude,
+      lon: longitude,
+      rating: item.rating || null,
+      price: null,
       image_url: item.image_url || '',
-      map_url: item.map_url || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([name,address].filter(Boolean).join(', '))}`,
-      source: item.source || 'OpenStreetMap'
+      map_url: item.map_url || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([name, address].filter(Boolean).join(', '))}`,
+      source: item.source || 'OpenStreetMap',
     });
   };
 
   const overpassQuery = hasCenter
     ? `[out:json][timeout:25];(nwr(around:25000,${centerLat},${centerLon})["tourism"~"^(hotel|guest_house|hostel|motel|apartment)$"];nwr(around:25000,${centerLat},${centerLon})["building"="hotel"];);out center tags;`
     : '';
-  const endpoints = [
-    OVERPASS,
-    'https://overpass.kumi.systems/api/interpreter',
-    'https://overpass.private.coffee/api/interpreter'
-  ];
 
   if (overpassQuery) {
-    for (const endpoint of endpoints) {
+    for (const endpoint of OVERPASS_ENDPOINTS) {
       try {
         const { data } = await axios.post(endpoint, overpassQuery, {
-          headers: { 'Content-Type': 'text/plain', Accept: 'application/json' }, timeout: 28000
+          headers: { 'Content-Type': 'text/plain', Accept: 'application/json' },
+          timeout: 28000,
         });
         (data?.elements || []).forEach((element) => {
           const tags = element.tags || {};
-          const name = tags.name || tags.brand || tags.operator;
+          const name = tags['name:en'] || tags.name || tags.brand || tags.operator;
           const latitude = element.lat ?? element.center?.lat;
           const longitude = element.lon ?? element.center?.lon;
           const address = [
             tags['addr:housenumber'], tags['addr:street'], tags['addr:suburb'],
-            tags['addr:city'] || safeCity
+            tags['addr:city'] || safeCity,
           ].filter(Boolean).join(', ');
           add({
-            id: `osm-${element.type}-${element.id}`, name, lat: latitude, lon: longitude,
-            address, image_url: tags.image || '', source: 'OpenStreetMap'
+            id: `osm-${element.type}-${element.id}`,
+            name,
+            lat: latitude,
+            lon: longitude,
+            address,
+            image_url: tags.image || '',
+            source: 'OpenStreetMap',
           });
         });
         if (rows.length >= 3) break;
@@ -171,14 +238,13 @@ export async function discoverHotels({ city, lat, lon, limit = 8 }) {
     }
   }
 
-  // Nominatim is a secondary provider when OSM's Overpass index has sparse
-  // accommodation tags for a city. Results still must be named and mapped.
   if (rows.length < 3 && safeCity) {
     for (const searchTerm of [`hotels in ${safeCity}`, `guest houses in ${safeCity}`]) {
       try {
         const { data } = await axios.get(NOMINATIM, {
           params: { q: searchTerm, format: 'jsonv2', limit: 12, addressdetails: 1, extratags: 1 },
-          headers: { Accept: 'application/json' }, timeout: 14000
+          headers: { Accept: 'application/json' },
+          timeout: 14000,
         });
         (data || []).forEach((place) => {
           const tags = place.extratags || {};
@@ -188,7 +254,9 @@ export async function discoverHotels({ city, lat, lon, limit = 8 }) {
             id: `nominatim-${place.place_id}`,
             name: place.name || place.namedetails?.name || place.display_name?.split(',')[0],
             address: place.display_name || safeCity,
-            lat: place.lat, lon: place.lon, source: 'OpenStreetMap'
+            lat: place.lat,
+            lon: place.lon,
+            source: 'OpenStreetMap',
           });
         });
         if (rows.length >= 3) break;

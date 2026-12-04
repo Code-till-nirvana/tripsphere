@@ -269,77 +269,48 @@ async function commonsSearch({ place, location = '', address = '', kind = 'attra
   return result;
 }
 
-async function nearbyCommonsSearch({ place, location = '', address = '', kind = 'attraction', coordinates, requestId = '' }) {
-  if (!coordinates || !Number.isFinite(Number(coordinates.lat)) || !Number.isFinite(Number(coordinates.lng))) return null;
-  const key = cacheKey('nearby', kind, place, location, address, coordinates.lat, coordinates.lng, requestId);
-  if (placeCache.has(key)) return placeCache.get(key);
-  const persisted = readPersistentImage(key);
-  if (persisted !== undefined) {
-    placeCache.set(key, Promise.resolve(persisted));
-    if (!persisted || claimUniqueFile(persisted, requestId || cacheKey(place, address), location)) return persisted;
-    placeCache.set(key, Promise.resolve(null));
-    return null;
-  }
-  const task = (async () => {
-    try {
-      // Commons' generator=geosearch currently routes through CirrusSearch and
-      // often responds with cirrussearch-too-busy-error. The list=geosearch
-      // module is independent; fetch its file page IDs, then request metadata.
-      const geoParams = new URLSearchParams({
-        action: 'query', list: 'geosearch',
-        gscoord: `${Number(coordinates.lat)}|${Number(coordinates.lng)}`,
-        gsradius: '750', gsnamespace: '6', gslimit: '50',
-        format: 'json', origin: '*'
-      });
-      const base = 'https://commons.wikimedia.org/w/api.php?';
-      const geoResponse = await queuedCommonsRequest(() => fetch(`${base}${geoParams}`, {
-        headers: { Accept: 'application/json', 'Api-User-Agent': 'TripSphere/1.0 (https://tripspherelive.netlify.app/)' },
-        signal: AbortSignal.timeout(9000)
-      }));
-      if (!geoResponse.ok) return null;
-      const nearbyPages = (await geoResponse.json())?.query?.geosearch || [];
-      if (!nearbyPages.length) return null;
-      const imageParams = new URLSearchParams({
-        action: 'query', pageids: nearbyPages.map((page) => page.pageid).join('|'),
-        prop: 'imageinfo', iiprop: 'url|size|mime|extmetadata', iiurlwidth: '1000',
-        iiextmetadatalanguage: 'en',
-        iiextmetadatafilter: 'Artist|Attribution|Credit|ImageDescription|License|LicenseShortName|LicenseUrl|ObjectName',
-        format: 'json', origin: '*'
-      });
-      const imageResponse = await queuedCommonsRequest(() => fetch(`${base}${imageParams}`, {
-        headers: { Accept: 'application/json', 'Api-User-Agent': 'TripSphere/1.0 (https://tripspherelive.netlify.app/)' },
-        signal: AbortSignal.timeout(9000)
-      }));
-      if (!imageResponse.ok) return null;
-      const imageData = await imageResponse.json();
-      const candidates = rankNearbyCommonsCandidates(nearbyPages.map((placePage) => ({
-        ...imageData?.query?.pages?.[placePage.pageid],
-        coordinates: [{ dist: placePage.dist }]
-      })));
-      return candidates.find((candidate) => claimUniqueFile(candidate, requestId || cacheKey(place, address), location)) || null;
-    } catch {
-      return null;
-    }
-  })();
-  placeCache.set(key, task);
-  const result = await task;
-  persistImage(key, result);
-  return result;
-}
-
 export function getPlaceImageRecord(name = '', destination = '', extra = '', kind = 'attraction', coordinates = null, requestId = '') {
   return commonsSearch({ place: name, location: destination, address: extra, kind, coordinates, requestId });
 }
 
-async function webPlaceImageSearch({ place, location = '', kind = 'attraction' }) {
+const claimedUrlsByCity = new Map();
+
+function claimUniqueUrl(url, placeKey, location) {
+  const cityKey = cacheKey(String(location || '').split(',')[0]);
+  if (!claimedUrlsByCity.has(cityKey)) claimedUrlsByCity.set(cityKey, new Map());
+  const claims = claimedUrlsByCity.get(cityKey);
+  const existing = claims.get(url);
+  if (existing && existing !== placeKey) return false;
+  claims.set(url, placeKey);
+  return true;
+}
+
+async function webPlaceImageSearch({ place, location = '', kind = 'attraction', requestId = '' }) {
   if (typeof window === 'undefined') return null;
   const name = clean(place);
   const city = clean(location).split(',')[0].trim();
   if (!name) return null;
+  const placeKey = cacheKey(requestId || name);
   const key = cacheKey('web', kind, name, city);
-  if (placeCache.has(key)) return placeCache.get(key);
+  if (placeCache.has(key)) {
+    const cached = await placeCache.get(key);
+    if (cached?.candidates?.length) {
+      const unclaimed = cached.candidates.filter((c) => claimUniqueUrl(c.url, placeKey, city));
+      if (unclaimed.length) return { ...cached, url: unclaimed[0].url, sourceUrl: unclaimed[0].sourceUrl, candidates: unclaimed };
+    }
+    return cached;
+  }
   const persisted = readPersistentImage(key);
   if (persisted !== undefined) {
+    if (persisted?.candidates?.length) {
+      const unclaimed = persisted.candidates.filter((c) => claimUniqueUrl(c.url, placeKey, city));
+      if (unclaimed.length) {
+        const next = { ...persisted, url: unclaimed[0].url, sourceUrl: unclaimed[0].sourceUrl, candidates: unclaimed };
+        placeCache.set(key, Promise.resolve(next));
+        return next;
+      }
+      return null;
+    }
     placeCache.set(key, Promise.resolve(persisted));
     return persisted;
   }
@@ -353,13 +324,18 @@ async function webPlaceImageSearch({ place, location = '', kind = 'attraction' }
       if (!response.ok) return null;
       const data = await response.json();
       if (!data?.available || !data?.url) return null;
+      const allCandidates = Array.isArray(data.candidates) && data.candidates.length
+        ? data.candidates
+        : [{ url: data.url, sourceUrl: data.sourceUrl || data.url }];
+      const uniqueCandidates = allCandidates.filter((c) => claimUniqueUrl(c.url, placeKey, city));
+      const picked = uniqueCandidates[0] || allCandidates[0];
       return {
-        url: data.url,
+        url: picked.url,
         title: name,
-        sourceUrl: data.sourceUrl || data.url,
+        sourceUrl: picked.sourceUrl || picked.url,
         creator: data.creator || 'Web search',
-        license: data.license || { name: 'Source linked', url: data.sourceUrl || data.url },
-        candidates: Array.isArray(data.candidates) ? data.candidates : [{ url: data.url, sourceUrl: data.sourceUrl || data.url }],
+        license: data.license || { name: 'Source linked', url: picked.sourceUrl || picked.url },
+        candidates: uniqueCandidates.length ? uniqueCandidates : allCandidates,
       };
     } catch {
       return null;
@@ -374,7 +350,7 @@ async function webPlaceImageSearch({ place, location = '', kind = 'attraction' }
 export async function getPlaceImageWithNearbyRecord(name = '', destination = '', extra = '', kind = 'attraction', coordinates = null, requestId = '') {
   const exact = await getPlaceImageRecord(name, destination, extra, kind, coordinates, requestId);
   if (exact) return exact;
-  const web = await webPlaceImageSearch({ place: name, location: destination, kind });
+  const web = await webPlaceImageSearch({ place: name, location: destination, kind, requestId });
   if (web) return web;
   return null;
 }

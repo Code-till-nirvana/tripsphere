@@ -416,3 +416,9 @@ body{color:var(--trip-ink)}
 .hotel-card{position:relative}
 .hotel-card .place-image-attribution{bottom:auto;top:138px}
 .view-shell .discovery-photo-credit{right:auto;left:7px;bottom:7px;max-width:calc(100% - 14px)}
+
+/* Interactive Leaflet Route View map */
+.itinerary-leaflet-wrap{position:relative;height:360px;width:100%;background:#eaf0ec;isolation:isolate;z-index:0}
+.itinerary-leaflet-map{height:100%;width:100%;font:inherit;z-index:0}
+.itinerary-pin-wrap{background:transparent;border:0}
+.itinerary-pin{width:30px;height:30px;border-radius:50%;background:#17483d;color:#fff;border:3px solid #fff;box-shadow:0 4px 12px rgba(13,43,38,.28);display:grid;place-items:center;font-size:12px;font-weight:800;line-height:1}

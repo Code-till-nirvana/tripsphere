@@ -1,3 +1,4 @@
+/* eslint-disable react/prop-types */
 import { useEffect, useState } from 'react';
 import { Compass, ExternalLink, MapPin, Search, Utensils, Coffee, ShoppingBag, Trees, Landmark } from 'lucide-react';
 import { discoverPlaces } from '@/service/PlacesService';
@@ -49,7 +50,10 @@ export default function NeighborhoodDiscovery({ trip }) {
   const [loading, setLoading] = useState(true);
   const day = itinerary[dayIndex] || itinerary[0];
   const first = day?.plan?.[0];
-  const anchor = coords(first?.geo_coordinates) || trip?.userSelection?.location?.location;
+  const cityCenter = trip?.userSelection?.location?.location;
+  const cityCenterLat = cityCenter?.lat;
+  const cityCenterLng = cityCenter?.lng;
+  const anchor = coords(first?.geo_coordinates) || cityCenter;
   const city = trip?.userSelection?.location?.city || trip?.userSelection?.location?.label?.split(',')[0] || 'your destination';
 
   useEffect(() => {
@@ -57,12 +61,20 @@ export default function NeighborhoodDiscovery({ trip }) {
     (async () => {
       setLoading(true);
       try {
-        const rows = await discoverPlaces({ city, lat: anchor?.lat, lon: anchor?.lng, category: category.query, limit: 8 });
-        const baseRows = rows.length ? rows : (day?.plan || []).map((place, index) => ({
-          id: `itinerary-${index}`, name: place.place, address: city,
-          category: place.category || category.label,
-          uri: place.map_url || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(place.place || '')}`,
-        }));
+        let rows = await discoverPlaces({ city, lat: anchor?.lat, lon: anchor?.lng, category: category.query, limit: 8 });
+        if (rows.length < 3 && Number.isFinite(Number(cityCenterLat)) && Number.isFinite(Number(cityCenterLng)) && (cityCenterLat !== anchor?.lat || cityCenterLng !== anchor?.lng)) {
+          const fallbackRows = await discoverPlaces({ city, lat: cityCenterLat, lon: cityCenterLng, category: category.query, limit: 8 });
+          if (fallbackRows.length > rows.length) rows = fallbackRows;
+        }
+        const baseRows = rows.length
+          ? rows
+          : category.query === 'attractions'
+            ? (day?.plan || []).map((place, index) => ({
+                id: `itinerary-${index}`, name: place.place, address: city,
+                category: place.category || category.label,
+                uri: place.map_url || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(place.place || '')}`,
+              }))
+            : [];
         // Render real place rows immediately; each exact, licensed image resolves in the background.
         const initial = baseRows.slice(0, 8).map((place) => ({ ...place, photo: null }));
         if (active) { setPlaces(initial); setLoading(false); }
@@ -77,7 +89,7 @@ export default function NeighborhoodDiscovery({ trip }) {
       }
     })();
     return () => { active = false; };
-  }, [dayIndex, category.query, category.label, city, day?.plan, anchor?.lat, anchor?.lng, tripId]);
+  }, [dayIndex, category.query, category.label, city, day?.plan, anchor?.lat, anchor?.lng, cityCenterLat, cityCenterLng, tripId]);
 
   return <section className="section-block neighborhood-section">
     <div className="section-title"><div><div className="section-kicker"><Compass size={14} /> LOCAL DISCOVERY</div><h2>Explore around your destination</h2><span>Useful nearby places for your selected day and destination.</span></div></div>
