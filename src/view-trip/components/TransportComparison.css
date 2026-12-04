@@ -104,3 +104,11 @@
 .stc-bus-book-links a:not(.small-btn){display:inline-flex;align-items:center;gap:3px;color:#078570;font-size:10px;font-weight:750;text-decoration:none}
 .stc-bus-book-links a:not(.small-btn):hover{text-decoration:underline}
 @media(max-width:700px){.stc-bus-actions{justify-items:start;grid-column:1/-1}}
+
+/* Recommendation cards typography & double-arrow polish */
+.stc-recommendation{padding:16px 18px;min-height:118px;box-shadow:0 4px 16px rgba(23,72,61,.04);transition:border-color .15s,box-shadow .15s}
+.stc-recommendation:hover{border-color:#bfd8cc;box-shadow:0 6px 20px rgba(23,72,61,.06)}
+.stc-recommendation>span{font-size:10.5px;font-weight:800;letter-spacing:.08em}
+.stc-recommendation>b{color:#17382e;font-size:15px;font-weight:700;line-height:1.38;letter-spacing:-.01em}
+.stc-rec-arrow{font-style:normal;color:#078570;padding:0 3px;font-weight:800}
+.stc-recommendation>small{margin-top:auto;color:#5f7067;font-size:12px;font-weight:500;line-height:1.45}

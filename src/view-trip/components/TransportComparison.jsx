@@ -15,7 +15,7 @@ import { searchFlights } from '@/service/FlightSearchService';
 import './TransportComparison.css';
 
 const MODES = [
-  { id: 'car', title: 'Private car', subtitle: 'Road route and running cost', Icon: CarFront },
+  { id: 'car', title: 'Private Car', subtitle: 'Road route and running cost', Icon: CarFront },
   { id: 'bus', title: 'Bus', subtitle: 'Operator inventory and fares', Icon: BusFront },
   { id: 'train', title: 'Train', subtitle: 'Date matched schedules', Icon: TrainFront },
   { id: 'flight', title: 'Flight', subtitle: 'Airline search and fares', Icon: Plane }
@@ -146,7 +146,14 @@ const durationMinutes = (value) => {
 };
 
 function Recommendation({ label, option, empty, detail }) {
-  return <article className="stc-recommendation"><span>{label}</span>{option ? <><b>{option.title}</b><small>{detail(option)}</small></> : <small>{empty}</small>}</article>;
+  const parts = option?.title ? String(option.title).split(' ↔ ') : [];
+  return <article className="stc-recommendation">
+    <span>{label}</span>
+    {option ? <>
+      <b>{parts.length === 2 ? <>{parts[0]} <em className="stc-rec-arrow">↔</em> {parts[1]}</> : option.title}</b>
+      <small>{detail(option)}</small>
+    </> : <small>{empty}</small>}
+  </article>;
 }
 
 const matchesBusType = (bus, filter) => {
@@ -420,7 +427,7 @@ export default function TransportComparison({ trip }) {
       const returnOptions = MODES.map(({ id }) => modeOption('return', id)).filter(Boolean);
       outboundOptions.forEach((out) => returnOptions.forEach((back) => {
         const tripCost = calculateRoundTripCost({ totalCost: out.totalCost, costComplete: out.complete, durationMinutes: out.durationMinutes, tollCost: out.tollCost, fuelCost: out.fuelCost }, { totalCost: back.totalCost, costComplete: back.complete, durationMinutes: back.durationMinutes, tollCost: back.tollCost, fuelCost: back.fuelCost });
-        combinations.push({ id: `${out.mode}-${back.mode}`, title: `${modeMeta(out.mode).title} outbound + ${modeMeta(back.mode).title.toLowerCase()} return`, totalCost: tripCost.total, durationMinutes: tripCost.durationMinutes, complete: tripCost.complete, estimated: out.estimated || back.estimated, out, back });
+        combinations.push({ id: `${out.mode}-${back.mode}`, title: `${modeMeta(out.mode).title} Outbound ↔ ${modeMeta(back.mode).title} Return`, totalCost: tripCost.total, durationMinutes: tripCost.durationMinutes, complete: tripCost.complete, estimated: out.estimated || back.estimated, out, back });
       }));
     } else {
       outboundOptions.forEach((option) => combinations.push({ ...option, out: option }));
