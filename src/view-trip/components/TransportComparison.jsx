@@ -314,16 +314,17 @@ export default function TransportComparison({ trip }) {
     const km = Number(route?.distance) / 1000;
     const autoPrice = fuelPriceForVehicle(result?.fuel, vehicleType);
     const override = Number(manualPrices[cityName(legContext(direction).from)]);
-    const price = override > 0 ? override : Number(autoPrice?.amount) || 0;
+    const hasManualOverride = Number.isFinite(override) && override > 0;
+    const price = hasManualOverride ? override : Number(autoPrice?.amount) || 0;
     const fuel = estimateVehicleCost({ distanceKm: km, vehicleType, efficiency: efficiencies[vehicleType], energyPrice: price, travellers });
     const extra = Number(extraCosts[direction]) || 0;
     const toll = result?.tolls?.[routeChoices[direction]] || { available: false, complete: false, plazas: [], total: null, reason: 'Toll rates were not returned for this route.' };
     const total = fuel ? fuel.totalCost + extra + (toll?.complete ? toll.total : 0) : null;
     return {
       route, km, durationMinutes: Number(route?.duration) / 60, fuel, fuelPrice: price || null,
-      fuelSource: override > 0 ? 'Manual estimate' : autoPrice ? result?.fuel?.source || 'Configured price source' : '',
+      fuelSource: hasManualOverride ? 'Manual estimate' : autoPrice ? result?.fuel?.source || 'Configured price source' : '',
       toll, extra, total,
-      costComplete: Boolean(fuel && override <= 0 && autoPrice && toll?.complete),
+      costComplete: Boolean(fuel && !hasManualOverride && autoPrice && toll?.complete),
       costIsEstimate: Boolean(fuel),
       perTraveller: fuel ? (fuel.totalCost + extra + (toll?.complete ? toll.total : 0)) / travellers : null
     };
