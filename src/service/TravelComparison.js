@@ -199,10 +199,21 @@ export function rankCompleteRoundTrips(options = []) {
       const score = (item) => ((maxCost === minCost ? 1 : (maxCost - item.totalCost) / (maxCost - minCost)) + (maxTime === minTime ? 1 : (maxTime - item.durationMinutes) / (maxTime - minTime))) / 2;
       return score(b) - score(a);
     })[0] : null;
+  const mostConvenient = timed.length >= 2
+    ? [...timed].sort((a, b) => {
+      const ta = Number.isFinite(a.transfers) ? a.transfers : 0;
+      const tb = Number.isFinite(b.transfers) ? b.transfers : 0;
+      if (ta !== tb) return ta - tb;
+      const ea = a.effectiveMinutes ?? a.durationMinutes;
+      const eb = b.effectiveMinutes ?? b.durationMinutes;
+      return ea - eb;
+    })[0]
+    : null;
   return {
     cheapest: priced.length >= 2 ? [...priced].sort((a, b) => a.totalCost - b.totalCost)[0] : null,
     fastest: timed.length >= 2 ? [...timed].sort((a, b) => a.durationMinutes - b.durationMinutes)[0] : null,
     bestValue,
+    mostConvenient,
     comparableCount: priced.filter((option) => Number.isFinite(option.durationMinutes)).length
   };
 }

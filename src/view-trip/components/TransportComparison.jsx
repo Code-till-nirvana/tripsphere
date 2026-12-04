@@ -509,11 +509,11 @@ export default function TransportComparison({ trip }) {
     if (!result) return null;
     if (mode === 'car') {
       const cost = carEconomics(direction);
-      return cost.route ? { id: `${direction}-car`, mode, title: 'Private car', durationMinutes: cost.durationMinutes, totalCost: cost.total, complete: cost.costComplete, estimated: true, fuelCost: cost.fuel?.totalCost ?? null, tollCost: cost.toll?.complete ? cost.toll.total : null } : null;
+      return cost.route ? { id: `${direction}-car`, mode, title: 'Private Car', durationMinutes: cost.durationMinutes, effectiveMinutes: cost.durationMinutes, transfers: 0, totalCost: cost.total, complete: cost.costComplete, estimated: true, fuelCost: cost.fuel?.totalCost ?? null, tollCost: cost.toll?.complete ? cost.toll.total : null } : null;
     }
     if (mode === 'bus') {
       const bus = result.buses.find((item) => item.id === selectedBus[direction]) || result.buses[0];
-      return bus ? { id: `${direction}-bus-${bus.id}`, mode, title: bus.operator, durationMinutes: bus.durationMinutes, totalCost: Number.isFinite(bus.fare) && bus.fare > 0 ? bus.fare * travellers : null, complete: Number.isFinite(bus.fare) && bus.fare > 0, estimated: false } : null;
+      return bus ? { id: `${direction}-bus-${bus.id}`, mode, title: bus.operator, durationMinutes: bus.durationMinutes, effectiveMinutes: Number.isFinite(bus.durationMinutes) ? bus.durationMinutes + 30 : null, transfers: 0, totalCost: Number.isFinite(bus.fare) && bus.fare > 0 ? bus.fare * travellers : null, complete: Number.isFinite(bus.fare) && bus.fare > 0, estimated: false } : null;
     }
     if (mode === 'train') {
       const train = result.trains.find((item) => String(item.id || item.trainNumber) === selectedTrain[direction]) || result.trains[0];
@@ -521,10 +521,11 @@ export default function TransportComparison({ trip }) {
       const entry = trainClassEntry(train, selectedClasses[direction]);
       const fare = Number(entry?.fare);
       const duration = durationMinutes(train.duration);
-      return { id: `${direction}-train-${train.trainNumber || train.id}`, mode, title: train.trainName, durationMinutes: Number.isFinite(duration) ? duration : null, totalCost: Number.isFinite(fare) && fare > 0 ? fare * travellers : null, complete: Number.isFinite(fare) && fare > 0, estimated: false };
+      return { id: `${direction}-train-${train.trainNumber || train.id}`, mode, title: train.trainName, durationMinutes: Number.isFinite(duration) ? duration : null, effectiveMinutes: Number.isFinite(duration) ? duration + 45 : null, transfers: 0, totalCost: Number.isFinite(fare) && fare > 0 ? fare * travellers : null, complete: Number.isFinite(fare) && fare > 0, estimated: false };
     }
     const flight = result.flights.find((item) => item.id === selectedFlight[direction]) || result.flights[0];
-    return flight ? { id: `${direction}-flight-${flight.id}`, mode, title: `${flight.airline} ${flight.flightNumber}`, durationMinutes: flight.durationMinutes, totalCost: Number.isFinite(flight.price) && flight.price > 0 ? flight.price * travellers : null, complete: Number.isFinite(flight.price) && flight.price > 0, estimated: false } : null;
+    const stops = Number.isFinite(flight?.stops) ? flight.stops : 0;
+    return flight ? { id: `${direction}-flight-${flight.id}`, mode, title: `${flight.airline} ${flight.flightNumber}`, durationMinutes: flight.durationMinutes, effectiveMinutes: Number.isFinite(flight.durationMinutes) ? flight.durationMinutes + 120 + stops * 90 : null, transfers: stops, totalCost: Number.isFinite(flight.price) && flight.price > 0 ? flight.price * travellers : null, complete: Number.isFinite(flight.price) && flight.price > 0, estimated: false } : null;
   };
 
   const ranked = useMemo(() => {
@@ -536,7 +537,18 @@ export default function TransportComparison({ trip }) {
       const returnOptions = MODES.map(({ id }) => modeOption('return', id)).filter(Boolean);
       outboundOptions.forEach((out) => returnOptions.forEach((back) => {
         const tripCost = calculateRoundTripCost({ totalCost: out.totalCost, costComplete: out.complete, durationMinutes: out.durationMinutes, tollCost: out.tollCost, fuelCost: out.fuelCost }, { totalCost: back.totalCost, costComplete: back.complete, durationMinutes: back.durationMinutes, tollCost: back.tollCost, fuelCost: back.fuelCost });
-        combinations.push({ id: `${out.mode}-${back.mode}`, title: `${modeMeta(out.mode).title} Outbound ↔ ${modeMeta(back.mode).title} Return`, totalCost: tripCost.total, durationMinutes: tripCost.durationMinutes, complete: tripCost.complete, estimated: out.estimated || back.estimated, out, back });
+        combinations.push({
+          id: `${out.mode}-${back.mode}`,
+          title: `${modeMeta(out.mode).title} Outbound ↔ ${modeMeta(back.mode).title} Return`,
+          totalCost: tripCost.total,
+          durationMinutes: tripCost.durationMinutes,
+          effectiveMinutes: Number.isFinite(out.effectiveMinutes) && Number.isFinite(back.effectiveMinutes) ? out.effectiveMinutes + back.effectiveMinutes : null,
+          transfers: (out.transfers || 0) + (back.transfers || 0),
+          complete: tripCost.complete,
+          estimated: out.estimated || back.estimated,
+          out,
+          back
+        });
       }));
     } else {
       outboundOptions.forEach((option) => combinations.push({ ...option, out: option }));
@@ -610,7 +622,7 @@ export default function TransportComparison({ trip }) {
         <Recommendation label="Cheapest complete fare" option={ranked?.cheapest} empty="No two modes returned complete comparable fares and toll coverage yet." detail={(option) => `${money(option.totalCost)} ${option.estimated ? 'estimated' : 'returned'}`}/>
         <Recommendation label="Fastest returned journey" option={ranked?.fastest} empty="Need duration data from at least two modes to compare." detail={(option) => formatTravelDuration(option.durationMinutes)}/>
         <Recommendation label="Best overall value" option={ranked?.bestValue} empty="Needs at least two complete prices and journey durations." detail={(option) => `Balanced price and duration · ${money(option.totalCost)}`}/>
-        <Recommendation label="Most convenient" option={null} empty="Boarding access, transfers, and waiting time are not complete enough to rank convenience." detail={() => ''}/>
+        <Recommendation label="Most convenient" option={ranked?.mostConvenient} empty="Need duration data from at least two modes to rank convenience." detail={(option) => `${option.transfers ? `${option.transfers} stop${option.transfers === 1 ? '' : 's'}` : 'Direct'} · ~${formatTravelDuration(option.effectiveMinutes ?? option.durationMinutes)} door-to-door`}/>
       </div>
 
       <section className="stc-journey-overview" aria-label="Selected journey overview">
