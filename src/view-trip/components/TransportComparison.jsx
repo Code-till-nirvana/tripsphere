@@ -248,7 +248,7 @@ export default function TransportComparison({ trip }) {
         getLiveTrains({ from: trainFrom, to: trainTo, date, trainClass: selectedClasses[direction] }),
         searchBuses({ origin: cityName(from), destination: cityName(to), date, busType: busFilter }),
         searchFlights({ origin: cityName(from), destination: cityName(to), date, returnDate: roundTrip ? (direction === 'outbound' ? returnDate : departureDate) : '' }),
-        getFuelPrices(from.label || cityName(from))
+        getFuelPrices(from.label || cityName(from), { location: from.location })
       ]);
       const road = roadResult.status === 'fulfilled' ? roadResult.value : { available: false, reason: roadResult.reason?.message || 'Road route unavailable.' };
       const routes = road?.routes || [];
@@ -481,8 +481,8 @@ export default function TransportComparison({ trip }) {
             <section className="stc-fuel-lookup" aria-label="Automatic fuel prices">
               <div className="stc-fuel-lookup-head"><div><span className="stc-fuel-lookup-title"><Fuel size={13}/> AUTOMATIC FUEL PRICES</span><b>{currentResult?.fuel?.available ? (currentResult.fuel.city || cityName(context.from)) : cityName(context.from)}</b></div><span className={`stc-fuel-status ${currentResult?.fuel?.available ? 'is-live' : 'is-pending'}`}>{currentResult?.fuel?.available ? 'Source verified' : 'Price lookup status'}</span></div>
               {currentResult?.fuel?.available ? <>
-                <div className="stc-fuel-price-grid">{[['Petrol','petrol','per litre'],['Diesel','diesel','per litre'],['CNG','cng','per kg']].map(([label,key,unit]) => <div className="stc-fuel-price-card" key={key}><span>{label}</span><b>₹{Number(currentResult.fuel.prices?.[key]?.amount).toFixed(2)}</b><small>{unit}</small></div>)}</div>
-                <div className="stc-fuel-lookup-foot"><span>Source: {currentResult.fuel.source} · Updated {currentResult.fuel.updatedAt ? new Date(currentResult.fuel.updatedAt).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})+' IST' : 'date unavailable'}</span><a href={currentResult.fuel.sourceUrl} target="_blank" rel="noreferrer">View source ↗</a></div>
+                <div className="stc-fuel-price-grid">{[['Petrol','petrol','per litre'],['Diesel','diesel','per litre'],['CNG','cng','per kg']].map(([label,key,unit]) => { const amt = Number(currentResult.fuel.prices?.[key]?.amount); return <div className="stc-fuel-price-card" key={key}><span>{label}</span><b>{Number.isFinite(amt) && amt > 0 ? `₹${amt.toFixed(2)}` : 'Unavailable'}</b><small>{unit}</small></div>; })}</div>
+                <div className="stc-fuel-lookup-foot"><span>Source: {currentResult.fuel.source} · Updated {currentResult.fuel.updatedAt ? new Date(currentResult.fuel.updatedAt).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})+' IST' : 'date unavailable'}{currentResult.fuel.reason ? ` · ${currentResult.fuel.reason}` : ''}</span><a href={currentResult.fuel.sourceUrl} target="_blank" rel="noreferrer">View source ↗</a></div>
               </> : <div className="stc-fuel-unavailable">{currentResult?.fuel?.reason || 'Fuel prices are checked automatically when comparing this route.'}</div>}
             </section>
             <details className="stc-advanced"><summary>Advanced: manual fuel price override</summary><label>Price ({VEHICLE_PROFILES[vehicleType].priceUnit}) for {cityName(context.from)}<input type="number" min="0.01" step="any" value={manualPrices[cityName(context.from)] || ''} onChange={(event) => setManualPrices((prices) => ({ ...prices, [cityName(context.from)]: event.target.value }))} placeholder="Optional; enter a price you have verified"/></label><small>A manual value is an estimate and is excluded from verified fare rankings.</small></details>

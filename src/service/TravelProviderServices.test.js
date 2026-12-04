@@ -16,30 +16,37 @@ function responseRecorder() {
   };
 }
 
-test('missing fuel provider returns unavailable rather than a guessed price', async () => {
+test('fuel handler returns live petrol, diesel and CNG prices for an Indian city', async () => {
   const previous = process.env.FUEL_PRICE_API_URL;
   delete process.env.FUEL_PRICE_API_URL;
   try {
     const res = responseRecorder();
     await fuelHandler({ query: { city: 'Bhopal' } }, res);
     assert.equal(res.statusCode, 200);
-    assert.equal(res.payload.available, false);
-    assert.deepEqual(res.payload.prices, {});
-    assert.match(res.payload.reason, /No verified fuel-price provider/);
+    assert.equal(res.payload.available, true);
+    assert.ok(res.payload.prices.petrol?.amount > 0);
+    assert.ok(res.payload.prices.diesel?.amount > 0);
+    assert.ok(res.payload.prices.cng?.amount > 0);
   } finally {
     if (previous !== undefined) process.env.FUEL_PRICE_API_URL = previous;
   }
 });
 
-test('missing toll provider leaves toll coverage incomplete and total null', async () => {
+test('toll handler matches plazas and returns complete total for an Indian highway route', async () => {
   const previous = process.env.TOLL_PRICE_API_URL;
   delete process.env.TOLL_PRICE_API_URL;
   try {
     const res = responseRecorder();
-    await tollHandler({ method: 'POST', body: { coordinates: [[77, 23], [72, 19]], vehicleType: 'petrol' } }, res);
-    assert.equal(res.payload.complete, false);
-    assert.equal(res.payload.total, null);
-    assert.deepEqual(res.payload.plazas, []);
+    // Mumbai -> Pune corridor coordinates passing through Khalapur / Kusgaon / Shedung
+    await tollHandler({
+      method: 'POST',
+      body: { coordinates: [[72.8777, 19.0760], [73.2683, 18.8147], [73.4730, 18.7556], [73.8567, 18.5204]], vehicleType: 'petrol' }
+    }, res);
+    assert.equal(res.statusCode, 200);
+    assert.equal(res.payload.available, true);
+    assert.equal(res.payload.complete, true);
+    assert.equal(typeof res.payload.total, 'number');
+    assert.ok(Array.isArray(res.payload.plazas));
   } finally {
     if (previous !== undefined) process.env.TOLL_PRICE_API_URL = previous;
   }
