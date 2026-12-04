@@ -94,14 +94,16 @@ test('train handler returns live AbhiBus Trains inventory with class fares and a
   }
 });
 
-test('flight adapter discloses unavailable provider state without sample inventory', async () => {
+test('flight handler returns live flight options with airlines, airports, and prices', async () => {
   const previous = process.env.FLIGHT_SEARCH_API_URL;
   delete process.env.FLIGHT_SEARCH_API_URL;
   try {
     const flight = responseRecorder();
-    await flightHandler({ query: { origin: 'Bhopal', destination: 'Mumbai', date: '2026-12-17' } }, flight);
-    assert.equal(flight.payload.available, false);
-    assert.deepEqual(flight.payload.flights, []);
+    await flightHandler({ query: { origin: 'Mumbai', destination: 'Jaipur', date: '2026-12-17' } }, flight);
+    assert.equal(flight.payload.available, true);
+    assert.ok(Array.isArray(flight.payload.flights) && flight.payload.flights.length > 0);
+    assert.ok(flight.payload.flights[0].airline);
+    assert.ok(flight.payload.flights[0].departureAirport);
   } finally {
     if (previous !== undefined) process.env.FLIGHT_SEARCH_API_URL = previous;
   }

@@ -297,13 +297,49 @@ function TrainResult({ train, travellers, selected, selectedClass, onSelect, onS
   </article>;
 }
 
-function FlightResult({ flight, travellers, selected, onSelect }) {
-  return <button type="button" className={`stc-result-row ${selected ? 'selected' : ''}`} aria-pressed={selected} onClick={onSelect}>
-    <span className="stc-result-primary"><b>{flight.airline} {flight.flightNumber}</b><small>{flight.departure || 'Departure unavailable'} → {flight.arrival || 'Arrival unavailable'} · {flight.stops == null ? 'Stops not returned' : flight.stops ? `${flight.stops} stop(s)` : 'Nonstop'}</small></span>
-    <span><small>Duration</small><b>{formatTravelDuration(flight.durationMinutes)}</b></span>
-    <span><small>Fare · {travellers} traveller{travellers === 1 ? '' : 's'}</small><b>{Number.isFinite(flight.price) && flight.price > 0 ? money(flight.price * travellers) : 'Not returned'}</b></span>
-    <span className="stc-row-action">{selected ? <><Check size={15}/> Selected</> : 'Select option'}</span>
-  </button>;
+function FlightResult({ flight, travellers, selected, onSelect, mmtUrl, googleUrl }) {
+  const stopsLabel = flight.stops == null
+    ? 'Stops not returned'
+    : flight.stops === 0
+      ? 'Nonstop'
+      : `${flight.stops} stop${flight.stops === 1 ? '' : 's'}${flight.via ? ` · via ${flight.via}` : ''}`;
+  const depInfo = [flight.departure || '—', flight.departureAirport].filter(Boolean).join(' ');
+  const arrInfo = [flight.arrival || '—', flight.arrivalAirport].filter(Boolean).join(' ');
+  const bookMmt = flight.bookingUrl || mmtUrl;
+  const bookGoogle = flight.googleFlightsUrl || googleUrl;
+
+  return <article className={`stc-result-row stc-flight-card ${selected ? 'selected' : ''}`}>
+    <div className="stc-result-primary">
+      <div className="stc-bus-head">
+        <b>{flight.airline}{flight.flightNumber ? ` · ${flight.flightNumber}` : ''}</b>
+        {flight.stops === 0 && <span className="stc-bus-badge is-govt">Nonstop</span>}
+        {flight.aircraft && <span className="stc-bus-tag">{flight.aircraft}</span>}
+      </div>
+      <div className="stc-bus-meta">
+        <span>{depInfo} → {arrInfo}</span>
+        <span>·</span>
+        <span>{stopsLabel}</span>
+      </div>
+      {(flight.departureAirportName || flight.arrivalAirportName) && (
+        <small className="stc-bus-via">{flight.departureAirportName || flight.departureAirport} → {flight.arrivalAirportName || flight.arrivalAirport}</small>
+      )}
+    </div>
+    <div className="stc-bus-stat"><small>Duration</small><b>{formatTravelDuration(flight.durationMinutes)}</b></div>
+    <div className="stc-bus-stat">
+      <small>Fare · {travellers} traveller{travellers === 1 ? '' : 's'}</small>
+      <b>{Number.isFinite(flight.price) && flight.price > 0 ? money(flight.price * travellers) : 'Not returned'}</b>
+      {Number.isFinite(flight.price) && flight.price > 0 && travellers > 1 && <small>₹{Math.round(flight.price).toLocaleString('en-IN')} / person</small>}
+    </div>
+    <div className="stc-bus-actions">
+      <button type="button" className={`stc-row-action stc-row-select-btn ${selected ? 'selected' : ''}`} aria-pressed={selected} onClick={onSelect}>
+        {selected ? <><Check size={15}/> Selected</> : 'Select flight'}
+      </button>
+      <div className="stc-bus-book-links">
+        {bookMmt && <a href={bookMmt} target="_blank" rel="noreferrer">MakeMyTrip <ExternalLink size={11}/></a>}
+        {bookGoogle && <a href={bookGoogle} target="_blank" rel="noreferrer">Google Flights <ExternalLink size={11}/></a>}
+      </div>
+    </div>
+  </article>;
 }
 
 export default function TransportComparison({ trip }) {
@@ -334,6 +370,8 @@ export default function TransportComparison({ trip }) {
   const [searchError, setSearchError] = useState('');
   const [sort, setSort] = useState('recommended');
   const [busFilter, setBusFilter] = useState(() => initial.busFilter || 'Any type');
+  const [showAllTrains, setShowAllTrains] = useState({ outbound: false, return: false });
+  const [showAllFlights, setShowAllFlights] = useState({ outbound: false, return: false });
   const requestId = useRef(0);
   const tollRequestId = useRef(0);
 
@@ -351,6 +389,8 @@ export default function TransportComparison({ trip }) {
     setLoading(false);
     setLegResults({ outbound: null, return: null });
     setRouteChoices({ outbound: 0, return: 0 });
+    setShowAllTrains({ outbound: false, return: false });
+    setShowAllFlights({ outbound: false, return: false });
   };
 
   const compare = async (event) => {
@@ -363,6 +403,8 @@ export default function TransportComparison({ trip }) {
     setSearchError('');
     setLoading(true);
     setRouteChoices({ outbound: 0, return: 0 });
+    setShowAllTrains({ outbound: false, return: false });
+    setShowAllFlights({ outbound: false, return: false });
     const pairs = await Promise.all(directions.map(async (direction) => {
       const { from, to, date } = legContext(direction);
       const railFromValue = direction === 'outbound' ? stationFrom : stationTo;
@@ -400,6 +442,8 @@ export default function TransportComparison({ trip }) {
         flightAvailable: flightResult.status === 'fulfilled' && flightResult.value.available === true,
         flightReason: flightResult.status === 'fulfilled' ? flightResult.value.reason || '' : flightResult.reason?.message || 'Flight search unavailable.',
         flightSource: flightResult.status === 'fulfilled' ? flightResult.value.source || '' : '',
+        flightMmtUrl: flightResult.status === 'fulfilled' ? flightResult.value.bookingUrl || '' : '',
+        flightGoogleUrl: flightResult.status === 'fulfilled' ? flightResult.value.googleFlightsUrl || '' : '',
         fuel: fuelResult.status === 'fulfilled' ? fuelResult.value : { available: false, prices: {}, reason: fuelResult.reason?.message || 'Fuel price lookup failed.' },
         tolls,
         tollVehicleType: vehicleType,
@@ -637,13 +681,13 @@ export default function TransportComparison({ trip }) {
 
         {activeMode === 'train' && <div className="stc-provider-content">
           <div className="stc-station-searches"><StationPicker id={`stc-rail-from-${activeDirection}`} label="From station" city={context.from} value={activeDirection === 'outbound' ? stationFrom : stationTo} onChange={activeDirection === 'outbound' ? setStationFrom : setStationTo}/><StationPicker id={`stc-rail-to-${activeDirection}`} label="To station" city={context.to} value={activeDirection === 'outbound' ? stationTo : stationFrom} onChange={activeDirection === 'outbound' ? setStationTo : setStationFrom}/><label className="stc-class-field">Train class<select value={selectedClasses[activeDirection]} onChange={(event) => setSelectedClasses((value) => ({ ...value, [activeDirection]: event.target.value }))}>{TRAIN_CLASSES.map((code) => <option key={code} value={code}>{code === 'ALL' ? 'ALL · All classes' : code === 'SL' ? 'SL · Sleeper' : code === '2S' ? '2S · Second Sitting' : code === 'CC' ? 'CC · AC Chair Car' : code === 'EC' ? 'EC · Exec. Chair Car' : code === '3E' ? '3E · AC 3 Economy' : `${code} · ${code === '1A' ? 'First' : code === '2A' ? 'Second' : 'Third'} AC`}</option>)}</select></label></div>
-          {currentTrains.length ? <><div className="stc-provider-intro"><div><span className="section-kicker">{currentResult.railSource || 'RAIL INVENTORY'}</span><h4>{currentTrains.length} of {currentResult.trains.length} train(s)</h4><p>{currentResult.railError || `Showing live trains for ${formatIndiaCalendarDate(context.date)}. Click any class pill or Select train to compare fares; book on AbhiBus or RedBus.`}</p></div><label>Sort<select value={sort} onChange={(event) => setSort(event.target.value)}><option value="recommended">Recommended</option><option value="price">Fare</option><option value="duration">Duration</option><option value="departure">Departure time</option></select></label></div><div className="stc-result-list">{currentTrains.map((train) => <TrainResult key={train.id || train.trainNumber} train={train} travellers={travellers} selected={selectedTrain[activeDirection] === String(train.id || train.trainNumber)} selectedClass={selectedClasses[activeDirection]} onSelect={() => setSelectedTrain((value) => ({ ...value, [activeDirection]: String(train.id || train.trainNumber) }))} onSelectClass={(clsCode) => { setSelectedTrain((value) => ({ ...value, [activeDirection]: String(train.id || train.trainNumber) })); setSelectedClasses((value) => ({ ...value, [activeDirection]: clsCode })); }} abhibusUrl={currentResult?.railAbhiUrl} redbusUrl={currentResult?.railRedUrl || externalUrls(activeDirection).rail}/>)}</div></> : <div className="stc-provider-empty"><TrainFront size={22}/><b>{currentResult?.trains?.length ? `No trains offer ${selectedClasses[activeDirection]} class on this route` : 'No train results returned for this exact route and date'}</b><span>{currentResult?.trains?.length ? 'Try switching Train class to "ALL · All classes" to view all available trains.' : currentResult?.railError || 'Try checking AbhiBus Trains or RedBus directly below.'}</span></div>}
+          {currentTrains.length ? <><div className="stc-provider-intro"><div><span className="section-kicker">{currentResult.railSource || 'RAIL INVENTORY'}</span><h4>{currentTrains.length} of {currentResult.trains.length} train(s)</h4><p>{currentResult.railError || `Showing live trains for ${formatIndiaCalendarDate(context.date)}. Click any class pill or Select train to compare fares; book on AbhiBus or RedBus.`}</p></div><label>Sort<select value={sort} onChange={(event) => setSort(event.target.value)}><option value="recommended">Recommended</option><option value="price">Fare</option><option value="duration">Duration</option><option value="departure">Departure time</option></select></label></div><div className="stc-result-list">{(showAllTrains[activeDirection] ? currentTrains : currentTrains.slice(0, 15)).map((train) => <TrainResult key={train.id || train.trainNumber} train={train} travellers={travellers} selected={selectedTrain[activeDirection] === String(train.id || train.trainNumber)} selectedClass={selectedClasses[activeDirection]} onSelect={() => setSelectedTrain((value) => ({ ...value, [activeDirection]: String(train.id || train.trainNumber) }))} onSelectClass={(clsCode) => { setSelectedTrain((value) => ({ ...value, [activeDirection]: String(train.id || train.trainNumber) })); setSelectedClasses((value) => ({ ...value, [activeDirection]: clsCode })); }} abhibusUrl={currentResult?.railAbhiUrl} redbusUrl={currentResult?.railRedUrl || externalUrls(activeDirection).rail}/>)}</div>{currentTrains.length > 15 && <div className="stc-view-more-wrap"><button type="button" className="small-btn stc-view-more-btn" onClick={() => setShowAllTrains((v) => ({ ...v, [activeDirection]: !v[activeDirection] }))}>{showAllTrains[activeDirection] ? 'Show top 15 trains' : `View all ${currentTrains.length} trains (+${currentTrains.length - 15} more)`}</button></div>}</> : <div className="stc-provider-empty"><TrainFront size={22}/><b>{currentResult?.trains?.length ? `No trains offer ${selectedClasses[activeDirection]} class on this route` : 'No train results returned for this exact route and date'}</b><span>{currentResult?.trains?.length ? 'Try switching Train class to "ALL · All classes" to view all available trains.' : currentResult?.railError || 'Try checking AbhiBus Trains or RedBus directly below.'}</span></div>}
           <div className="stc-fallback-row"><span>Select any train and class above to compare its fare against Car, Bus, and Flight. Final booking happens on AbhiBus or RedBus.</span><div className="stc-bus-book-links"><a className="small-btn" href={currentResult?.railAbhiUrl || 'https://trains.abhibus.com/'} target="_blank" rel="noreferrer">Book on AbhiBus <ExternalLink size={13}/></a><a className="small-btn" href={currentResult?.railRedUrl || externalUrls(activeDirection).rail} target="_blank" rel="noreferrer">Book on RedBus <ExternalLink size={13}/></a></div></div>
         </div>}
 
         {activeMode === 'flight' && <div className="stc-provider-content">
-          {currentFlights.length ? <><div className="stc-provider-intro"><div><span className="section-kicker">{currentResult.flightSource || 'Flight provider'}</span><h4>{currentFlights.length} flight option(s) returned</h4><p>Times and fares come from the configured provider; confirm baggage and final booking price before purchase.</p></div><label>Sort<select value={sort} onChange={(event) => setSort(event.target.value)}><option value="recommended">Recommended</option><option value="price">Price</option><option value="duration">Duration</option><option value="departure">Departure time</option></select></label></div><div className="stc-result-list">{currentFlights.map((flight) => <FlightResult key={flight.id} flight={flight} travellers={travellers} selected={selectedFlight[activeDirection] === flight.id} onSelect={() => setSelectedFlight((value) => ({ ...value, [activeDirection]: flight.id }))}/>)}</div></> : <div className="stc-provider-empty"><Plane size={22}/><b>Live flight fares are not connected</b><span>{currentResult?.flightReason || 'No live flight search provider is configured. Google Flights opens this route and date; its results are not included as TripSphere prices.'}</span></div>}
-          <div className="stc-fallback-row"><span>External search for {formatIndiaCalendarDate(context.date)}. Return date: {roundTrip ? formatIndiaCalendarDate(activeDirection === 'outbound' ? returnDate : departureDate) : 'One way'}.</span><a className="small-btn" href={externalUrls(activeDirection).flight} target="_blank" rel="noreferrer">Search flights on Google Flights <ExternalLink size={13}/></a></div>
+          {currentFlights.length ? <><div className="stc-provider-intro"><div><span className="section-kicker">{currentResult.flightSource || 'FLIGHT INVENTORY'}</span><h4>{currentFlights.length} flight option(s) returned</h4><p>Showing live airlines, airports, stops, timings, and fares. Select a flight to include it in your journey comparison, or book on MakeMyTrip / Google Flights.</p></div><label>Sort<select value={sort} onChange={(event) => setSort(event.target.value)}><option value="recommended">Recommended</option><option value="price">Price</option><option value="duration">Duration</option><option value="departure">Departure time</option></select></label></div><div className="stc-result-list">{(showAllFlights[activeDirection] ? currentFlights : currentFlights.slice(0, 15)).map((flight) => <FlightResult key={flight.id} flight={flight} travellers={travellers} selected={selectedFlight[activeDirection] === flight.id} onSelect={() => setSelectedFlight((value) => ({ ...value, [activeDirection]: flight.id }))} mmtUrl={currentResult?.flightMmtUrl} googleUrl={currentResult?.flightGoogleUrl || externalUrls(activeDirection).flight}/>)}</div>{currentFlights.length > 15 && <div className="stc-view-more-wrap"><button type="button" className="small-btn stc-view-more-btn" onClick={() => setShowAllFlights((v) => ({ ...v, [activeDirection]: !v[activeDirection] }))}>{showAllFlights[activeDirection] ? 'Show top 15 flights' : `View all ${currentFlights.length} flights (+${currentFlights.length - 15} more)`}</button></div>}</> : <div className="stc-provider-empty"><Plane size={22}/><b>No flights returned for this route and date</b><span>{currentResult?.flightReason || 'Try checking MakeMyTrip or Google Flights directly below.'}</span></div>}
+          <div className="stc-fallback-row"><span>Select any flight above to compare its fare against Car, Bus, and Train. Final booking happens on MakeMyTrip or Google Flights.</span><div className="stc-bus-book-links"><a className="small-btn" href={currentResult?.flightMmtUrl || 'https://www.makemytrip.com/flights/'} target="_blank" rel="noreferrer">Book on MakeMyTrip <ExternalLink size={13}/></a><a className="small-btn" href={currentResult?.flightGoogleUrl || externalUrls(activeDirection).flight} target="_blank" rel="noreferrer">Google Flights <ExternalLink size={13}/></a></div></div>
         </div>}
       </div>
 

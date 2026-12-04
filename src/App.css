@@ -422,3 +422,12 @@ body{color:var(--trip-ink)}
 .itinerary-leaflet-map{height:100%;width:100%;font:inherit;z-index:0}
 .itinerary-pin-wrap{background:transparent;border:0}
 .itinerary-pin{width:30px;height:30px;border-radius:50%;background:#17483d;color:#fff;border:3px solid #fff;box-shadow:0 4px 12px rgba(13,43,38,.28);display:grid;place-items:center;font-size:12px;font-weight:800;line-height:1}
+
+/* Travellers & Interests icon polish */
+.choice-top{display:flex;align-items:center;justify-content:space-between;width:100%;margin-bottom:10px}
+.choice-top .choice-index{position:static;margin:0}
+.choice-icon{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:#eef6f2;color:#17483d;border:1px solid #d5e6dd;transition:background .15s,color .15s}
+.choice-card.active .choice-icon{background:#17483d;color:#fff;border-color:#17483d}
+.interest-chip{display:inline-flex!important;align-items:center;gap:7px}
+.interest-chip svg{color:#078570;flex:0 0 auto}
+.interest-chip.active svg{color:#fff}

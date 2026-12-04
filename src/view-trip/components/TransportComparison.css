@@ -129,3 +129,8 @@
 .stc-tcp-top b{font-weight:800;color:#17382e}
 .stc-tcp-top em{font-style:normal;font-weight:750;color:#233e34}
 .stc-train-class-pill small{font-size:9.5px;font-weight:700;white-space:nowrap}
+
+/* View more toggle & Flight card alignment */
+.stc-flight-card{align-items:center}
+.stc-view-more-wrap{display:flex;justify-content:center;margin-top:12px}
+.stc-view-more-btn{padding:9px 18px;font-weight:750}
