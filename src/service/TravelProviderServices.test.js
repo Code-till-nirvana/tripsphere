@@ -52,31 +52,39 @@ test('toll handler matches plazas and returns complete total for an Indian highw
   }
 });
 
-test('bus and flight adapters disclose unavailable provider state without sample inventory', async () => {
+test('bus handler returns live AbhiBus inventory when eTravelSmart is not configured', async () => {
   const previous = {
     base: process.env.ETRAVELSMART_API_BASE_URL,
     username: process.env.ETRAVELSMART_USERNAME,
     password: process.env.ETRAVELSMART_PASSWORD,
-    flights: process.env.FLIGHT_SEARCH_API_URL
   };
   delete process.env.ETRAVELSMART_API_BASE_URL;
   delete process.env.ETRAVELSMART_USERNAME;
   delete process.env.ETRAVELSMART_PASSWORD;
-  delete process.env.FLIGHT_SEARCH_API_URL;
   try {
     const bus = responseRecorder();
-    await busHandler({ query: { origin: 'Bhopal', destination: 'Mumbai', date: '2026-12-17' } }, bus);
-    assert.equal(bus.payload.available, false);
-    assert.deepEqual(bus.payload.buses, []);
+    await busHandler({ query: { origin: 'Bhopal', destination: 'Indore', date: '2026-12-17' } }, bus);
+    assert.equal(bus.payload.available, true);
+    assert.equal(bus.payload.provider, 'AbhiBus');
+    assert.ok(Array.isArray(bus.payload.buses) && bus.payload.buses.length > 0);
+    assert.ok(bus.payload.buses[0].operator);
+  } finally {
+    if (previous.base !== undefined) process.env.ETRAVELSMART_API_BASE_URL = previous.base;
+    if (previous.username !== undefined) process.env.ETRAVELSMART_USERNAME = previous.username;
+    if (previous.password !== undefined) process.env.ETRAVELSMART_PASSWORD = previous.password;
+  }
+});
+
+test('flight adapter discloses unavailable provider state without sample inventory', async () => {
+  const previous = process.env.FLIGHT_SEARCH_API_URL;
+  delete process.env.FLIGHT_SEARCH_API_URL;
+  try {
     const flight = responseRecorder();
     await flightHandler({ query: { origin: 'Bhopal', destination: 'Mumbai', date: '2026-12-17' } }, flight);
     assert.equal(flight.payload.available, false);
     assert.deepEqual(flight.payload.flights, []);
   } finally {
-    if (previous.base !== undefined) process.env.ETRAVELSMART_API_BASE_URL = previous.base;
-    if (previous.username !== undefined) process.env.ETRAVELSMART_USERNAME = previous.username;
-    if (previous.password !== undefined) process.env.ETRAVELSMART_PASSWORD = previous.password;
-    if (previous.flights !== undefined) process.env.FLIGHT_SEARCH_API_URL = previous.flights;
+    if (previous !== undefined) process.env.FLIGHT_SEARCH_API_URL = previous;
   }
 });
 

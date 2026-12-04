@@ -149,13 +149,70 @@ function Recommendation({ label, option, empty, detail }) {
   return <article className="stc-recommendation"><span>{label}</span>{option ? <><b>{option.title}</b><small>{detail(option)}</small></> : <small>{empty}</small>}</article>;
 }
 
-function BusResult({ bus, travellers, selected, onSelect }) {
-  return <button type="button" className={`stc-result-row ${selected ? 'selected' : ''}`} aria-pressed={selected} onClick={onSelect}>
-    <span className="stc-result-primary"><b>{bus.operator}</b><small>{bus.busType || 'Bus service'} · {bus.departure || 'Departure unavailable'} → {bus.arrival || 'Arrival unavailable'} · {bus.availableSeats == null ? 'Seats not reported' : `${bus.availableSeats} seats reported`}</small></span>
-    <span><small>Duration</small><b>{formatTravelDuration(bus.durationMinutes)}</b></span>
-    <span><small>Fare · {travellers} traveller{travellers === 1 ? '' : 's'}</small><b>{Number.isFinite(bus.fare) && bus.fare > 0 ? money(bus.fare * travellers) : 'Not returned'}</b></span>
-    <span className="stc-row-action">{selected ? <><Check size={15}/> Selected</> : 'Select option'}</span>
-  </button>;
+const matchesBusType = (bus, filter) => {
+  if (!filter || filter === 'Any type') return true;
+  const type = String(bus?.busType || '').toLowerCase();
+  const mapIds = String(bus?.busTypeMapID || '').split(',').map((id) => id.trim());
+  const isNonAc = /non[-\s]*ac/i.test(type) || mapIds.includes('2');
+  const isAc = !isNonAc && (/\bac\b|a\/c/i.test(type) || mapIds.includes('1'));
+  const isSleeper = /sleeper/i.test(type) || mapIds.includes('4');
+  const isSeater = /seater|semi[-\s]*sleeper|push[-\s]*back/i.test(type) || mapIds.includes('3');
+  if (filter === 'AC Sleeper') return isAc && isSleeper;
+  if (filter === 'Non-AC Sleeper') return isNonAc && isSleeper;
+  if (filter === 'AC Seater') return isAc && isSeater;
+  if (filter === 'Volvo / Premium AC') {
+    return Boolean(bus?.isVolvo) || /volvo|scania|mercedes|bharat\s*benz|ve\s*ac|luxury|multi[-\s]*axle/i.test(type);
+  }
+  return type.includes(filter.toLowerCase().replace(' / ', ' '));
+};
+
+function BusResult({ bus, travellers, selected, onSelect, abhibusUrl, redbusUrl }) {
+  const dep = bus.departureLabel || bus.departure || 'Departure unavailable';
+  const arr = bus.arrivalLabel || bus.arrival || 'Arrival unavailable';
+  const seatsLabel = bus.availableSeats == null
+    ? 'Seats not reported'
+    : bus.seatsCapacity
+      ? `${bus.availableSeats} / ${bus.seatsCapacity} seats left`
+      : `${bus.availableSeats} seats left`;
+  const seatMeta = [
+    ...(Array.isArray(bus.tags) ? bus.tags.slice(0, 2) : []),
+    ...(bus.windowSeats > 0 ? [`${bus.windowSeats} Window`] : []),
+  ];
+  const bookAbhi = bus.bookingUrl || abhibusUrl;
+  const bookRed = bus.redbusUrl || redbusUrl;
+
+  return <article className={`stc-result-row stc-bus-card ${selected ? 'selected' : ''}`}>
+    <div className="stc-result-primary">
+      <div className="stc-bus-head">
+        <b>{bus.operator}</b>
+        {bus.isGovt && <span className="stc-bus-badge is-govt">Govt / RTC</span>}
+        {Number.isFinite(Number(bus.rating)) && Number(bus.rating) > 0 && <span className="stc-bus-badge is-rating">★ {Number(bus.rating).toFixed(1)}</span>}
+      </div>
+      <small>{bus.busType || 'Bus service'}</small>
+      <div className="stc-bus-meta">
+        <span>{dep} → {arr}</span>
+        <span>·</span>
+        <span className="stc-bus-seats">{seatsLabel}</span>
+        {seatMeta.map((tag, i) => <span className="stc-bus-tag" key={i}>{tag}</span>)}
+      </div>
+      {bus.viaPlaces && <small className="stc-bus-via">Via: {bus.viaPlaces}</small>}
+    </div>
+    <div className="stc-bus-stat"><small>Duration</small><b>{formatTravelDuration(bus.durationMinutes)}</b></div>
+    <div className="stc-bus-stat">
+      <small>Fare · {travellers} traveller{travellers === 1 ? '' : 's'}</small>
+      <b>{Number.isFinite(bus.fare) && bus.fare > 0 ? money(bus.fare * travellers) : 'Not returned'}</b>
+      {Number.isFinite(bus.originalFare) && bus.originalFare > bus.fare && <small className="stc-bus-strike">{money(bus.originalFare * travellers)}</small>}
+    </div>
+    <div className="stc-bus-actions">
+      <button type="button" className={`stc-row-action stc-row-select-btn ${selected ? 'selected' : ''}`} aria-pressed={selected} onClick={onSelect}>
+        {selected ? <><Check size={15}/> Selected</> : 'Select bus'}
+      </button>
+      <div className="stc-bus-book-links">
+        {bookAbhi && <a href={bookAbhi} target="_blank" rel="noreferrer">AbhiBus <ExternalLink size={11}/></a>}
+        {bookRed && <a href={bookRed} target="_blank" rel="noreferrer">RedBus <ExternalLink size={11}/></a>}
+      </div>
+    </div>
+  </article>;
 }
 
 function TrainResult({ train, selected, selectedClass, onSelect, date }) {
@@ -266,6 +323,8 @@ export default function TransportComparison({ trip }) {
         busAvailable: busResult.status === 'fulfilled' && busResult.value.available === true,
         busReason: busResult.status === 'fulfilled' ? busResult.value.reason || '' : busResult.reason?.message || 'Bus inventory unavailable.',
         busSource: busResult.status === 'fulfilled' ? busResult.value.provider || '' : '',
+        busAbhiUrl: busResult.status === 'fulfilled' ? busResult.value.abhibusSearchUrl || '' : '',
+        busRedUrl: busResult.status === 'fulfilled' ? busResult.value.redbusSearchUrl || '' : '',
         flights: flightResult.status === 'fulfilled' ? flightResult.value.flights || [] : [],
         flightAvailable: flightResult.status === 'fulfilled' && flightResult.value.available === true,
         flightReason: flightResult.status === 'fulfilled' ? flightResult.value.reason || '' : flightResult.reason?.message || 'Flight search unavailable.',
@@ -377,7 +436,7 @@ export default function TransportComparison({ trip }) {
   const currentTrains = (currentResult?.trains || []).slice().sort((a, b) => sort === 'price'
     ? (Number(a.classes?.find((item) => String(item.class || item.code).toUpperCase() === selectedClasses[activeDirection])?.fare) || Infinity) - (Number(b.classes?.find((item) => String(item.class || item.code).toUpperCase() === selectedClasses[activeDirection])?.fare) || Infinity)
     : sort === 'departure' ? String(a.departure || '99:99').localeCompare(String(b.departure || '99:99')) : (durationMinutes(a.duration) ?? Infinity) - (durationMinutes(b.duration) ?? Infinity));
-  const currentBuses = (currentResult?.buses || []).filter((bus) => busFilter === 'Any type' || String(bus.busType).toLowerCase().includes(busFilter.toLowerCase().replace(' / ', ' '))).sort((a, b) => sort === 'price' ? (a.fare ?? Infinity) - (b.fare ?? Infinity) : sort === 'departure' ? String(a.departure || '99:99').localeCompare(String(b.departure || '99:99')) : (a.durationMinutes ?? Infinity) - (b.durationMinutes ?? Infinity));
+  const currentBuses = (currentResult?.buses || []).filter((bus) => matchesBusType(bus, busFilter)).sort((a, b) => sort === 'price' ? (a.fare ?? Infinity) - (b.fare ?? Infinity) : sort === 'departure' ? String(a.departure || '99:99').localeCompare(String(b.departure || '99:99')) : (a.durationMinutes ?? Infinity) - (b.durationMinutes ?? Infinity));
   const currentFlights = (currentResult?.flights || []).slice().sort((a, b) => sort === 'price' ? (a.price ?? Infinity) - (b.price ?? Infinity) : sort === 'departure' ? String(a.departure || '99:99').localeCompare(String(b.departure || '99:99')) : (a.durationMinutes ?? Infinity) - (b.durationMinutes ?? Infinity));
   const selectedJourney = directions.map((direction) => modeOption(direction, selectedModes[direction])).filter(Boolean);
   const selectedJourneyTotal = selectedJourney.length === directions.length && selectedJourney.every((option) => option.complete)
@@ -495,9 +554,9 @@ export default function TransportComparison({ trip }) {
         </div>}
 
         {activeMode === 'bus' && <div className="stc-provider-content">
-          <div className="stc-provider-intro"><div><span className="section-kicker">BUS INVENTORY</span><h4>{currentResult?.busAvailable ? `${currentResult.buses.length} eTravelSmart result(s)` : 'Live inventory status'}</h4><p>{currentResult?.busAvailable ? `Returned by ${currentResult.busSource}; check the operator for final availability.` : currentResult?.busReason || 'Search to check the configured eTravelSmart adapter.'}</p></div><label>Bus type<select value={busFilter} onChange={(event) => setBusFilter(event.target.value)}>{BUS_TYPES.map((type) => <option key={type}>{type}</option>)}</select></label></div>
-          {currentBuses.length ? <><label className="stc-sort-control">Sort<select value={sort} onChange={(event) => setSort(event.target.value)}><option value="recommended">Recommended</option><option value="price">Fare</option><option value="duration">Duration</option><option value="departure">Departure time</option></select></label><div className="stc-result-list">{currentBuses.map((bus) => <BusResult key={bus.id} bus={bus} travellers={travellers} selected={selectedBus[activeDirection] === bus.id} onSelect={() => setSelectedBus((value) => ({ ...value, [activeDirection]: bus.id }))}/>)}</div></> : <div className="stc-provider-empty"><BusFront size={22}/><b>Bus results are not connected yet</b><span>{currentResult?.busReason || 'A provider search will show real inventory here when partner credentials are configured.'}</span></div>}
-          <div className="stc-fallback-row"><span>Booking stays with the provider. External results are not counted as TripSphere fares.</span><a className="small-btn" href="https://www.abhibus.com/" target="_blank" rel="noreferrer">Search on AbhiBus <ExternalLink size={13}/></a></div>
+          <div className="stc-provider-intro"><div><span className="section-kicker">BUS INVENTORY</span><h4>{currentResult?.busAvailable ? `${currentBuses.length} of ${currentResult.buses.length} ${currentResult.busSource || 'AbhiBus'} bus(es)` : 'Live inventory status'}</h4><p>{currentResult?.busAvailable ? (currentResult.buses.length ? `Showing live buses from ${currentResult.busSource || 'AbhiBus'}. Select a bus to include its fare in your journey comparison, or book on AbhiBus / RedBus.` : currentResult.busReason || 'No buses returned for this route and date.') : currentResult?.busReason || 'Search to check live bus inventory.'}</p></div><label>Bus type<select value={busFilter} onChange={(event) => setBusFilter(event.target.value)}>{BUS_TYPES.map((type) => <option key={type}>{type}</option>)}</select></label></div>
+          {currentBuses.length ? <><label className="stc-sort-control">Sort<select value={sort} onChange={(event) => setSort(event.target.value)}><option value="recommended">Recommended</option><option value="price">Fare</option><option value="duration">Duration</option><option value="departure">Departure time</option></select></label><div className="stc-result-list">{currentBuses.map((bus) => <BusResult key={bus.id} bus={bus} travellers={travellers} selected={selectedBus[activeDirection] === bus.id} onSelect={() => setSelectedBus((value) => ({ ...value, [activeDirection]: bus.id }))} abhibusUrl={currentResult?.busAbhiUrl} redbusUrl={currentResult?.busRedUrl || externalUrls(activeDirection).bus}/>)}</div></> : <div className="stc-provider-empty"><BusFront size={22}/><b>{currentResult?.buses?.length ? `No buses match "${busFilter}"` : 'No buses returned for this route and date'}</b><span>{currentResult?.buses?.length ? 'Try switching Bus type to "Any type" to view all available buses.' : currentResult?.busReason || 'Try checking AbhiBus or RedBus directly below.'}</span></div>}
+          <div className="stc-fallback-row"><span>Select any bus above to compare its fare against Car, Train, and Flight. Final seat selection and booking happen on AbhiBus or RedBus.</span><div className="stc-bus-book-links"><a className="small-btn" href={currentResult?.busAbhiUrl || 'https://www.abhibus.com/'} target="_blank" rel="noreferrer">Book on AbhiBus <ExternalLink size={13}/></a><a className="small-btn" href={currentResult?.busRedUrl || externalUrls(activeDirection).bus} target="_blank" rel="noreferrer">Book on RedBus <ExternalLink size={13}/></a></div></div>
         </div>}
 
         {activeMode === 'train' && <div className="stc-provider-content">
