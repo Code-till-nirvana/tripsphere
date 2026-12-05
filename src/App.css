@@ -925,8 +925,72 @@ body{color:var(--trip-ink)}
   color:#edf4f0!important;
 }
 [data-theme="dark"] .info-copy .dark-eyebrow,
+[data-theme="dark"] .view-shell .dark-eyebrow,
 [data-theme="dark"] .dark-eyebrow{
-  background:rgba(11,20,17,.72)!important;
-  border:1px solid rgba(56,207,167,.35)!important;
-  color:#7ef2d4!important;
+  background:rgba(8,20,16,.6)!important;
+  border:1px solid rgba(126,242,212,.38)!important;
+  color:#9df7df!important;
+}
+[data-theme="dark"] .view-shell .info-banner{
+  background:#122a22!important;
+  border:1px solid #253d34;
+}
+[data-theme="dark"] .view-shell .day-number{
+  background:#1c4739!important;
+  color:#edf4f0!important;
+}
+[data-theme="dark"] .trip-delete-btn{
+  background:#2a1719!important;
+  border-color:#5c282c!important;
+  color:#f38b8f!important;
+}
+[data-theme="dark"] .trip-delete-btn:hover{
+  background:#3b1e21!important;
+  border-color:#8a3b42!important;
+}
+[data-theme="dark"] .trip-select-toggle{
+  background:#172922!important;
+  border-color:#2b473c!important;
+  color:#edf4f0!important;
+}
+[data-theme="dark"] .trip-select-toggle.selected{
+  background:#2fb996!important;
+  border-color:#2fb996!important;
+  color:#081611!important;
+}
+[data-theme="dark"] .stc-cost-breakdown>b,
+[data-theme="dark"] .stc-toll-list>b,
+[data-theme="dark"] .stc-cost-breakdown strong,
+[data-theme="dark"] .stc-toll-list strong,
+[data-theme="dark"] .stc-cost-breakdown .total,
+[data-theme="dark"] .stc-cost-breakdown .total strong,
+[data-theme="dark"] .comparison-cost-breakdown,
+[data-theme="dark"] .comparison-cost-breakdown b{
+  color:#edf4f0!important;
+}
+[data-theme="dark"] .stc-cost-breakdown>span,
+[data-theme="dark"] .stc-toll-list>span,
+[data-theme="dark"] .stc-toll-list>small,
+[data-theme="dark"] .comparison-cost-breakdown>div{
+  color:#b4c7bd!important;
+}
+[data-theme="dark"] .stc-cost-breakdown .total,
+[data-theme="dark"] .comparison-cost-breakdown{
+  border-top-color:#253d34!important;
+}
+[data-theme="dark"] .stc-car-controls{
+  background:#12201b!important;
+  border-color:#253d34!important;
+  color:#edf4f0!important;
+}
+[data-theme="dark"] .stc-car-controls>div:first-child p,
+[data-theme="dark"] .stc-advanced small{
+  color:#a3b8ad!important;
+}
+[data-theme="dark"] .stc-car-fields label,
+[data-theme="dark"] .stc-advanced,
+[data-theme="dark"] .stc-advanced summary,
+[data-theme="dark"] .stc-advanced label{
+  color:#edf4f0!important;
+  border-top-color:#253d34!important;
 }

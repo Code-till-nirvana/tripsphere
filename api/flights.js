@@ -14,7 +14,9 @@ const AIRPORTS = {
   lucknow: 'LKO', kanpur: 'KNU', varanasi: 'VNS', prayagraj: 'IXD', allahabad: 'IXD', agra: 'AGR', ayodhya: 'AYJ', gorakhpur: 'GOP',
   patna: 'PAT', gaya: 'GAY', darbhanga: 'DBR', ranchi: 'IXR', jamshedpur: 'IXW',
   bhubaneswar: 'BBI', puri: 'BBI', raipur: 'RPR', bilaspur: 'PAB',
-  chandigarh: 'IXC', amritsar: 'ATQ', ludhiana: 'LUH', dehradun: 'DED', shimla: 'SLV', kullu: 'KUU', dharamshala: 'DHM',
+  chandigarh: 'IXC', amritsar: 'ATQ', ludhiana: 'LUH', dehradun: 'DED', haridwar: 'DED', jawalpur: 'DED', rishikesh: 'DED', roorkee: 'DED', mussoorie: 'DED', nainital: 'PGH', haldwani: 'PGH', pantnagar: 'PGH', shimla: 'SLV', kullu: 'KUU', manali: 'KUU', kasol: 'KUU', dharamshala: 'DHM', mcleodganj: 'DHM',
+  mathura: 'AGR', vrindavan: 'AGR', lonavala: 'PNQ', mahabaleshwar: 'PNQ', 'mount abu': 'UDR', pushkar: 'JAI', ajmer: 'KQH', kota: 'KTU', darjeeling: 'IXB', gangtok: 'IXB',
+  ooty: 'CJB', kodaikanal: 'IXM', munnar: 'COK', alleppey: 'COK', alappuzha: 'COK', varkala: 'TRV', pondicherry: 'PNY', puducherry: 'PNY', hampi: 'HBX', gokarna: 'GOI',
   srinagar: 'SXR', jammu: 'IXJ', leh: 'IXL',
   goa: 'GOI', panaji: 'GOI', madgaon: 'GOI', mopa: 'GOX',
   kochi: 'COK', ernakulam: 'COK', thiruvananthapuram: 'TRV', trivandrum: 'TRV', kozhikode: 'CCJ', kannur: 'CNN',
@@ -24,8 +26,11 @@ const AIRPORTS = {
 function airportCodeFor(value = '') {
   const raw = String(value).trim();
   if (/^[A-Z]{3}$/.test(raw)) return raw;
-  const city = raw.split(',')[0].trim().toLowerCase();
-  return AIRPORTS[city] || null;
+  const parts = raw.split(',').map((part) => part.trim().toLowerCase()).filter(Boolean);
+  for (const part of parts) {
+    if (AIRPORTS[part]) return AIRPORTS[part];
+  }
+  return null;
 }
 
 function pad2(n) {
@@ -151,6 +156,17 @@ export default async function handler(req, res) {
 
   const fromCode = airportCodeFor(origin);
   const toCode = airportCodeFor(destination);
+  if (fromCode && toCode && fromCode === toCode) {
+    return res.status(200).json({
+      available: false,
+      flights: [],
+      source: 'Google Flights',
+      bookingUrl: 'https://www.makemytrip.com/flights/',
+      googleFlightsUrl: googleFlightsUrl(fromCode, toCode, date),
+      updatedAt: new Date().toISOString(),
+      reason: `Both cities share the same nearest airport (${fromCode}). Choose road or rail for this short hop.`,
+    });
+  }
   const fromQuery = fromCode || origin.split(',')[0].trim();
   const toQuery = toCode || destination.split(',')[0].trim();
   const gUrl = googleFlightsUrl(fromQuery, toQuery, date);
