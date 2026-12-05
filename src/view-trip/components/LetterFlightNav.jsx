@@ -18,7 +18,7 @@ const CFG = {
   detachZone: 150,
   stagger: 0.16,
   arc: 28,
-  queueAlpha: 0.4,
+  queueAlpha: 0.55,
 };
 
 const clamp01 = (v) => Math.max(0, Math.min(1, v));
@@ -249,7 +249,7 @@ export default function LetterFlightNav({ sections = [] }) {
 
           sp.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) translate(-50%, -50%) rotate(${rot.toFixed(1)}deg) scale(${sc.toFixed(3)})`;
           sp.style.opacity = al.toFixed(3);
-          sp.style.color = isActiveHeading ? '#17483d' : '#314940';
+          sp.style.color = isActiveHeading ? '#0d2b26' : '#2f4b41';
 
           const hw = (m.adv[ci] * D * sc) / 2 + 2;
           const hh = (D * sc) / 2 + 2;
