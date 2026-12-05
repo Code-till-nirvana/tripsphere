@@ -431,3 +431,502 @@ body{color:var(--trip-ink)}
 .interest-chip{display:inline-flex!important;align-items:center;gap:7px}
 .interest-chip svg{color:#078570;flex:0 0 auto}
 .interest-chip.active svg{color:#fff}
+
+/* Header Theme Toggle Button */
+.theme-toggle-btn{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 12px;border:1px solid #d7e1db;border-radius:999px;background:#f7faf8;color:#17483d;font:inherit;font-size:12px;font-weight:750;cursor:pointer;transition:background .15s,border-color .15s,color .15s}
+.theme-toggle-btn:hover{background:#eaf4ee;border-color:#9bc5b5}
+
+/* Comprehensive Dark Mode Theme */
+[data-theme="dark"]{
+  --ts-bg:#0b1411;
+  --ts-surface:#12201b;
+  --ts-surface-soft:#172922;
+  --ts-border:#253d34;
+  --ts-ink:#edf4f0;
+  --ts-muted:#a3b8ad;
+  --ts-accent:#2fb996;
+  --ts-accent-soft:#15362b;
+  --ts-marquee-bg:#0f1c17;
+  --ts-marquee-ink:#cde4d9;
+  --ts-marquee-muted:#7d988c;
+  --ts-parallax-ink:rgba(205,228,217,.08);
+  --trip-ink:#edf4f0;
+  --trip-muted:#a3b8ad;
+  --trip-line:#253d34;
+  --trip-forest:#2fb996;
+  --trip-forest-dark:#22987a;
+  --stc-line:#253d34;
+  --stc-green:#2fb996;
+  color-scheme:dark;
+}
+[data-theme="dark"] body,
+[data-theme="dark"] .home-shell,
+[data-theme="dark"] .view-shell,
+[data-theme="dark"] .planner-page,
+[data-theme="dark"] .my-trips-page{
+  background:#0b1411;
+  color:#edf4f0;
+}
+[data-theme="dark"] .app-header{
+  background:rgba(11,20,17,.9);
+  border-bottom-color:#223830;
+}
+[data-theme="dark"] .brand,
+[data-theme="dark"] .nav a{
+  color:#edf4f0;
+}
+[data-theme="dark"] .nav a.active{
+  color:#2fb996;
+}
+[data-theme="dark"] .mobile-menu{
+  color:#edf4f0;
+  background:#12201b;
+  border-color:#253d34;
+}
+@media(max-width:760px){
+  [data-theme="dark"] .nav{background:#12201b;border-bottom-color:#253d34}
+}
+[data-theme="dark"] .theme-toggle-btn{
+  background:#172922;
+  border-color:#2b473c;
+  color:#edf4f0;
+}
+[data-theme="dark"] .theme-toggle-btn:hover{
+  background:#1e352c;
+  border-color:#2fb996;
+}
+[data-theme="dark"] .hero-modern h1,
+[data-theme="dark"] .section-heading h2,
+[data-theme="dark"] .section-title h2,
+[data-theme="dark"] .planner-topline h1,
+[data-theme="dark"] .form-section-head h2,
+[data-theme="dark"] .my-trips-head h1,
+[data-theme="dark"] .trip-state h1{
+  color:#edf4f0;
+}
+[data-theme="dark"] .hero-modern h1 span,
+[data-theme="dark"] .eyebrow,
+[data-theme="dark"] .section-kicker,
+[data-theme="dark"] .section-heading>span{
+  color:#38cfa7;
+}
+[data-theme="dark"] .hero-modern p,
+[data-theme="dark"] .section-heading p,
+[data-theme="dark"] .section-title span,
+[data-theme="dark"] .planner-topline p,
+[data-theme="dark"] .form-section-head p,
+[data-theme="dark"] .trust-row span,
+[data-theme="dark"] .helper{
+  color:#a3b8ad;
+}
+[data-theme="dark"] .ghost-btn,
+[data-theme="dark"] .small-btn,
+[data-theme="dark"] .secondary-btn{
+  background:#172922;
+  border-color:#2b473c;
+  color:#edf4f0;
+}
+[data-theme="dark"] .ghost-btn:hover,
+[data-theme="dark"] .small-btn:hover{
+  background:#1e352c;
+  border-color:#2fb996;
+}
+[data-theme="dark"] .feature-card,
+[data-theme="dark"] .comparison-wrap,
+[data-theme="dark"] .review-card,
+[data-theme="dark"] .planner-form-card,
+[data-theme="dark"] .planner-summary,
+[data-theme="dark"] .choice-card,
+[data-theme="dark"] .my-trip-card,
+[data-theme="dark"] .day-itinerary,
+[data-theme="dark"] .place-card,
+[data-theme="dark"] .hotel-card,
+[data-theme="dark"] .weather-card,
+[data-theme="dark"] .map-panel,
+[data-theme="dark"] .tracking-panel,
+[data-theme="dark"] .discovery-card,
+[data-theme="dark"] .tool-card,
+[data-theme="dark"] .checkout-card,
+[data-theme="dark"] .take-plan-card,
+[data-theme="dark"] .overview-card,
+[data-theme="dark"] .trip-state,
+[data-theme="dark"] .hero-ui-card{
+  background:#12201b;
+  border-color:#253d34;
+  color:#edf4f0;
+}
+[data-theme="dark"] .feature-card h3,
+[data-theme="dark"] .review-person b,
+[data-theme="dark"] .my-trip-body h3,
+[data-theme="dark"] .place-card-body h3,
+[data-theme="dark"] .hotel-card-body h3,
+[data-theme="dark"] .discovery-body h3,
+[data-theme="dark"] .day-summary-copy b,
+[data-theme="dark"] .map-stop b,
+[data-theme="dark"] .tracking-stats b,
+[data-theme="dark"] .planner-summary h3,
+[data-theme="dark"] .summary-grid b,
+[data-theme="dark"] .summary-route b,
+[data-theme="dark"] .choice-card b,
+[data-theme="dark"] .take-plan-summary h3,
+[data-theme="dark"] .take-plan-file-copy strong{
+  color:#edf4f0;
+}
+[data-theme="dark"] .feature-card p,
+[data-theme="dark"] .review-card p,
+[data-theme="dark"] .place-card-body p,
+[data-theme="dark"] .hotel-card-body p,
+[data-theme="dark"] .discovery-body p,
+[data-theme="dark"] .day-description,
+[data-theme="dark"] .map-stop small,
+[data-theme="dark"] .tracking-stats small,
+[data-theme="dark"] .choice-card small,
+[data-theme="dark"] .summary-grid small,
+[data-theme="dark"] .summary-route small,
+[data-theme="dark"] .take-plan-summary>p,
+[data-theme="dark"] .take-plan-file-copy span{
+  color:#a3b8ad;
+}
+[data-theme="dark"] .comparison-row{
+  border-bottom-color:#253d34;
+  color:#cfe0d8;
+}
+[data-theme="dark"] .comparison-head{
+  background:#172922;
+  color:#edf4f0;
+}
+[data-theme="dark"] .check-cell{
+  color:#38cfa7;
+}
+[data-theme="dark"] .feature-icon,
+[data-theme="dark"] .choice-icon,
+[data-theme="dark"] .take-plan-file-icon{
+  background:#172922;
+  border-color:#2b473c;
+  color:#38cfa7;
+}
+[data-theme="dark"] .choice-card.active{
+  background:#163329;
+  border-color:#2fb996;
+}
+[data-theme="dark"] .choice-card.active .choice-icon{
+  background:#2fb996;
+  color:#081611;
+}
+[data-theme="dark"] .interest-chip,
+[data-theme="dark"] .day-tabs button,
+[data-theme="dark"] .category-tabs button,
+[data-theme="dark"] .take-plan-facts span{
+  background:#172922;
+  border-color:#2b473c;
+  color:#dbe8e2;
+}
+[data-theme="dark"] .interest-chip.active,
+[data-theme="dark"] .day-tabs button.active,
+[data-theme="dark"] .category-tabs button.active{
+  background:#2fb996;
+  border-color:#2fb996;
+  color:#081611;
+}
+[data-theme="dark"] .map-stop-list,
+[data-theme="dark"] .take-plan-download-card,
+[data-theme="dark"] .tracking-stats>div,
+[data-theme="dark"] .summary-route,
+[data-theme="dark"] .summary-note{
+  background:#162721;
+  border-color:#253d34;
+}
+[data-theme="dark"] .map-stop{
+  background:#12201b;
+  border-color:#253d34;
+}
+[data-theme="dark"] input,
+[data-theme="dark"] select,
+[data-theme="dark"] textarea,
+[data-theme="dark"] .address-input,
+[data-theme="dark"] .input-with-icon,
+[data-theme="dark"] .days-input{
+  background:#172922!important;
+  border-color:#2b473c!important;
+  color:#edf4f0!important;
+}
+[data-theme="dark"] input::placeholder{
+  color:#869f93!important;
+}
+[data-theme="dark"] .address-results,
+[data-theme="dark"] .stc-station-list{
+  background:#12201b;
+  border-color:#2b473c;
+}
+[data-theme="dark"] .address-results button,
+[data-theme="dark"] .stc-station-list button{
+  color:#edf4f0;
+  border-bottom-color:#223830;
+}
+[data-theme="dark"] .address-results button:hover,
+[data-theme="dark"] .stc-station-list button:hover{
+  background:#172922;
+}
+[data-theme="dark"] .place-photo-fallback,
+[data-theme="dark"] .hotel-photo-fallback,
+[data-theme="dark"] .discovery-photo{
+  background:#172922;
+  color:#9db3a8;
+}
+[data-theme="dark"] .stc-trip-form-shell,
+[data-theme="dark"] .stc-mode-panel,
+[data-theme="dark"] .stc-recommendation,
+[data-theme="dark"] .stc-journey-overview,
+[data-theme="dark"] .stc-journey-leg,
+[data-theme="dark"] .stc-journey-total,
+[data-theme="dark"] .stc-mode-tabs button,
+[data-theme="dark"] .stc-metric,
+[data-theme="dark"] .stc-fuel-lookup,
+[data-theme="dark"] .stc-fuel-price-card,
+[data-theme="dark"] .stc-cost-breakdown,
+[data-theme="dark"] .stc-toll-list,
+[data-theme="dark"] .stc-result-row,
+[data-theme="dark"] .stc-final-breakdown,
+[data-theme="dark"] .stc-provider-intro,
+[data-theme="dark"] .stc-provider-empty,
+[data-theme="dark"] .stc-road-map-wrap,
+[data-theme="dark"] .comparison-placeholder{
+  background:#12201b;
+  border-color:#253d34;
+  color:#edf4f0;
+}
+[data-theme="dark"] .stc-mode-tabs button.active,
+[data-theme="dark"] .stc-trip-kind button.active,
+[data-theme="dark"] .stc-journey-mode-select,
+[data-theme="dark"] .stc-final-total,
+[data-theme="dark"] .stc-row-select-btn{
+  background:#172922;
+  border-color:#2fb996;
+  color:#edf4f0;
+}
+[data-theme="dark"] .stc-row-select-btn.selected{
+  background:#2fb996;
+  border-color:#2fb996;
+  color:#081611;
+}
+[data-theme="dark"] .stc-recommendation>b,
+[data-theme="dark"] .stc-journey-overview-head h3,
+[data-theme="dark"] .stc-journey-total b,
+[data-theme="dark"] .stc-journey-leg-cities,
+[data-theme="dark"] .stc-mode-panel-head h3,
+[data-theme="dark"] .stc-results-head h3,
+[data-theme="dark"] .stc-metric b,
+[data-theme="dark"] .stc-fuel-price-card>b,
+[data-theme="dark"] .stc-fuel-lookup-head>div>b,
+[data-theme="dark"] .stc-bus-stat b,
+[data-theme="dark"] .stc-result-primary b,
+[data-theme="dark"] .stc-final-breakdown h3,
+[data-theme="dark"] .stc-final-total b,
+[data-theme="dark"] .stc-final-legs b{
+  color:#edf4f0;
+}
+[data-theme="dark"] .stc-recommendation>small,
+[data-theme="dark"] .stc-journey-overview-head p,
+[data-theme="dark"] .stc-journey-total small,
+[data-theme="dark"] .stc-journey-total span,
+[data-theme="dark"] .stc-journey-leg-route small,
+[data-theme="dark"] .stc-journey-leg-choice>small,
+[data-theme="dark"] .stc-mode-panel-head p,
+[data-theme="dark"] .stc-results-head p,
+[data-theme="dark"] .stc-metric small,
+[data-theme="dark"] .stc-fuel-price-card>small,
+[data-theme="dark"] .stc-fuel-price-card>span,
+[data-theme="dark"] .stc-bus-stat small,
+[data-theme="dark"] .stc-bus-meta,
+[data-theme="dark"] .stc-bus-via,
+[data-theme="dark"] .stc-data-note,
+[data-theme="dark"] .stc-form-note{
+  color:#a3b8ad;
+}
+[data-theme="dark"] .stc-train-class-pill{
+  background:#172922;
+  border-color:#2b473c;
+  color:#edf4f0;
+}
+[data-theme="dark"] .stc-tcp-top b,
+[data-theme="dark"] .stc-tcp-top em{
+  color:#edf4f0;
+}
+[data-theme="dark"] .stc-train-class-pill.is-avl{background:#123226;border-color:#26664d}
+[data-theme="dark"] .stc-train-class-pill.is-avl small{color:#4ae0b4}
+[data-theme="dark"] .stc-train-class-pill.is-wl{background:#2d2412;border-color:#695124}
+[data-theme="dark"] .stc-train-class-pill.is-wl small{color:#f4c167}
+[data-theme="dark"] .stc-train-class-pill.is-regret{background:#321719;border-color:#6e2f33}
+[data-theme="dark"] .stc-train-class-pill.is-regret small{color:#f38b8f}
+[data-theme="dark"] .stc-bus-tag{background:#172922;border-color:#2b473c;color:#cde4d9}
+[data-theme="dark"] .stc-bus-badge.is-govt{background:#123226;border-color:#26664d;color:#4ae0b4}
+[data-theme="dark"] .stc-bus-badge.is-rating{background:#172922;border-color:#2b473c;color:#edf4f0}
+[data-theme="dark"] .events-filter-row button,
+[data-theme="dark"] .event-card,
+[data-theme="dark"] .events-toolbar,
+[data-theme="dark"] .events-empty{
+  background:#12201b;
+  border-color:#253d34;
+  color:#edf4f0;
+}
+[data-theme="dark"] .events-filter-row button.active{
+  background:#2fb996;
+  border-color:#2fb996;
+  color:#081611;
+}
+
+/* Additional Dark Mode coverage fixes */
+[data-theme="dark"] .hero-modern,
+[data-theme="dark"] .feature-section,
+[data-theme="dark"] .reviews-section,
+[data-theme="dark"] .ts-parallax-band{
+  background:#0b1411!important;
+}
+[data-theme="dark"] .hero-destination{
+  background:rgba(11,20,17,.82);
+  color:#edf4f0;
+}
+[data-theme="dark"] .planner-submit{
+  background:#162721!important;
+  border-color:#253d34!important;
+  color:#edf4f0!important;
+}
+[data-theme="dark"] .planner-submit b{color:#edf4f0}
+[data-theme="dark"] .planner-submit span{color:#a3b8ad}
+[data-theme="dark"] .trip-overview{
+  background:#12201b!important;
+  border-color:#253d34!important;
+}
+[data-theme="dark"] .overview-item{
+  border-color:#253d34!important;
+}
+[data-theme="dark"] .overview-icon{
+  background:#172922!important;
+  color:#38cfa7!important;
+}
+[data-theme="dark"] .overview-copy small{color:#a3b8ad!important}
+[data-theme="dark"] .overview-copy b{color:#edf4f0!important}
+[data-theme="dark"] .stc-provider-intro h4,
+[data-theme="dark"] .stc-provider-intro p,
+[data-theme="dark"] .stc-provider-empty b,
+[data-theme="dark"] .stc-provider-empty span,
+[data-theme="dark"] .stc-form-field>label,
+[data-theme="dark"] .stc-station-field>label,
+[data-theme="dark"] .stc-class-field,
+[data-theme="dark"] .stc-sort-control{
+  color:#edf4f0!important;
+}
+[data-theme="dark"] .stc-provider-intro p,
+[data-theme="dark"] .stc-provider-empty span{
+  color:#a3b8ad!important;
+}
+[data-theme="dark"] .stc-station-searches,
+[data-theme="dark"] .stc-input-icon,
+[data-theme="dark"] .stc-swap-button,
+[data-theme="dark"] .stc-trip-kind{
+  background:#172922!important;
+  border-color:#2b473c!important;
+  color:#edf4f0!important;
+}
+[data-theme="dark"] .stc-trip-kind button{color:#a3b8ad}
+[data-theme="dark"] .stc-trip-kind button.active{background:#12201b;color:#38cfa7}
+[data-theme="dark"] .event-body h3,
+[data-theme="dark"] .live-event-card h3,
+[data-theme="dark"] .event-bottom b,
+[data-theme="dark"] .events-empty b{
+  color:#edf4f0!important;
+}
+[data-theme="dark"] .event-body p,
+[data-theme="dark"] .live-event-description,
+[data-theme="dark"] .events-empty p,
+[data-theme="dark"] .events-source-note{
+  color:#a3b8ad!important;
+}
+[data-theme="dark"] .live-event-image-fallback,
+[data-theme="dark"] .events-search-bar{
+  background:#172922!important;
+  border-color:#2b473c!important;
+  color:#a3b8ad!important;
+}
+[data-theme="dark"] .hero-actions .ghost-btn,
+[data-theme="dark"] .ghost-btn{
+  background:#172922!important;
+  border-color:#2b473c!important;
+  color:#edf4f0!important;
+}
+[data-theme="dark"] .hero-actions .ghost-btn:hover,
+[data-theme="dark"] .ghost-btn:hover{
+  background:#1e352c!important;
+  border-color:#2fb996!important;
+  color:#ffffff!important;
+}
+[data-theme="dark"] .stc-result-row:hover,
+[data-theme="dark"] .stc-result-row.selected{
+  background:#182c24!important;
+  border-color:#2fb996!important;
+  color:#edf4f0!important;
+}
+[data-theme="dark"] .stc-result-row:hover b,
+[data-theme="dark"] .stc-result-row.selected b,
+[data-theme="dark"] .stc-bus-stat b{
+  color:#edf4f0!important;
+}
+[data-theme="dark"] .stc-bus-meta,
+[data-theme="dark"] .stc-bus-via,
+[data-theme="dark"] .stc-bus-stat small{
+  color:#a3b8ad!important;
+}
+[data-theme="dark"] .stc-bus-seats{
+  color:#4ae0b4!important;
+}
+[data-theme="dark"] .stc-row-select-btn{
+  background:#172922!important;
+  border-color:#2b473c!important;
+  color:#edf4f0!important;
+}
+[data-theme="dark"] .stc-row-select-btn.selected{
+  background:#2fb996!important;
+  border-color:#2fb996!important;
+  color:#081611!important;
+}
+[data-theme="dark"] .event-discovery-shell,
+[data-theme="dark"] .live-events-shell{
+  background:#12201b!important;
+  border-color:#253d34!important;
+  color:#edf4f0!important;
+}
+[data-theme="dark"] .live-events-city,
+[data-theme="dark"] .live-events-date-range,
+[data-theme="dark"] .event-searchbar,
+[data-theme="dark"] .event-category-chip{
+  background:#172922!important;
+  border-color:#2b473c!important;
+  color:#edf4f0!important;
+}
+[data-theme="dark"] .event-searchbar input{
+  color:#edf4f0!important;
+}
+[data-theme="dark"] .event-searchbar input::placeholder{
+  color:#8ca398!important;
+}
+[data-theme="dark"] .event-category-chip.active{
+  background:#2fb996!important;
+  border-color:#2fb996!important;
+  color:#081611!important;
+}
+[data-theme="dark"] .event-filter-label,
+[data-theme="dark"] .live-events-source-caption,
+[data-theme="dark"] .events-results-heading span,
+[data-theme="dark"] .events-results-heading small,
+[data-theme="dark"] .live-events-note{
+  color:#a3b8ad!important;
+}
+[data-theme="dark"] .events-results-heading b{
+  color:#edf4f0!important;
+}
+[data-theme="dark"] .info-copy .dark-eyebrow,
+[data-theme="dark"] .dark-eyebrow{
+  background:rgba(11,20,17,.72)!important;
+  border:1px solid rgba(56,207,167,.35)!important;
+  color:#7ef2d4!important;
+}

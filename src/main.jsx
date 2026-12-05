@@ -7,6 +7,7 @@ import Hero from './components/custom/Hero.jsx';
 import CreateTrip from './create-trip/index.jsx';
 import Header from './components/custom/Header.jsx';
 import { Toaster } from './components/ui/sonner.jsx';
+import { ThemeProvider } from './context/ThemeContext.jsx';
 import Viewtrip from './view-trip/[tripId]/index.jsx';
 import MyTrips from './my-trips/index.jsx';
 import Admin from './admin/index.jsx';
@@ -19,4 +20,4 @@ const router=createBrowserRouter([{path:'/',element:<Layout/>,children:[
   {path:'my-trips',element:<MyTrips/>},
   {path:'admin',element:<Admin/>},
 ]}]);
-ReactDOM.createRoot(document.getElementById('root')).render(<React.StrictMode><Toaster/><RouterProvider router={router}/></React.StrictMode>);
+ReactDOM.createRoot(document.getElementById('root')).render(<React.StrictMode><ThemeProvider><Toaster/><RouterProvider router={router}/></ThemeProvider></React.StrictMode>);

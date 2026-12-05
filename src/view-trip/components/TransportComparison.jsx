@@ -370,6 +370,7 @@ export default function TransportComparison({ trip }) {
   const [searchError, setSearchError] = useState('');
   const [sort, setSort] = useState('recommended');
   const [busFilter, setBusFilter] = useState(() => initial.busFilter || 'Any type');
+  const [showAllBuses, setShowAllBuses] = useState({ outbound: false, return: false });
   const [showAllTrains, setShowAllTrains] = useState({ outbound: false, return: false });
   const [showAllFlights, setShowAllFlights] = useState({ outbound: false, return: false });
   const requestId = useRef(0);
@@ -389,6 +390,7 @@ export default function TransportComparison({ trip }) {
     setLoading(false);
     setLegResults({ outbound: null, return: null });
     setRouteChoices({ outbound: 0, return: 0 });
+    setShowAllBuses({ outbound: false, return: false });
     setShowAllTrains({ outbound: false, return: false });
     setShowAllFlights({ outbound: false, return: false });
   };
@@ -403,6 +405,7 @@ export default function TransportComparison({ trip }) {
     setSearchError('');
     setLoading(true);
     setRouteChoices({ outbound: 0, return: 0 });
+    setShowAllBuses({ outbound: false, return: false });
     setShowAllTrains({ outbound: false, return: false });
     setShowAllFlights({ outbound: false, return: false });
     const pairs = await Promise.all(directions.map(async (direction) => {
@@ -687,7 +690,7 @@ export default function TransportComparison({ trip }) {
 
         {activeMode === 'bus' && <div className="stc-provider-content">
           <div className="stc-provider-intro"><div><span className="section-kicker">BUS INVENTORY</span><h4>{currentResult?.busAvailable ? `${currentBuses.length} of ${currentResult.buses.length} ${currentResult.busSource || 'AbhiBus'} bus(es)` : 'Live inventory status'}</h4><p>{currentResult?.busAvailable ? (currentResult.buses.length ? `Showing live buses from ${currentResult.busSource || 'AbhiBus'}. Select a bus to include its fare in your journey comparison, or book on AbhiBus / RedBus.` : currentResult.busReason || 'No buses returned for this route and date.') : currentResult?.busReason || 'Search to check live bus inventory.'}</p></div><label>Bus type<select value={busFilter} onChange={(event) => setBusFilter(event.target.value)}>{BUS_TYPES.map((type) => <option key={type}>{type}</option>)}</select></label></div>
-          {currentBuses.length ? <><label className="stc-sort-control">Sort<select value={sort} onChange={(event) => setSort(event.target.value)}><option value="recommended">Recommended</option><option value="price">Fare</option><option value="duration">Duration</option><option value="departure">Departure time</option></select></label><div className="stc-result-list">{currentBuses.map((bus) => <BusResult key={bus.id} bus={bus} travellers={travellers} selected={selectedBus[activeDirection] === bus.id} onSelect={() => setSelectedBus((value) => ({ ...value, [activeDirection]: bus.id }))} abhibusUrl={currentResult?.busAbhiUrl} redbusUrl={currentResult?.busRedUrl || externalUrls(activeDirection).bus}/>)}</div></> : <div className="stc-provider-empty"><BusFront size={22}/><b>{currentResult?.buses?.length ? `No buses match "${busFilter}"` : 'No buses returned for this route and date'}</b><span>{currentResult?.buses?.length ? 'Try switching Bus type to "Any type" to view all available buses.' : currentResult?.busReason || 'Try checking AbhiBus or RedBus directly below.'}</span></div>}
+          {currentBuses.length ? <><label className="stc-sort-control">Sort<select value={sort} onChange={(event) => setSort(event.target.value)}><option value="recommended">Recommended</option><option value="price">Fare</option><option value="duration">Duration</option><option value="departure">Departure time</option></select></label><div className="stc-result-list">{(showAllBuses[activeDirection] ? currentBuses : currentBuses.slice(0, 15)).map((bus) => <BusResult key={bus.id} bus={bus} travellers={travellers} selected={selectedBus[activeDirection] === bus.id} onSelect={() => setSelectedBus((value) => ({ ...value, [activeDirection]: bus.id }))} abhibusUrl={currentResult?.busAbhiUrl} redbusUrl={currentResult?.busRedUrl || externalUrls(activeDirection).bus}/>)}</div>{currentBuses.length > 15 && <div className="stc-view-more-wrap"><button type="button" className="small-btn stc-view-more-btn" onClick={() => setShowAllBuses((v) => ({ ...v, [activeDirection]: !v[activeDirection] }))}>{showAllBuses[activeDirection] ? 'Show top 15 buses' : `View all ${currentBuses.length} buses (+${currentBuses.length - 15} more)`}</button></div>}</> : <div className="stc-provider-empty"><BusFront size={22}/><b>{currentResult?.buses?.length ? `No buses match "${busFilter}"` : 'No buses returned for this route and date'}</b><span>{currentResult?.buses?.length ? 'Try switching Bus type to "Any type" to view all available buses.' : currentResult?.busReason || 'Try checking AbhiBus or RedBus directly below.'}</span></div>}
           <div className="stc-fallback-row"><span>Select any bus above to compare its fare against Car, Train, and Flight. Final seat selection and booking happen on AbhiBus or RedBus.</span><div className="stc-bus-book-links"><a className="small-btn" href={currentResult?.busAbhiUrl || 'https://www.abhibus.com/'} target="_blank" rel="noreferrer">Book on AbhiBus <ExternalLink size={13}/></a><a className="small-btn" href={currentResult?.busRedUrl || externalUrls(activeDirection).bus} target="_blank" rel="noreferrer">Book on RedBus <ExternalLink size={13}/></a></div></div>
         </div>}
 
