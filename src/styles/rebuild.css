@@ -996,8 +996,11 @@ body {
 
 /* Harmonize CreateTrip, ViewTrip, MyTrips with rebuilt tokens */
 .ts-planner-page,
-.planner-page {
-  background: var(--ts-bg) !important;
+.planner-page,
+.view-shell,
+.ts-home-shell {
+  position: relative;
+  background: transparent !important;
   color: var(--ts-ink);
 }
 
@@ -1054,11 +1057,6 @@ body {
 
 .planner-summary {
   background: #0d2b26 !important;
-}
-
-.view-shell {
-  background: var(--ts-bg) !important;
-  color: var(--ts-ink) !important;
 }
 
 [data-theme='dark'] .stat-card,
@@ -1328,23 +1326,39 @@ html.ts-custom-cursor-active canvas {
   background: var(--ts-accent-soft);
 }
 
+/* Three.js Hero 3D Stage */
+.ts-hero-three {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.ts-hero-three canvas {
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
+}
+
 /* Cat Cafe Inspired Drifting Travel Motif Backdrop */
 .ts-ambient-pattern {
   position: fixed;
   inset: 0;
   pointer-events: none;
   z-index: 0;
-  opacity: 0.42;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180' viewBox='0 0 180 180' fill='none'%3E%3Cpath d='M0 45C45 25 135 65 180 45' stroke='%230b7a69' stroke-opacity='0.14' stroke-width='1.1' stroke-dasharray='4 6'/%3E%3Cpath d='M0 135C45 115 135 155 180 135' stroke='%23c27d2b' stroke-opacity='0.14' stroke-width='1.1' stroke-dasharray='4 6'/%3E%3Ccircle cx='44' cy='44' r='10' stroke='%230b7a69' stroke-opacity='0.14' stroke-width='1.1'/%3E%3Cpath d='M44 36L46 42L52 44L46 46L44 52L42 46L36 44L42 42Z' fill='%230b7a69' fill-opacity='0.14'/%3E%3Cpath d='M132 122L144 128L134 134L136 128L126 125Z' stroke='%23c27d2b' stroke-opacity='0.18' stroke-width='1.1'/%3E%3C/svg%3E");
-  background-size: 180px 180px;
+  opacity: 0.72;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 160 160' fill='none'%3E%3Cpath d='M0 40C40 20 120 60 160 40' stroke='%230b7a69' stroke-opacity='0.22' stroke-width='1.2' stroke-dasharray='4 6'/%3E%3Cpath d='M0 120C40 100 120 140 160 120' stroke='%230b7a69' stroke-opacity='0.18' stroke-width='1.1' stroke-dasharray='3 7'/%3E%3Ccircle cx='38' cy='40' r='11' stroke='%230b7a69' stroke-opacity='0.24' stroke-width='1.2'/%3E%3Cpath d='M38 31L40.5 37.5L47 40L40.5 42.5L38 49L35.5 42.5L29 40L35.5 37.5Z' fill='%230b7a69' fill-opacity='0.22'/%3E%3Cpath d='M110 106L126 112L115 120L117 113L106 110Z' stroke='%230b7a69' stroke-opacity='0.28' stroke-width='1.2' stroke-linejoin='round'/%3E%3Crect x='108' y='30' width='18' height='14' rx='3' stroke='%230b7a69' stroke-opacity='0.2' stroke-width='1.1'/%3E%3Cpath d='M113 30V27H121V30' stroke='%230b7a69' stroke-opacity='0.2' stroke-width='1.1'/%3E%3C/svg%3E");
+  background-size: 160px 160px;
 }
 
 [data-theme='dark'] .ts-ambient-pattern {
-  opacity: 0.24;
+  opacity: 0.62;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 160 160' fill='none'%3E%3Cpath d='M0 40C40 20 120 60 160 40' stroke='%2322b89f' stroke-opacity='0.28' stroke-width='1.2' stroke-dasharray='4 6'/%3E%3Cpath d='M0 120C40 100 120 140 160 120' stroke='%237ae4d1' stroke-opacity='0.22' stroke-width='1.1' stroke-dasharray='3 7'/%3E%3Ccircle cx='38' cy='40' r='11' stroke='%2322b89f' stroke-opacity='0.3' stroke-width='1.2'/%3E%3Cpath d='M38 31L40.5 37.5L47 40L40.5 42.5L38 49L35.5 42.5L29 40L35.5 37.5Z' fill='%2322b89f' fill-opacity='0.28'/%3E%3Cpath d='M110 106L126 112L115 120L117 113L106 110Z' stroke='%237ae4d1' stroke-opacity='0.32' stroke-width='1.2' stroke-linejoin='round'/%3E%3Crect x='108' y='30' width='18' height='14' rx='3' stroke='%2322b89f' stroke-opacity='0.24' stroke-width='1.1'/%3E%3Cpath d='M113 30V27H121V30' stroke='%2322b89f' stroke-opacity='0.24' stroke-width='1.1'/%3E%3C/svg%3E");
 }
 
 .ts-ambient-pattern.is-animated {
-  animation: ts-pattern-drift 28s linear infinite;
+  animation: ts-pattern-drift 22s linear infinite;
 }
 
 .ts-ambient-pattern.is-paused {
@@ -1356,7 +1370,7 @@ html.ts-custom-cursor-active canvas {
     background-position: 0 0;
   }
   to {
-    background-position: 180px 180px;
+    background-position: 160px 160px;
   }
 }
 
@@ -1364,17 +1378,22 @@ html.ts-custom-cursor-active canvas {
 .ts-destinations-section,
 .ts-bento-section,
 .ts-reviews-section,
-.view-shell > * {
+.view-shell > *,
+.ts-planner-page > * {
   position: relative;
   z-index: 1;
 }
 
-/* Kinetic "Clarity" Word Wipe */
+.ts-hero > .ts-hero-three {
+  z-index: 0;
+}
+
+/* Kinetic "Clarity" Word Wipe (teal theme-matched) */
 .ts-kinetic-word {
   position: relative;
   display: inline-block;
   vertical-align: baseline;
-  padding: 0 4px;
+  padding: 0 5px;
 }
 
 .ts-kinetic-text {
@@ -1385,9 +1404,9 @@ html.ts-custom-cursor-active canvas {
 
 .ts-kinetic-curtain {
   position: absolute;
-  inset: 4% 0;
-  background: var(--ts-brass);
-  border-radius: 6px;
+  inset: 6% 0;
+  background: var(--ts-accent);
+  border-radius: 7px;
   transform: scaleX(0);
   transform-origin: left center;
   pointer-events: none;
@@ -1852,24 +1871,34 @@ html.ts-custom-cursor-active canvas {
   overflow-x: auto;
 }
 
-.ts-guide-sticky-nav a {
+.ts-guide-sticky-nav button {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   padding: 8px 13px;
+  border: 0;
+  background: transparent;
   border-radius: 999px;
   text-decoration: none;
   color: var(--ts-ink-secondary);
   font-size: 12px;
   font-weight: 700;
   white-space: nowrap;
+  cursor: pointer;
   transition: all 0.18s ease;
 }
 
-.ts-guide-sticky-nav a:hover,
-.ts-guide-sticky-nav a.active {
+.ts-guide-sticky-nav button:hover,
+.ts-guide-sticky-nav button.active {
   background: var(--ts-accent);
   color: var(--ts-on-accent);
+}
+
+.ts-guide-hero-content h3 {
+  font-family: var(--font-display);
+  font-size: clamp(30px, 4vw, 48px);
+  line-height: 1.06;
+  margin: 14px 0 10px;
 }
 
 .ts-guide-layout {
@@ -2204,5 +2233,320 @@ html.ts-custom-cursor-active canvas {
   .ts-guide-pills-grid,
   .ts-emergency-grid {
     grid-template-columns: 1fr;
+  }
+}
+
+
+/* =====================================================================
+   SVGator-Inspired 3D Overlapping Sliding Carousels (Reviews & Routes)
+   ===================================================================== */
+.ts-slider-stage {
+  position: relative;
+  height: 360px;
+  perspective: 1400px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  touch-action: pan-y;
+  user-select: none;
+}
+
+.ts-dest-slider-stage {
+  height: 410px;
+}
+
+.ts-slider-review-card,
+.ts-slider-dest-card {
+  position: absolute;
+  width: min(460px, 86vw);
+  border-radius: 26px;
+  border: 1px solid var(--ts-border);
+  background: rgba(255, 255, 255, 0.86);
+  backdrop-filter: blur(16px);
+  box-shadow: var(--ts-shadow-md);
+  transform-style: preserve-3d;
+  cursor: pointer;
+}
+
+[data-theme='dark'] .ts-slider-review-card,
+[data-theme='dark'] .ts-slider-dest-card {
+  background: rgba(17, 25, 23, 0.88);
+  border-color: rgba(244, 241, 234, 0.14);
+}
+
+.ts-slider-review-card {
+  padding: 28px;
+}
+
+.ts-slider-dest-card {
+  width: min(390px, 82vw);
+  overflow: hidden;
+}
+
+.ts-slider-review-card.is-active,
+.ts-slider-dest-card.is-active {
+  border-color: var(--ts-accent);
+  box-shadow: 0 28px 72px rgba(11, 122, 105, 0.18);
+}
+
+.ts-slider-review-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.ts-slider-person b {
+  display: block;
+  font-size: 16px;
+  color: var(--ts-ink);
+}
+
+.ts-slider-person small {
+  display: block;
+  font-size: 12px;
+  color: var(--ts-ink-muted);
+}
+
+.ts-verified-badge {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: var(--ts-accent-soft);
+  color: var(--ts-accent);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.ts-slider-stars {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  margin-top: 18px;
+  color: #eab308;
+}
+
+.ts-trip-chip {
+  margin-left: auto;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ts-ink-muted);
+  background: var(--ts-surface-soft);
+  border: 1px solid var(--ts-border);
+  padding: 4px 9px;
+  border-radius: 999px;
+}
+
+.ts-slider-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 14px 0 8px;
+  font-family: var(--font-display);
+  font-size: 20px;
+  color: var(--ts-ink);
+}
+
+.ts-slider-heading svg {
+  color: var(--ts-accent);
+  flex-shrink: 0;
+}
+
+.ts-slider-quote {
+  margin: 0;
+  font-size: 14.5px;
+  line-height: 1.68;
+  color: var(--ts-ink-secondary);
+}
+
+/* =====================================================================
+   Vehicle Selection Micro-Animations (Car Drift, Bus, Bullet Train, Plane)
+   ===================================================================== */
+.ts-vehicle-stage {
+  position: relative;
+  height: 76px;
+  margin: 12px 0 16px;
+  border-radius: 16px;
+  border: 1px solid var(--ts-border);
+  background: linear-gradient(90deg, var(--ts-surface-soft), var(--ts-accent-soft));
+  overflow: hidden;
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  padding: 8px 16px;
+}
+
+.ts-vehicle-scenery {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.ts-road-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 18px;
+  height: 2px;
+  background: repeating-linear-gradient(
+    90deg,
+    rgba(11, 122, 105, 0.35) 0 18px,
+    transparent 18px 34px
+  );
+  animation: ts-road-scroll 0.65s linear infinite;
+}
+
+.ts-vehicle-stage.is-flight .ts-road-line {
+  bottom: 12px;
+  background: repeating-linear-gradient(
+    90deg,
+    rgba(11, 122, 105, 0.25) 0 12px,
+    transparent 12px 28px
+  );
+}
+
+.ts-vehicle-runner {
+  position: absolute;
+  left: 0;
+  bottom: 14px;
+  color: var(--ts-accent);
+  display: flex;
+  align-items: flex-end;
+}
+
+.ts-vehicle-runner.is-car-drift {
+  animation: ts-car-drift-run 1.25s cubic-bezier(0.2, 0.9, 0.3, 1) forwards;
+}
+
+.ts-drift-smoke {
+  position: relative;
+  width: 24px;
+  height: 24px;
+  margin-right: -8px;
+}
+
+.ts-drift-smoke .puff {
+  position: absolute;
+  bottom: 2px;
+  border-radius: 50%;
+  background: rgba(140, 165, 158, 0.55);
+  animation: ts-smoke-puff 0.9s ease-out infinite;
+}
+
+.ts-drift-smoke .p1 { width: 10px; height: 10px; right: 2px; }
+.ts-drift-smoke .p2 { width: 14px; height: 14px; right: 10px; animation-delay: 0.16s; }
+.ts-drift-smoke .p3 { width: 9px; height: 9px; right: 18px; animation-delay: 0.3s; }
+
+.ts-vehicle-runner.is-bus-cruise {
+  animation: ts-surface-cruise 1.25s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.ts-vehicle-runner.is-train-rail {
+  bottom: 16px;
+  animation: ts-surface-cruise 1.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.ts-vehicle-runner.is-flight-climb {
+  bottom: 14px;
+  animation: ts-jet-takeoff 1.25s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.ts-vehicle-caption {
+  position: relative;
+  z-index: 2;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ts-accent);
+  background: var(--ts-surface);
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--ts-border);
+}
+
+@keyframes ts-road-scroll {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-34px);
+  }
+}
+
+@keyframes ts-car-drift-run {
+  0% {
+    transform: translateX(-60px) rotate(-3deg);
+    opacity: 0;
+  }
+  25% {
+    transform: translateX(85px) rotate(-9deg) skewX(-6deg);
+    opacity: 1;
+  }
+  65% {
+    transform: translateX(260px) rotate(4deg) skewX(3deg);
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(460px) rotate(0deg);
+    opacity: 0.95;
+  }
+}
+
+@keyframes ts-smoke-puff {
+  0% {
+    transform: scale(0.5) translate(0, 0);
+    opacity: 0.75;
+  }
+  100% {
+    transform: scale(1.6) translate(-18px, -8px);
+    opacity: 0;
+  }
+}
+
+@keyframes ts-surface-cruise {
+  0% {
+    transform: translateX(-80px);
+    opacity: 0;
+  }
+  20% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(420px);
+    opacity: 0.95;
+  }
+}
+
+@keyframes ts-jet-takeoff {
+  0% {
+    transform: translate(0, 4px) rotate(0deg);
+    opacity: 0;
+  }
+  25% {
+    transform: translate(110px, 0) rotate(-6deg);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(420px, -28px) rotate(-14deg);
+    opacity: 0.95;
+  }
+}
+
+@media (max-width: 720px) {
+  .ts-slider-stage {
+    height: 390px;
+  }
+  .ts-dest-slider-stage {
+    height: 430px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ts-road-line,
+  .ts-vehicle-runner,
+  .ts-drift-smoke .puff {
+    animation: none !important;
   }
 }

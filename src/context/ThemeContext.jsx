@@ -6,11 +6,9 @@ const ThemeContext = createContext({
   theme: 'light',
   toggleTheme: () => {},
   motionEnabled: true,
-  toggleMotion: () => {},
 });
 
 const STORAGE_KEY = 'tripsphere:theme';
-const MOTION_KEY = 'tripsphere:motion';
 
 function readInitialTheme() {
   try {
@@ -22,18 +20,12 @@ function readInitialTheme() {
   return 'light';
 }
 
-function readInitialMotion() {
+function readReducedMotion() {
   try {
-    const saved = localStorage.getItem(MOTION_KEY);
-    if (saved === 'off') return false;
-    if (saved === 'on') return true;
-    if (window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches) {
-      return false;
-    }
+    return Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches);
   } catch {
-    // ignore storage failures
+    return false;
   }
-  return true;
 }
 
 function applyThemeAttributes(theme) {
@@ -49,7 +41,9 @@ function applyThemeAttributes(theme) {
 
 export function ThemeProvider({ children }) {
   const [theme, setTheme] = useState(readInitialTheme);
-  const [motionEnabled, setMotionEnabled] = useState(readInitialMotion);
+  const [reducedMotion, setReducedMotion] = useState(readReducedMotion);
+
+  const motionEnabled = !reducedMotion;
 
   useEffect(() => {
     applyThemeAttributes(theme);
@@ -62,15 +56,7 @@ export function ThemeProvider({ children }) {
   useEffect(() => {
     const mq = window.matchMedia?.('(prefers-reduced-motion: reduce)');
     if (!mq?.addEventListener) return undefined;
-    const onChange = (e) => {
-      try {
-        if (!localStorage.getItem(MOTION_KEY)) {
-          setMotionEnabled(!e.matches);
-        }
-      } catch {
-        setMotionEnabled(!e.matches);
-      }
-    };
+    const onChange = (e) => setReducedMotion(e.matches);
     mq.addEventListener('change', onChange);
     return () => mq.removeEventListener('change', onChange);
   }, []);
@@ -78,10 +64,8 @@ export function ThemeProvider({ children }) {
   const toggleTheme = useCallback(
     (event) => {
       const nextTheme = theme === 'dark' ? 'light' : 'dark';
-      const prefersReduced =
-        window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches || !motionEnabled;
 
-      if (prefersReduced || typeof document.startViewTransition !== 'function') {
+      if (reducedMotion || typeof document.startViewTransition !== 'function') {
         setTheme(nextTheme);
         return;
       }
@@ -114,24 +98,12 @@ export function ThemeProvider({ children }) {
           }
         });
     },
-    [theme, motionEnabled]
+    [theme, reducedMotion]
   );
 
-  const toggleMotion = useCallback(() => {
-    setMotionEnabled((prev) => {
-      const next = !prev;
-      try {
-        localStorage.setItem(MOTION_KEY, next ? 'on' : 'off');
-      } catch {
-        // ignore
-      }
-      return next;
-    });
-  }, []);
-
   const value = useMemo(
-    () => ({ theme, toggleTheme, motionEnabled, toggleMotion }),
-    [theme, toggleTheme, motionEnabled, toggleMotion]
+    () => ({ theme, toggleTheme, motionEnabled }),
+    [theme, toggleTheme, motionEnabled]
   );
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;

@@ -144,15 +144,38 @@ export async function discoverPlaces({ city, lat, lon, category = 'tourist attra
   }
 }
 
+const BUCKET_MAP = {
+  historic: 'heritage',
+  viewpoints: 'scenic',
+  parks: 'nature',
+  shopping: 'market',
+  museums: 'museum',
+  cafes: 'dining',
+  food: 'dining',
+};
+
 export async function discoverDestinationStops({ city, lat, lon, days = 3 }) {
-  const categories = ['attractions', 'historic', 'museums', 'parks', 'viewpoints'];
-  const results = [];
-  for (const category of categories) {
-    const found = await discoverPlaces({ city, lat, lon, category, limit: Math.max(5, days * 2) });
-    results.push(...found);
-    if (unique(results).length >= days * 4) break;
+  const categories = ['historic', 'parks', 'viewpoints', 'shopping', 'museums', 'food'];
+  const perCategoryLimit = Math.max(4, Math.ceil(days * 1.5));
+  const settled = await Promise.all(
+    categories.map(async (cat) => {
+      const found = await discoverPlaces({ city, lat, lon, category: cat, limit: perCategoryLimit });
+      return found.map((item) => ({
+        ...item,
+        slotBucket: BUCKET_MAP[cat] || cat,
+      }));
+    })
+  );
+
+  // Interleave round-robin across buckets so consecutive stops always vary by category
+  const interleaved = [];
+  const maxLen = Math.max(0, ...settled.map((arr) => arr.length));
+  for (let i = 0; i < maxLen; i += 1) {
+    for (const group of settled) {
+      if (group[i]) interleaved.push(group[i]);
+    }
   }
-  return unique(results).slice(0, Math.max(days * 3, 6));
+  return unique(interleaved).slice(0, Math.max(days * 5, 15));
 }
 
 export async function discoverHotels({ city, lat, lon, limit = 8 }) {

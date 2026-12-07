@@ -61,20 +61,34 @@ export default function NeighborhoodDiscovery({ trip }) {
     (async () => {
       setLoading(true);
       try {
-        let rows = await discoverPlaces({ city, lat: anchor?.lat, lon: anchor?.lng, category: category.query, limit: 8 });
+        const dayNames = new Set(
+          (day?.plan || [])
+            .map((p) => String(p?.place || '').toLowerCase().replace(/[^a-z0-9]/g, ''))
+            .filter(Boolean)
+        );
+        const targetQuery = category.query === 'attractions' ? 'historic' : category.query;
+        let rows = await discoverPlaces({ city, lat: anchor?.lat, lon: anchor?.lng, category: targetQuery, limit: 12 });
+        if (category.query === 'attractions' && rows.length < 4) {
+          const extra = await discoverPlaces({ city, lat: cityCenterLat ?? anchor?.lat, lon: cityCenterLng ?? anchor?.lng, category: 'attractions', limit: 12 });
+          rows = [...rows, ...extra];
+        }
+        if (category.query === 'attractions' && rows.length < 3) {
+          const scenic = await discoverPlaces({ city, lat: cityCenterLat, lon: cityCenterLng, category: 'viewpoints', limit: 10 });
+          rows = [...rows, ...scenic];
+        }
         if (rows.length < 3 && Number.isFinite(Number(cityCenterLat)) && Number.isFinite(Number(cityCenterLng)) && (cityCenterLat !== anchor?.lat || cityCenterLng !== anchor?.lng)) {
-          const fallbackRows = await discoverPlaces({ city, lat: cityCenterLat, lon: cityCenterLng, category: category.query, limit: 8 });
+          const fallbackRows = await discoverPlaces({ city, lat: cityCenterLat, lon: cityCenterLng, category: targetQuery, limit: 12 });
           if (fallbackRows.length > rows.length) rows = fallbackRows;
         }
-        const baseRows = rows.length
-          ? rows
-          : category.query === 'attractions'
-            ? (day?.plan || []).map((place, index) => ({
-                id: `itinerary-${index}`, name: place.place, address: city,
-                category: place.category || category.label,
-                uri: place.map_url || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(place.place || '')}`,
-              }))
-            : [];
+        const deduped = [];
+        const seen = new Set();
+        for (const r of rows) {
+          const key = String(r?.name || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+          if (!key || seen.has(key) || dayNames.has(key)) continue;
+          seen.add(key);
+          deduped.push(r);
+        }
+        const baseRows = deduped.length ? deduped : rows;
         // Render real place rows immediately; each exact, licensed image resolves in the background.
         const initial = baseRows.slice(0, 8).map((place) => ({ ...place, photo: null }));
         if (active) { setPlaces(initial); setLoading(false); }

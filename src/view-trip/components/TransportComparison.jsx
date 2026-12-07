@@ -15,6 +15,7 @@ import { searchFlights } from '@/service/FlightSearchService';
 import { assessCorridorFeasibility } from '@/service/CorridorFeasibility';
 import { loadLeaflet } from '@/service/LeafletLoader';
 import { useTheme } from '@/context/ThemeContext';
+import TransportModeAnimation from './TransportModeAnimation';
 import './TransportComparison.css';
 
 const MODES = [
@@ -672,13 +673,7 @@ export default function TransportComparison({ trip }) {
         {feasibleModes.map(({ id, title, Icon }) => <button type="button" role="tab" aria-selected={activeMode === id} aria-controls={`stc-panel-${id}`} className={activeMode === id ? 'active' : ''} key={id} onClick={() => { setActiveMode(id); triggerModeAnimation(id); }}><Icon size={17}/><span>{title}</span><small>{modeMeta(id).subtitle}</small></button>)}
       </div>
 
-      {modePulse.mode && <div key={modePulse.tick} className={`ts-mode-stage is-${modePulse.mode}`} aria-hidden="true">
-        <span className="ts-mode-track"/>
-        <span className="ts-mode-actor">
-          {modePulse.mode === 'flight' ? <Plane size={18}/> : modePulse.mode === 'train' ? <TrainFront size={18}/> : modePulse.mode === 'bus' ? <BusFront size={18}/> : <CarFront size={18}/>}
-        </span>
-        <small>{modeMeta(modePulse.mode).title} active for {DIRECTION_NAMES[activeDirection]} leg</small>
-      </div>}
+      <TransportModeAnimation key={`${activeMode}-${modePulse.tick}`} mode={activeMode} directionLabel={DIRECTION_NAMES[activeDirection]} />
 
       <div id={`stc-panel-${activeMode}`} className="stc-mode-panel" role="tabpanel" aria-label={`${modeMeta(activeMode).title} details for ${DIRECTION_NAMES[activeDirection].toLowerCase()}`}>
         <div className="stc-mode-panel-head"><div><span className="section-kicker">{DIRECTION_NAMES[activeDirection].toUpperCase()} · {formatIndiaCalendarDate(context.date)}</span><h3>{modeMeta(activeMode).title}</h3><p>{context.from.label} <b>→</b> {context.to.label} · {travellers} traveller{travellers === 1 ? '' : 's'}</p></div><span className="stc-source-stamp">{currentResult ? `Updated ${new Date(currentResult.updatedAt).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' })} IST` : 'Not searched yet'}</span></div>

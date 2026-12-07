@@ -32,6 +32,8 @@ const GLOBE_HUBS = [
 ];
 
 const COUNTRY_CENTROIDS = new Map(GLOBE_HUBS.map((hub) => [hub.id, hub]));
+const TO_RAD = Math.PI / 180;
+const TO_DEG = 180 / Math.PI;
 
 function formatFlightHours(km) {
   if (!Number.isFinite(km)) return '—';
@@ -39,6 +41,48 @@ function formatFlightHours(km) {
   const h = Math.floor(hrs);
   const m = Math.round((hrs - h) * 60);
   return `${h}h ${String(m).padStart(2, '0')}m`;
+}
+
+// Spherical linear interpolation along true Great Circle arc
+function slerpGreatCircle(a, b, t) {
+  const lat1 = a.lat * TO_RAD;
+  const lon1 = a.lng * TO_RAD;
+  const lat2 = b.lat * TO_RAD;
+  const lon2 = b.lng * TO_RAD;
+
+  const sinLat1 = Math.sin(lat1);
+  const cosLat1 = Math.cos(lat1);
+  const sinLat2 = Math.sin(lat2);
+  const cosLat2 = Math.cos(lat2);
+
+  const delta = Math.acos(
+    Math.max(-1, Math.min(1, sinLat1 * sinLat2 + cosLat1 * cosLat2 * Math.cos(lon2 - lon1)))
+  );
+
+  if (delta < 1e-4) {
+    return { lat: a.lat, lng: a.lng, bearingDeg: 0 };
+  }
+
+  const sinD = Math.sin(delta);
+  const A = Math.sin((1 - t) * delta) / sinD;
+  const B = Math.sin(t * delta) / sinD;
+
+  const x = A * cosLat1 * Math.cos(lon1) + B * cosLat2 * Math.cos(lon2);
+  const y = A * cosLat1 * Math.sin(lon1) + B * cosLat2 * Math.sin(lon2);
+  const z = A * sinLat1 + B * sinLat2;
+
+  const lat = Math.atan2(z, Math.sqrt(x * x + y * y)) * TO_DEG;
+  const lng = Math.atan2(y, x) * TO_DEG;
+
+  // Bearing at current position toward destination B
+  const cLat = lat * TO_RAD;
+  const cLon = lng * TO_RAD;
+  const dLon = lon2 - cLon;
+  const by = Math.sin(dLon) * cosLat2;
+  const bx = Math.cos(cLat) * sinLat2 - Math.sin(cLat) * cosLat2 * Math.cos(dLon);
+  const bearingDeg = ((Math.atan2(by, bx) * TO_DEG) + 360) % 360;
+
+  return { lat, lng, bearingDeg };
 }
 
 function featureCentroid(dataItem) {
@@ -83,13 +127,12 @@ export default function InteractiveGlobe({ onPlanRoute }) {
   const lineSeriesRef = useRef(null);
   const planeSeriesRef = useRef(null);
   const planeGraphicsRef = useRef(null);
-  const planeAnimRef = useRef(null);
+  const interactionLockRef = useRef(false);
 
   const { theme, motionEnabled } = useTheme();
   const themeRef = useRef(theme);
   themeRef.current = theme;
 
-  // User starts with ZERO preselected origin/destination — fully user-controlled
   const [originHub, setOriginHub] = useState(null);
   const [destHub, setDestHub] = useState(null);
   const [pickTarget, setPickTarget] = useState('origin');
@@ -98,6 +141,9 @@ export default function InteractiveGlobe({ onPlanRoute }) {
   pickTargetRef.current = pickTarget;
 
   const hasRoute = Boolean(originHub && destHub && originHub.id !== destHub.id);
+  const hasRouteRef = useRef(hasRoute);
+  hasRouteRef.current = hasRoute;
+
   const distanceKm = useMemo(
     () => (hasRoute ? haversineDistanceKm(originHub, destHub) : null),
     [hasRoute, originHub, destHub]
@@ -108,18 +154,15 @@ export default function InteractiveGlobe({ onPlanRoute }) {
     [originHub, destHub]
   );
 
+  // Initialize amCharts 3D Orthographic Globe + continuous rotation
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return undefined;
 
-    const prefersReduced =
-      typeof window !== 'undefined' &&
-      window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
     const isDark = themeRef.current === 'dark';
-
     const root = am5.Root.new(el);
     rootRef.current = root;
-    if (!prefersReduced) {
+    if (motionEnabled) {
       root.setThemes([am5themes_Animated.new(root)]);
     }
     root._logo?.dispose();
@@ -134,8 +177,8 @@ export default function InteractiveGlobe({ onPlanRoute }) {
         paddingTop: 16,
         paddingLeft: 16,
         paddingRight: 16,
-        rotationX: -35,
-        rotationY: -18,
+        rotationX: -20,
+        rotationY: -22,
       })
     );
     chartRef.current = chart;
@@ -152,7 +195,7 @@ export default function InteractiveGlobe({ onPlanRoute }) {
     const graticuleSeries = chart.series.push(am5map.GraticuleSeries.new(root, {}));
     graticuleSeries.mapLines.template.setAll({
       stroke: am5.color(isDark ? 0xffffff : 0x0b7a69),
-      strokeOpacity: isDark ? 0.06 : 0.1,
+      strokeOpacity: isDark ? 0.08 : 0.12,
     });
     graticuleSeriesRef.current = graticuleSeries;
 
@@ -210,10 +253,10 @@ export default function InteractiveGlobe({ onPlanRoute }) {
 
     const lineSeries = chart.series.push(am5map.MapLineSeries.new(root, {}));
     lineSeries.mapLines.template.setAll({
-      stroke: am5.color(isDark ? 0xe0a458 : 0xc27d2b),
-      strokeWidth: 2.6,
+      stroke: am5.color(isDark ? 0x7ae4d1 : 0x0b7a69),
+      strokeWidth: 2.8,
       strokeOpacity: 0.92,
-      strokeDasharray: [5, 4],
+      strokeDasharray: [6, 5],
     });
     lineSeriesRef.current = lineSeries;
 
@@ -224,10 +267,10 @@ export default function InteractiveGlobe({ onPlanRoute }) {
       const darkNow = themeRef.current === 'dark';
       container.children.push(
         am5.Circle.new(bulletRoot, {
-          radius: isDest ? 6.5 : 5.5,
-          fill: am5.color(isDest ? (darkNow ? 0xe0a458 : 0xc27d2b) : darkNow ? 0x22b89f : 0x0b7a69),
+          radius: isDest ? 7 : 6,
+          fill: am5.color(isDest ? (darkNow ? 0x7ae4d1 : 0x085f52) : darkNow ? 0x22b89f : 0x0b7a69),
           stroke: am5.color(0xffffff),
-          strokeWidth: 2,
+          strokeWidth: 2.2,
           tooltipText: '{title}',
         })
       );
@@ -239,24 +282,48 @@ export default function InteractiveGlobe({ onPlanRoute }) {
     const planeGraphics = am5.Graphics.new(root, {
       svgPath:
         'm2,106h28l24,30h72l-44,-133h35l80,132h98c21,0 21,34 0,34l-98,0 -80,134h-35l43,-133h-71l-24,30h-28l15,-47',
-      scale: 0.088,
+      scale: 0.095,
       centerY: am5.p50,
       centerX: am5.p50,
-      fill: am5.color(isDark ? 0xf6f4ef : 0x10231f),
-      stroke: am5.color(isDark ? 0x0a0f0e : 0xffffff),
-      strokeWidth: 6,
+      fill: am5.color(isDark ? 0xffffff : 0x0d1614),
+      stroke: am5.color(isDark ? 0x22b89f : 0xffffff),
+      strokeWidth: 7,
     });
     planeSeries.bullets.push(() => am5.Bullet.new(root, { sprite: planeGraphics }));
     planeSeriesRef.current = planeSeries;
     planeGraphicsRef.current = planeGraphics;
 
-    if (!prefersReduced) {
-      chart.appear(800, 100);
+    if (motionEnabled) {
+      chart.appear(750, 80);
+    }
+
+    // Smooth continuous idle globe spin (pauses when dragging or route locked)
+    const onDown = () => { interactionLockRef.current = true; };
+    const onUp = () => {
+      window.setTimeout(() => { interactionLockRef.current = false; }, 1200);
+    };
+    el.addEventListener('pointerdown', onDown, { passive: true });
+    window.addEventListener('pointerup', onUp, { passive: true });
+
+    let spinRaf = 0;
+    let lastTs = performance.now();
+    const spinLoop = (now) => {
+      const dt = Math.min(0.05, (now - lastTs) / 1000);
+      lastTs = now;
+      if (motionEnabled && !interactionLockRef.current && !hasRouteRef.current && chart && !chart.isDisposed()) {
+        const curX = Number(chart.get('rotationX') || 0);
+        chart.set('rotationX', curX + dt * 11.5);
+      }
+      spinRaf = window.requestAnimationFrame(spinLoop);
+    };
+    if (motionEnabled) {
+      spinRaf = window.requestAnimationFrame(spinLoop);
     }
 
     return () => {
-      planeAnimRef.current?.stop();
-      planeAnimRef.current = null;
+      window.cancelAnimationFrame(spinRaf);
+      el.removeEventListener('pointerdown', onDown);
+      window.removeEventListener('pointerup', onUp);
       root.dispose();
       rootRef.current = null;
       chartRef.current = null;
@@ -268,8 +335,9 @@ export default function InteractiveGlobe({ onPlanRoute }) {
       planeSeriesRef.current = null;
       planeGraphicsRef.current = null;
     };
-  }, []);
+  }, [motionEnabled]);
 
+  // Dynamic theme update without disposing am5.Root
   useEffect(() => {
     if (!rootRef.current || rootRef.current.isDisposed()) return;
     const isDark = theme === 'dark';
@@ -280,13 +348,11 @@ export default function InteractiveGlobe({ onPlanRoute }) {
     const points = pointSeriesRef.current;
     const planeG = planeGraphicsRef.current;
 
-    if (bg) {
-      bg.mapPolygons.each((p) => p.set('fill', am5.color(isDark ? 0x0f2220 : 0xddebe6)));
-    }
+    if (bg) bg.mapPolygons.each((p) => p.set('fill', am5.color(isDark ? 0x0f2220 : 0xddebe6)));
     if (grat) {
       grat.mapLines.template.setAll({
         stroke: am5.color(isDark ? 0xffffff : 0x0b7a69),
-        strokeOpacity: isDark ? 0.06 : 0.1,
+        strokeOpacity: isDark ? 0.08 : 0.12,
       });
     }
     if (polys) {
@@ -310,9 +376,9 @@ export default function InteractiveGlobe({ onPlanRoute }) {
     }
     if (lines) {
       lines.mapLines.template.setAll({
-        stroke: am5.color(isDark ? 0xe0a458 : 0xc27d2b),
+        stroke: am5.color(isDark ? 0x7ae4d1 : 0x0b7a69),
       });
-      lines.mapLines.each((l) => l.set('stroke', am5.color(isDark ? 0xe0a458 : 0xc27d2b)));
+      lines.mapLines.each((l) => l.set('stroke', am5.color(isDark ? 0x7ae4d1 : 0x0b7a69)));
     }
     if (points) {
       points.dataItems.forEach((di) => {
@@ -322,7 +388,7 @@ export default function InteractiveGlobe({ onPlanRoute }) {
           sprite?.children?.each((child) => {
             child.set(
               'fill',
-              am5.color(isDest ? (isDark ? 0xe0a458 : 0xc27d2b) : isDark ? 0x22b89f : 0x0b7a69)
+              am5.color(isDest ? (isDark ? 0x7ae4d1 : 0x085f52) : isDark ? 0x22b89f : 0x0b7a69)
             );
           });
         });
@@ -330,12 +396,13 @@ export default function InteractiveGlobe({ onPlanRoute }) {
     }
     if (planeG && !planeG.isDisposed()) {
       planeG.setAll({
-        fill: am5.color(isDark ? 0xf6f4ef : 0x10231f),
-        stroke: am5.color(isDark ? 0x0a0f0e : 0xffffff),
+        fill: am5.color(isDark ? 0xffffff : 0x0d1614),
+        stroke: am5.color(isDark ? 0x22b89f : 0xffffff),
       });
     }
   }, [theme]);
 
+  // Smooth rotation to selection + spherical great-circle animated plane loop
   useEffect(() => {
     const root = rootRef.current;
     const chart = chartRef.current;
@@ -343,6 +410,7 @@ export default function InteractiveGlobe({ onPlanRoute }) {
     const lineSeries = lineSeriesRef.current;
     const pointSeries = pointSeriesRef.current;
     const planeSeries = planeSeriesRef.current;
+    const planeG = planeGraphicsRef.current;
 
     if (
       !root ||
@@ -356,11 +424,6 @@ export default function InteractiveGlobe({ onPlanRoute }) {
       return undefined;
     }
 
-    const prefersReduced =
-      !motionEnabled ||
-      (typeof window !== 'undefined' &&
-        window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches);
-
     if (polygonSeries) {
       polygonSeries.mapPolygons.each((poly) => {
         const id = poly.dataItem?.dataContext?.id;
@@ -370,34 +433,25 @@ export default function InteractiveGlobe({ onPlanRoute }) {
 
     const activeFocus =
       originHub && destHub
-        ? {
-            lng:
-              Math.abs(originHub.lng - destHub.lng) > 150
-                ? destHub.lng
-                : (originHub.lng + destHub.lng) / 2,
-            lat:
-              Math.abs(originHub.lng - destHub.lng) > 150
-                ? destHub.lat
-                : (originHub.lat + destHub.lat) / 2,
-          }
+        ? slerpGreatCircle(originHub, destHub, 0.5)
         : destHub || originHub;
 
     if (activeFocus) {
       const clampedLat = Math.max(-55, Math.min(55, activeFocus.lat));
-      if (prefersReduced) {
+      if (!motionEnabled) {
         chart.set('rotationX', -activeFocus.lng);
         chart.set('rotationY', -clampedLat);
       } else {
         chart.animate({
           key: 'rotationX',
           to: -activeFocus.lng,
-          duration: 1000,
+          duration: 1050,
           easing: am5.ease.inOut(am5.ease.cubic),
         });
         chart.animate({
           key: 'rotationY',
           to: -clampedLat,
-          duration: 1000,
+          duration: 1050,
           easing: am5.ease.inOut(am5.ease.cubic),
         });
       }
@@ -422,9 +476,6 @@ export default function InteractiveGlobe({ onPlanRoute }) {
     }
     pointSeries.data.setAll(pts);
 
-    planeAnimRef.current?.stop();
-    planeAnimRef.current = null;
-
     if (!hasRoute) {
       lineSeries.data.setAll([]);
       planeSeries.data.setAll([]);
@@ -444,31 +495,51 @@ export default function InteractiveGlobe({ onPlanRoute }) {
       },
     ]);
 
-    const lineDataItem = lineSeries.getDataItemById('flight-arc');
-    if (lineDataItem) {
-      planeSeries.data.setAll([
-        {
-          positionOnLine: prefersReduced ? 0.5 : 0,
-          autoRotate: true,
-          autoRotateAngle: 0,
-          lineDataItem,
+    const mid = slerpGreatCircle(originHub, destHub, 0.5);
+    planeSeries.data.setAll([
+      {
+        geometry: {
+          type: 'Point',
+          coordinates: [mid.lng, mid.lat],
         },
-      ]);
+      },
+    ]);
 
-      const planeDataItem = planeSeries.dataItems[0];
-      if (planeDataItem && !prefersReduced) {
-        planeAnimRef.current = planeDataItem.animate({
-          key: 'positionOnLine',
-          from: 0,
-          to: 1,
-          duration: 3600,
-          loops: Infinity,
-          easing: am5.ease.inOut(am5.ease.quad),
-        });
+    if (!motionEnabled) {
+      if (planeG && !planeG.isDisposed()) {
+        planeG.set('rotation', mid.bearingDeg - 90);
       }
+      return undefined;
     }
 
-    return undefined;
+    let rafId = 0;
+    const cycleMs = 3400;
+    const pauseMs = 350;
+    const totalMs = cycleMs + pauseMs;
+    const t0 = performance.now();
+
+    const animatePlane = (now) => {
+      if (!rootRef.current || rootRef.current.isDisposed()) return;
+      const elapsed = (now - t0) % totalMs;
+      const rawT = Math.min(1, elapsed / cycleMs);
+      const easedT = rawT < 0.5 ? 2 * rawT * rawT : 1 - Math.pow(-2 * rawT + 2, 2) / 2;
+
+      const pos = slerpGreatCircle(originHub, destHub, easedT);
+      const dataItem = planeSeries.dataItems[0];
+      if (dataItem && !dataItem.isDisposed()) {
+        dataItem.set('geometry', { type: 'Point', coordinates: [pos.lng, pos.lat] });
+        if (planeG && !planeG.isDisposed()) {
+          planeG.set('rotation', pos.bearingDeg - 90);
+        }
+      }
+      rafId = window.requestAnimationFrame(animatePlane);
+    };
+
+    rafId = window.requestAnimationFrame(animatePlane);
+
+    return () => {
+      window.cancelAnimationFrame(rafId);
+    };
   }, [originHub, destHub, hasRoute, motionEnabled]);
 
   const swapHubs = () => {
@@ -512,7 +583,7 @@ export default function InteractiveGlobe({ onPlanRoute }) {
   };
 
   return (
-    <div className="ts-globe-stage" data-cursor="Drag Globe">
+    <div className="ts-globe-stage">
       <div className="ts-globe-bar">
         <div className="ts-globe-mode">
           <button
@@ -573,7 +644,7 @@ export default function InteractiveGlobe({ onPlanRoute }) {
         />
         {!originHub && !destHub && (
           <div className="ts-globe-empty-pill" aria-hidden="true">
-            Choose departure country first, then destination — watch the route animate
+            Choose departure country first, then destination — watch the plane fly the route
           </div>
         )}
       </div>

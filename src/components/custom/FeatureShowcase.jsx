@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
@@ -7,86 +7,29 @@ import {
   BusFront,
   CalendarDays,
   Check,
-  ChevronLeft,
-  ChevronRight,
   CloudSun,
   Compass,
   Map,
   PlaneTakeoff,
   ShieldCheck,
-  Star,
 } from 'lucide-react';
+import AnimatedReviewSlider from '@/components/motion/AnimatedReviewSlider';
 import { useTheme } from '@/context/ThemeContext';
 
 gsap.registerPlugin(ScrollTrigger);
 
-const REVIEWS = [
-  {
-    name: 'Aarav Mehta',
-    role: 'Weekend traveller · Mumbai',
-    text: 'TripSphere turned an entire week across Rajasthan into non-repeating morning, afternoon, and evening stops in one pass.',
-    rating: '4.9',
-  },
-  {
-    name: 'Maya Sharma',
-    role: 'Solo explorer · Bengaluru',
-    text: 'I asked about Tokyo rail etiquette and local markets inside the destination guide without switching tabs once.',
-    rating: '5.0',
-  },
-  {
-    name: 'Rohan Kapoor',
-    role: 'Frequent flyer · Delhi',
-    text: 'Knowing immediately when a route is flight-only versus feasible by train or highway saves so much planning guesswork.',
-    rating: '4.8',
-  },
-  {
-    name: 'Elena Rostova',
-    role: 'Architectural photographer · Prague',
-    text: 'The 3D corridor globe and day-by-day route map made organizing golden-hour stops in Kyoto effortless.',
-    rating: '5.0',
-  },
-  {
-    name: 'Vikram Nair',
-    role: 'Family planner · Kochi',
-    text: 'Having Trivago, Booking.com, and Kayak previews right beside the weather warnings kept all five days realistic.',
-    rating: '4.9',
-  },
-  {
-    name: 'Sophia Chen',
-    role: 'Food & culture traveller · Singapore',
-    text: 'The separation between cafes, regional cuisine, and neighborhood landmarks means dinner recommendations never overlap monuments.',
-    rating: '5.0',
-  },
-  {
-    name: 'Daniel Brooks',
-    role: 'Rail enthusiast · London',
-    text: 'Clean interface, calm typography, and real emergency & local-etiquette guidance built right into the itinerary footer.',
-    rating: '4.9',
-  },
-];
-
 const COMPARISON_ROWS = [
   ['Interactive 3D user-controlled route globe', '—', '—', '✓'],
   ['Geography-aware transport feasibility', '—', 'Limited', '✓'],
-  ['Day-by-day non-repeating itinerary', 'Limited', '✓', '✓'],
+  ['Day-by-day non-repeating diverse itinerary', 'Limited', '✓', '✓'],
   ['Category-separated neighborhood explore', '—', 'Partial', '✓'],
   ['Hotel previews (Booking, Trivago, Kayak)', '—', '✓', '✓'],
-  ['Verified destination guide & AI concierge', '—', '—', '✓'],
+  ['First-time visitor Travel Guide & AI concierge', '—', '—', '✓'],
 ];
 
 export default function FeatureShowcase() {
   const sectionRef = useRef(null);
   const { motionEnabled } = useTheme();
-  const [activeReview, setActiveReview] = useState(0);
-  const [paused, setPaused] = useState(false);
-
-  useEffect(() => {
-    if (!motionEnabled || paused) return undefined;
-    const timer = window.setInterval(() => {
-      setActiveReview((prev) => (prev + 1) % REVIEWS.length);
-    }, 3600);
-    return () => window.clearInterval(timer);
-  }, [motionEnabled, paused]);
 
   useEffect(() => {
     const prefersReduced =
@@ -109,7 +52,7 @@ export default function FeatureShowcase() {
       });
 
       gsap.from('.ts-check-pop', {
-        scale: 0.4,
+        scale: 0.35,
         opacity: 0,
         y: 8,
         duration: 0.45,
@@ -126,11 +69,6 @@ export default function FeatureShowcase() {
 
     return () => ctx.revert();
   }, [motionEnabled]);
-
-  const orderedReviews = [
-    ...REVIEWS.slice(activeReview),
-    ...REVIEWS.slice(0, activeReview),
-  ];
 
   return (
     <div ref={sectionRef}>
@@ -177,10 +115,10 @@ export default function FeatureShowcase() {
             <div className="ts-bento-icon" aria-hidden="true">
               <Map size={20} strokeWidth={1.7} />
             </div>
-            <h3>Curated non-repeating route view</h3>
+            <h3>Diverse balanced daily pacing</h3>
             <p>
-              Morning, afternoon, and evening stops are deduplicated automatically and ordered for
-              short travel hops across the city.
+              Morning, afternoon, and evening stops rotate across landmarks, nature, food districts,
+              and markets so no day ever repeats museums back to back.
             </p>
           </article>
 
@@ -190,8 +128,8 @@ export default function FeatureShowcase() {
             </div>
             <h3>Strict neighborhood separation</h3>
             <p>
-              Attractions, restaurants, cafes, and parks stay cleanly separated so dinner spots
-              never collide with monuments.
+              Attractions, restaurants, cafes, and parks stay cleanly separated and distinct from
+              your daily itinerary cards.
             </p>
           </article>
 
@@ -201,8 +139,8 @@ export default function FeatureShowcase() {
             </div>
             <h3>Live destination events</h3>
             <p>
-              Browse concerts, cultural showcases, and official holidays matched to your exact trip
-              dates.
+              Browse concerts, cultural showcases, and official public holidays matched to your exact
+              trip window.
             </p>
           </article>
 
@@ -210,10 +148,10 @@ export default function FeatureShowcase() {
             <div className="ts-bento-icon" aria-hidden="true">
               <CloudSun size={20} strokeWidth={1.7} />
             </div>
-            <h3>Weather-aware pacing</h3>
+            <h3>Weather-aware packing &amp; shifts</h3>
             <p>
-              Daily temperature and rain risk readouts sit beside your itinerary so outdoor stops
-              shift before bad weather hits.
+              Daily temperature and rain risk readouts adjust outdoor stops and generate weather
+              packing checklists automatically.
             </p>
           </article>
 
@@ -222,10 +160,10 @@ export default function FeatureShowcase() {
               <div className="ts-bento-icon" aria-hidden="true">
                 <ShieldCheck size={20} strokeWidth={1.7} />
               </div>
-              <h3>Trivago, Booking &amp; Kayak + Magazine Travel Guide</h3>
+              <h3>Trivago, Booking &amp; Kayak + First-Timer Travel Guide</h3>
               <p>
                 Preview stays inside TripSphere before booking with providers, and explore an
-                editorial destination guide with etiquette, emergency contacts, and an AI assistant.
+                editorial destination guide with arrival essentials, emergency contacts, and AI Q&amp;A.
               </p>
             </div>
             <div className="ts-bento-pills" aria-hidden="true">
@@ -270,77 +208,7 @@ export default function FeatureShowcase() {
         </div>
       </section>
 
-      <section
-        className="ts-reviews-section"
-        id="reviews"
-        onMouseEnter={() => setPaused(true)}
-        onMouseLeave={() => setPaused(false)}
-      >
-        <div className="ts-reviews-header">
-          <div className="ts-section-head" style={{ marginBottom: 0 }}>
-            <h2>Field notes from travellers.</h2>
-            <p>Sample perspectives shaped around TripSphere’s planning workflow.</p>
-          </div>
-          <div className="ts-review-controls">
-            <button
-              type="button"
-              className="ts-round-ctrl"
-              aria-label="Previous review"
-              onClick={() =>
-                setActiveReview((prev) => (prev - 1 + REVIEWS.length) % REVIEWS.length)
-              }
-            >
-              <ChevronLeft size={16} aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              className="ts-round-ctrl"
-              aria-label="Next review"
-              onClick={() => setActiveReview((prev) => (prev + 1) % REVIEWS.length)}
-            >
-              <ChevronRight size={16} aria-hidden="true" />
-            </button>
-          </div>
-        </div>
-
-        <div className="ts-reviews-carousel" role="region" aria-label="Traveller reviews carousel">
-          {orderedReviews.slice(0, 4).map((item, idx) => (
-            <article
-              className={`ts-review-card${idx === 0 ? ' is-featured' : ''}`}
-              key={`${item.name}-${activeReview}`}
-            >
-              <div className="ts-review-top">
-                <div className="ts-avatar">
-                  {item.name
-                    .split(' ')
-                    .map((n) => n[0])
-                    .join('')}
-                </div>
-                <div>
-                  <b>{item.name}</b>
-                  <small>{item.role}</small>
-                </div>
-                <span className="ts-review-score tabular-nums">
-                  <Star size={13} fill="currentColor" aria-hidden="true" /> {item.rating}
-                </span>
-              </div>
-              <p>“{item.text}”</p>
-            </article>
-          ))}
-        </div>
-
-        <div className="ts-review-dots" aria-hidden="true">
-          {REVIEWS.map((r, i) => (
-            <button
-              type="button"
-              key={r.name}
-              tabIndex={-1}
-              className={i === activeReview ? 'active' : ''}
-              onClick={() => setActiveReview(i)}
-            />
-          ))}
-        </div>
-      </section>
+      <AnimatedReviewSlider />
     </div>
   );
 }

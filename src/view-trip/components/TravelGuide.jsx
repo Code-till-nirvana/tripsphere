@@ -21,6 +21,7 @@ import { getLiveEvents } from '@/service/TravelApi';
 import { generateWithGemini } from '@/service/AIModel';
 import { buildWeatherPackingList, resolveCountryFacts } from '@/service/TravelGuideData';
 import { loadLeaflet } from '@/service/LeafletLoader';
+import { useLenis } from '@/context/LenisContextValue';
 
 const GUIDE_SECTIONS = [
   { id: 'tg-food', label: 'Food & Cuisine', Icon: Utensils },
@@ -97,8 +98,18 @@ export default function TravelGuide({ trip, weather = [] }) {
   ]);
 
   const mapContainerRef = useRef(null);
+  const { scrollTo } = useLenis();
   const countryFacts = useMemo(() => resolveCountryFacts(destinationLabel), [destinationLabel]);
   const packingList = useMemo(() => buildWeatherPackingList(weather), [weather]);
+
+  const jumpToCategory = (id) => {
+    setActiveCategory(id);
+    const el = document.getElementById(id);
+    if (el) {
+      if (el.tagName === 'DETAILS') el.open = true;
+      scrollTo(`#${id}`, { offset: -145 });
+    }
+  };
 
   useEffect(() => {
     setBookmarks(readBookmarks(trip?.id));
@@ -297,14 +308,27 @@ Keep everything concise, factual, and culturally accurate. Never invent phone nu
 
   return (
     <section className="section-block ts-guide-section" aria-labelledby="ts-guide-heading">
+      <div className="section-title">
+        <div>
+          <div className="section-kicker">
+            <BookOpen size={14} aria-hidden="true" /> FIRST-TIME VISITOR HANDBOOK
+          </div>
+          <h2 id="ts-guide-heading">{city} Travel Guide &amp; Local Concierge</h2>
+          <span>
+            Practical first-timer essentials: arrival logistics, regional dining, local customs,
+            verified emergency dispatch numbers, and interactive district help.
+          </span>
+        </div>
+      </div>
+
       <div className="ts-guide-hero">
         {heroPhoto && <img src={heroPhoto} alt={`${city} editorial cover`} loading="lazy" />}
         <div className="ts-guide-hero-scrim" />
         <div className="ts-guide-hero-content">
           <div className="ts-guide-badge">
-            <BookOpen size={14} aria-hidden="true" /> EDITORIAL DESTINATION GUIDE
+            <BookOpen size={14} aria-hidden="true" /> DESTINATION BRIEFING
           </div>
-          <h2 id="ts-guide-heading">{city} Concierge Dossier</h2>
+          <h3>First-Time Guide to {city}</h3>
           <p className="ts-guide-subtitle">
             {aiGuide?.intro ||
               `Cultural etiquette, regional cuisine, verified safety contacts, weather packing, and interactive district notes curated for your ${city} stay.`}
@@ -335,15 +359,15 @@ Keep everything concise, factual, and culturally accurate. Never invent phone nu
 
       <nav className="ts-guide-sticky-nav" aria-label="Travel guide categories">
         {GUIDE_SECTIONS.map(({ id, label, Icon }) => (
-          <a
+          <button
+            type="button"
             key={id}
-            href={`#${id}`}
             className={activeCategory === id ? 'active' : ''}
-            onClick={() => setActiveCategory(id)}
+            onClick={() => jumpToCategory(id)}
           >
             <Icon size={14} aria-hidden="true" />
             <span>{label}</span>
-          </a>
+          </button>
         ))}
       </nav>
 
@@ -589,12 +613,12 @@ Keep everything concise, factual, and culturally accurate. Never invent phone nu
             </div>
           </details>
 
-          <details id="tg-essentials" className="ts-guide-card">
+          <details id="tg-essentials" className="ts-guide-card" open>
             <summary>
               <CloudSun size={18} aria-hidden="true" />
               <div>
-                <h3>Travel Essentials &amp; Forecast Packing</h3>
-                <small>Tailored from weather outlook, currency, power &amp; transit</small>
+                <h3>First-Time Arrival &amp; Travel Essentials</h3>
+                <small>Airport transit, SIM/eSIM, currency, power &amp; forecast packing</small>
               </div>
               <button
                 type="button"
@@ -610,11 +634,13 @@ Keep everything concise, factual, and culturally accurate. Never invent phone nu
             </summary>
             <div className="ts-guide-body">
               <ul className="ts-guide-list">
+                <li><b>Arrival &amp; Transit Card:</b> Pick up a reloadable metro/transit smartcard or prebook official airport express transfer inside the arrivals hall before boarding ride-hails.</li>
+                <li><b>SIM &amp; Connectivity:</b> Activate a regional eSIM or airport counter data SIM on landing so offline maps, rail timetables, and emergency dialing stay active.</li>
                 {packingList.map((item, i) => <li key={i}>{item}</li>)}
                 {countryFacts && (
                   <>
-                    <li><b>Currency &amp; Payments:</b> {countryFacts.currency} — notify your bank for international cards and carry modest cash for transit kiosks.</li>
-                    <li><b>Power &amp; SIM:</b> {countryFacts.plug} — keep an eSIM or local airport SIM ready for maps.</li>
+                    <li><b>Currency &amp; Payments:</b> {countryFacts.currency} — notify your bank for international cards and carry modest cash for small stalls and transit kiosks.</li>
+                    <li><b>Power &amp; Plugs:</b> {countryFacts.plug} — pack a universal surge-protected adapter if travelling internationally.</li>
                   </>
                 )}
               </ul>
