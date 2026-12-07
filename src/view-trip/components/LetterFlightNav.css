@@ -5,6 +5,7 @@
 
 @media (min-width: 1024px) and (pointer: fine) {
   .view-shell {
+    padding-left: clamp(20px, 5vw, 72px);
     padding-right: 215px;
   }
 
