@@ -12,21 +12,6 @@ const CATEGORY_RULES = {
   theatre: /\b(theatre|theater|stage play|drama|musical|performance|play)\b/i,
   arts: /\b(art|arts|culture|craft|painting|photography|gallery|museum)\b/i,
 };
-
-const CATEGORIES = {
-  music: ['music', 'concerts', 'live-music'],
-  comedy: ['comedy', 'stand-up-comedy'],
-  arts: ['art', 'arts', 'fine-arts'],
-  exhibitions: ['exhibitions'],
-  dance: ['dance', 'parties'],
-  festivals: ['festivals'],
-  sports: ['sports'],
-  theatre: ['theatre', 'performances'],
-  workshops: ['workshops'],
-  food: ['food-drinks'],
-  business: ['business'],
-  family: ['kids', 'family'],
-};
 const ALL_EVENTS_CATEGORIES = [
   'comedy', 'live-music', 'theatre', 'sports', 'exhibitions', 'festivals',
   'dance', 'workshops', 'food-drinks', 'business', 'kids', 'art', 'open-mic',
@@ -52,8 +37,14 @@ function decodeHtml(value = '') {
   return String(value)
     .replace(/<[^>]*>/g, ' ')
     .replace(/&amp;/gi, '&').replace(/&quot;/gi, '"').replace(/&#39;|&apos;/gi, "'")
-    .replace(/&nbsp;/gi, ' ').replace(/&#(\d+);/g, (_, code) => String.fromCodePoint(Number(code)))
-    .replace(/&#x([\da-f]+);/gi, (_, code) => String.fromCodePoint(parseInt(code, 16)))
+    .replace(/&nbsp;/gi, ' ').replace(/&#(\d+);/g, (_, code) => {
+      const n = Number(code);
+      return Number.isInteger(n) && n >= 0 && n <= 0x10ffff ? String.fromCodePoint(n) : '';
+    })
+    .replace(/&#x([\da-f]+);/gi, (_, code) => {
+      const n = parseInt(code, 16);
+      return Number.isInteger(n) && n >= 0 && n <= 0x10ffff ? String.fromCodePoint(n) : '';
+    })
     .replace(/\s+/g, ' ').trim();
 }
 
@@ -190,13 +181,24 @@ async function fetchProviderPage(url, source) {
 }
 
 async function fetchEventDetails(urls, source, start, end) {
-  const results = await Promise.all(urls.map(async (url) => {
-    try {
-      const html = await fetchHtml(url, 2800);
-      const items = parseJsonLd(html);
-      return items.map((item) => eventFromStructuredData(item, url, source)).filter(Boolean);
-    } catch { return []; }
-  }));
+  const capped = urls.slice(0, 12);
+  const results = [];
+  for (let i = 0; i < capped.length; i += 4) {
+    const batch = capped.slice(i, i + 4);
+    const settled = await Promise.all(
+      batch.map(async (url) => {
+        try {
+          const html = await fetchHtml(url, 2800);
+          return parseJsonLd(html)
+            .map((item) => eventFromStructuredData(item, url, source))
+            .filter(Boolean);
+        } catch {
+          return [];
+        }
+      })
+    );
+    results.push(...settled);
+  }
   return results.flat().filter((event) => event.date >= start && event.date <= end);
 }
 
@@ -235,7 +237,7 @@ function normalizeName(value = '', city = '') {
 }
 
 function normalizeVenue(value = '', city = '') {
-  const cityPattern = city ? new RegExp(`\\b${city.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\$&')}\\b`, 'ig') : null;
+  const cityPattern = city ? new RegExp(`\\b${city.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'ig') : null;
   return decodeHtml(value).toLowerCase()
     .replace(cityPattern || /$^/, ' ')
     .replace(/\b(?:ncr|national capital region|india)\b/g, ' ')
@@ -330,6 +332,63 @@ function validDate(value) {
   return /^\d{4}-\d{2}-\d{2}$/.test(String(value || '')) && !Number.isNaN(new Date(`${value}T12:00:00`).getTime());
 }
 
+const COUNTRY_CODE_BY_CITY = {
+  tokyo: 'JP', kyoto: 'JP', osaka: 'JP', sapporo: 'JP', japan: 'JP',
+  beijing: 'CN', shanghai: 'CN', guangzhou: 'CN', chengdu: 'CN', china: 'CN',
+  paris: 'FR', lyon: 'FR', nice: 'FR', france: 'FR',
+  rome: 'IT', milan: 'IT', venice: 'IT', amalfi: 'IT', florence: 'IT', italy: 'IT',
+  zurich: 'CH', geneva: 'CH', zermatt: 'CH', lucerne: 'CH', switzerland: 'CH',
+  london: 'GB', edinburgh: 'GB', manchester: 'GB', 'united kingdom': 'GB', uk: 'GB',
+  'new york': 'US', 'los angeles': 'US', chicago: 'US', 'san francisco': 'US', miami: 'US',
+  singapore: 'SG', bangkok: 'TH', phuket: 'TH', chiang: 'TH', thailand: 'TH',
+  dubai: 'AE', 'abu dhabi': 'AE', bali: 'ID', denpasar: 'ID', jakarta: 'ID',
+  delhi: 'IN', 'new delhi': 'IN', mumbai: 'IN', jaipur: 'IN', bengaluru: 'IN',
+  bangalore: 'IN', goa: 'IN', hyderabad: 'IN', chennai: 'IN', kolkata: 'IN',
+  pune: 'IN', indore: 'IN', bhopal: 'IN', udaipur: 'IN', kochi: 'IN', varanasi: 'IN',
+};
+
+async function fetchPublicHolidaysForWindow(fullCityQuery, cityRaw, start, end) {
+  const lower = String(fullCityQuery || cityRaw || '').toLowerCase().trim();
+  const orderedEntries = Object.entries(COUNTRY_CODE_BY_CITY).sort((a, b) => b[0].length - a[0].length);
+  const matched = orderedEntries.find(([key]) =>
+    new RegExp(`\\b${key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(lower)
+  );
+  const code = matched?.[1] || '';
+  if (!code) return [];
+  const years = [...new Set([start.slice(0, 4), end.slice(0, 4)])].filter((y) => /^\d{4}$/.test(y));
+  const out = [];
+  for (const year of years) {
+    try {
+      const resp = await fetch(`https://date.nager.at/api/v3/PublicHolidays/${year}/${code}`, {
+        signal: AbortSignal.timeout(4000),
+      });
+      if (!resp.ok) continue;
+      const list = await resp.json();
+      if (!Array.isArray(list)) continue;
+      list.forEach((h) => {
+        if (h?.date && h.date >= start && h.date <= end) {
+          out.push({
+            id: `holiday-${code}-${h.date}-${h.localName || h.name}`,
+            name: h.name || h.localName,
+            category: 'festivals',
+            date: h.date,
+            time: 'All day',
+            venue: `${cityRaw} (${code} official holiday)`,
+            description: h.localName && h.localName !== h.name ? `Local name: ${h.localName}. Official public observance during your trip.` : 'Official public holiday / observance on your travel dates.',
+            price: 'Public Observance',
+            image: '',
+            url: `https://www.google.com/search?q=${encodeURIComponent(`${h.name} ${cityRaw} ${h.date}`)}`,
+            source: 'Nager.Date Holidays',
+          });
+        }
+      });
+    } catch {
+      // Ignore holiday timeout
+    }
+  }
+  return out;
+}
+
 export default async function handler(req, res) {
   const query = req.query || {};
   const { raw: cityName, slug, bmsSlug } = normalizeCity(query.city || '');
@@ -348,33 +407,37 @@ export default async function handler(req, res) {
   const gigsUrl = `https://gigsnshows.com/${slug}/`;
   const thumpUrl = 'https://thumpn.com/';
   const providerUrls = [
-    ...allEventsUrls.map((url) => ({ url, source: 'AllEvents', detailLimit: 42 })),
-    ...allEventsCategoryUrls.map((url) => ({ url, source: 'AllEvents', detailLimit: 0 })),
-    { url: bmsUrl, source: 'BookMyShow', detailLimit: 18 },
-    { url: districtUrl, source: 'District', detailLimit: 36 },
-    { url: gigsUrl, source: 'GigsNShows', detailLimit: 48 },
+    ...allEventsUrls.map((url) => ({ url, source: 'AllEvents', detailLimit: 24 })),
+    ...allEventsCategoryUrls.slice(0, 4).map((url) => ({ url, source: 'AllEvents', detailLimit: 0 })),
+    { url: bmsUrl, source: 'BookMyShow', detailLimit: 12 },
+    { url: districtUrl, source: 'District', detailLimit: 16 },
+    { url: gigsUrl, source: 'GigsNShows', detailLimit: 16 },
     { url: thumpUrl, source: 'ThumpN', detailLimit: 0 },
   ];
-  const pages = await Promise.all(providerUrls.map(({ url, source }) => fetchProviderPage(url, source)));
+  const [pages, holidays] = await Promise.all([
+    Promise.all(providerUrls.map(({ url, source }) => fetchProviderPage(url, source))),
+    fetchPublicHolidaysForWindow(query.city, cityName, start, end),
+  ]);
   const details = await Promise.all(providerUrls.map((provider, index) =>
     fetchEventDetails(pages[index].links.slice(0, provider.detailLimit), provider.source, start, end)));
-  const providerNames = [...new Set(providerUrls.map((provider) => provider.source))];
+  const providerNames = [...new Set([...providerUrls.map((provider) => provider.source), 'Nager.Date Holidays'])];
   const providers = providerNames.map((name) => {
+    if (name === 'Nager.Date Holidays') return { name, ok: true, eventsFound: holidays.length };
     const indices = providerUrls.map((provider, index) => provider.source === name ? index : -1).filter((index) => index >= 0);
     const eventsFound = indices.reduce((count, index) => count + pages[index].events.length + details[index].length, 0);
     return { name, ok: indices.some((index) => !pages[index].error), eventsFound };
   });
-  const cityEvents = [
+  const scrapedEvents = [
     ...pages.flatMap((page) => page.events),
     ...details.flat(),
   ].filter((event) => inDateRange(event, start, end)).filter((event) => matchesCity(event, cityName));
-  const combined = dedupeEvents(cityEvents, cityName)
+  const combinedRaw = dedupeEvents([...scrapedEvents, ...holidays], cityName)
     .filter((event) => matchesCategory(event, category))
     .filter((event) => matchesSearch(event, search))
     .slice(0, 180);
   return res.status(200).json({
-    live: combined.length > 0,
-    events: combined,
+    live: combinedRaw.length > 0,
+    events: combinedRaw,
     city: cityName,
     startDate: start,
     endDate: end,
@@ -382,7 +445,9 @@ export default async function handler(req, res) {
     search,
     providers,
     updatedAt: new Date().toISOString(),
-    message: combined.length ? `Showing ${combined.length} event${combined.length === 1 ? '' : 's'} from ${providers.filter((provider) => provider.eventsFound).map((provider) => provider.name).join(', ')}.` : 'No individual events with verifiable dates were returned for this city and trip window.',
+    message: combinedRaw.length
+      ? `Showing ${combinedRaw.length} verified event${combinedRaw.length === 1 ? '' : 's'} & cultural highlight${combinedRaw.length === 1 ? '' : 's'} for ${cityName}.`
+      : 'No ticketed event listings with verifiable dates were returned for this exact window.',
   });
 }
 

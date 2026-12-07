@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
-import { Compass, Menu, X, LogOut, Moon, Sun, ArrowUpRight } from 'lucide-react';
+import { Menu, X, LogOut, Moon, Sun, ArrowUpRight, Sparkles } from 'lucide-react';
 import { useTheme } from '@/context/ThemeContext';
+import BrandLogo from './BrandLogo';
 
 function readStoredUser() {
   try {
@@ -20,7 +21,7 @@ function readStoredUser() {
 function Header() {
   const [user, setUser] = useState(null);
   const [open, setOpen] = useState(false);
-  const { theme, toggleTheme } = useTheme();
+  const { theme, toggleTheme, motionEnabled, toggleMotion } = useTheme();
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -49,12 +50,7 @@ function Header() {
   return (
     <header className="app-header ts-header">
       <Link className="brand" to="/" data-cursor="Home">
-        <span className="brand-mark" aria-hidden="true">
-          <Compass size={19} strokeWidth={1.8} />
-        </span>
-        <span>
-          Trip<span>Sphere</span>
-        </span>
+        <BrandLogo size={34} />
       </Link>
 
       <button
@@ -81,8 +77,20 @@ function Header() {
 
         <button
           type="button"
+          className={`ts-motion-toggle${motionEnabled ? ' is-on' : ''}`}
+          onClick={toggleMotion}
+          aria-pressed={motionEnabled}
+          aria-label={motionEnabled ? 'Turn ambient motion off' : 'Turn ambient motion on'}
+          title={motionEnabled ? 'Pause ambient motion' : 'Resume ambient motion'}
+        >
+          <Sparkles size={13} aria-hidden="true" />
+          <span>{motionEnabled ? 'Motion on' : 'Motion off'}</span>
+        </button>
+
+        <button
+          type="button"
           className="theme-toggle-btn ts-theme-toggle"
-          onClick={toggleTheme}
+          onClick={(e) => toggleTheme(e)}
           aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
           title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
         >

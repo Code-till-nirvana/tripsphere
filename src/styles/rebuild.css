@@ -64,7 +64,7 @@ body {
 
 ::selection {
   background: var(--ts-accent);
-  color: #ffffff;
+  color: var(--ts-on-accent);
 }
 
 ::-webkit-scrollbar {
@@ -674,12 +674,6 @@ body {
   background: linear-gradient(180deg, rgba(10, 15, 14, 0.05) 35%, rgba(10, 15, 14, 0.62) 100%);
 }
 
-.ts-tilt-sheen {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-}
-
 .ts-tilt-badge {
   position: absolute;
   left: 14px;
@@ -1185,8 +1179,1030 @@ body {
     display: none !important;
   }
   .ts-tilt-card,
-  .ts-bento-card {
+  .ts-bento-card,
+  .ts-ambient-pattern.is-animated,
+  .ts-kinetic-curtain,
+  .ts-mode-actor {
     transition: none !important;
     transform: none !important;
+    animation: none !important;
+  }
+  ::view-transition-new(root),
+  ::view-transition-old(root) {
+    animation: none !important;
+  }
+}
+
+
+/* =====================================================================
+   Phase 2 Luxury Editorial & Interactive Systems
+   ===================================================================== */
+
+/* Hide OS cursor everywhere on desktop when custom pointer is active */
+html.ts-custom-cursor-active,
+html.ts-custom-cursor-active *,
+html.ts-custom-cursor-active button,
+html.ts-custom-cursor-active a,
+html.ts-custom-cursor-active canvas {
+  cursor: none !important;
+}
+
+/* Ink-wash View Transition between Light (Paper) & Dark (Night) modes */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+::view-transition-new(root) {
+  z-index: 9998;
+  animation: ts-theme-reveal 0.72s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes ts-theme-reveal {
+  from {
+    clip-path: circle(0px at var(--ts-vt-x, 85%) var(--ts-vt-y, 36px));
+  }
+  to {
+    clip-path: circle(var(--ts-vt-r, 150vmax) at var(--ts-vt-x, 85%) var(--ts-vt-y, 36px));
+  }
+}
+
+/* Redesigned Brand Logo Lockup */
+.ts-brand-lockup {
+  display: inline-flex;
+  align-items: center;
+  gap: 11px;
+}
+
+.ts-brand-emblem {
+  flex-shrink: 0;
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.brand:hover .ts-brand-emblem {
+  transform: rotate(12deg) scale(1.04);
+}
+
+.ts-logo-bg {
+  fill: #0d1614;
+}
+
+.ts-logo-ring,
+.ts-logo-meridian {
+  stroke: #22b89f;
+}
+
+.ts-logo-meridian {
+  stroke-opacity: 0.7;
+}
+
+.ts-logo-arc {
+  stroke: #e0a458;
+}
+
+.ts-logo-star {
+  fill: #e0a458;
+}
+
+.ts-logo-core {
+  fill: #0d1614;
+}
+
+.ts-brand-wordmark {
+  display: flex;
+  flex-direction: column;
+  line-height: 1;
+}
+
+.ts-brand-wordmark strong {
+  font-family: var(--font-display);
+  font-size: 21px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--ts-ink);
+}
+
+.ts-brand-wordmark strong em {
+  font-style: italic;
+  color: var(--ts-accent);
+  font-weight: 600;
+}
+
+.ts-brand-wordmark small {
+  font-size: 9px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--ts-ink-muted);
+  margin-top: 3px;
+  font-weight: 700;
+}
+
+.ts-brand-lockup.on-dark .ts-brand-wordmark strong {
+  color: #f4f1ea;
+}
+
+.ts-brand-lockup.on-dark .ts-brand-wordmark small {
+  color: #8da29b;
+}
+
+/* Motion Toggle Pill */
+.ts-motion-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--ts-border);
+  background: var(--ts-surface-soft);
+  color: var(--ts-ink-muted);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.ts-motion-toggle.is-on {
+  color: var(--ts-accent);
+  border-color: rgba(11, 122, 105, 0.3);
+  background: var(--ts-accent-soft);
+}
+
+/* Cat Cafe Inspired Drifting Travel Motif Backdrop */
+.ts-ambient-pattern {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0.42;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180' viewBox='0 0 180 180' fill='none'%3E%3Cpath d='M0 45C45 25 135 65 180 45' stroke='%230b7a69' stroke-opacity='0.14' stroke-width='1.1' stroke-dasharray='4 6'/%3E%3Cpath d='M0 135C45 115 135 155 180 135' stroke='%23c27d2b' stroke-opacity='0.14' stroke-width='1.1' stroke-dasharray='4 6'/%3E%3Ccircle cx='44' cy='44' r='10' stroke='%230b7a69' stroke-opacity='0.14' stroke-width='1.1'/%3E%3Cpath d='M44 36L46 42L52 44L46 46L44 52L42 46L36 44L42 42Z' fill='%230b7a69' fill-opacity='0.14'/%3E%3Cpath d='M132 122L144 128L134 134L136 128L126 125Z' stroke='%23c27d2b' stroke-opacity='0.18' stroke-width='1.1'/%3E%3C/svg%3E");
+  background-size: 180px 180px;
+}
+
+[data-theme='dark'] .ts-ambient-pattern {
+  opacity: 0.24;
+}
+
+.ts-ambient-pattern.is-animated {
+  animation: ts-pattern-drift 28s linear infinite;
+}
+
+.ts-ambient-pattern.is-paused {
+  animation-play-state: paused;
+}
+
+@keyframes ts-pattern-drift {
+  from {
+    background-position: 0 0;
+  }
+  to {
+    background-position: 180px 180px;
+  }
+}
+
+.ts-hero > *,
+.ts-destinations-section,
+.ts-bento-section,
+.ts-reviews-section,
+.view-shell > * {
+  position: relative;
+  z-index: 1;
+}
+
+/* Kinetic "Clarity" Word Wipe */
+.ts-kinetic-word {
+  position: relative;
+  display: inline-block;
+  vertical-align: baseline;
+  padding: 0 4px;
+}
+
+.ts-kinetic-text {
+  font-style: italic;
+  color: var(--ts-accent);
+  display: inline-block;
+}
+
+.ts-kinetic-curtain {
+  position: absolute;
+  inset: 4% 0;
+  background: var(--ts-brass);
+  border-radius: 6px;
+  transform: scaleX(0);
+  transform-origin: left center;
+  pointer-events: none;
+  transition: transform 0.26s cubic-bezier(0.77, 0, 0.175, 1);
+}
+
+.ts-kinetic-word.phase-cover .ts-kinetic-curtain {
+  transform: scaleX(1);
+  transform-origin: left center;
+}
+
+.ts-kinetic-word.phase-reveal .ts-kinetic-curtain {
+  transform: scaleX(0);
+  transform-origin: right center;
+}
+
+/* Globe Empty State & Controls */
+.ts-globe-controls-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.ts-globe-reset {
+  border: 1px solid var(--ts-border);
+  background: var(--ts-surface-soft);
+  color: var(--ts-ink-secondary);
+  border-radius: 999px;
+  padding: 5px 10px;
+  font-size: 11px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+}
+
+.ts-globe-empty-pill {
+  position: absolute;
+  left: 50%;
+  bottom: 14px;
+  transform: translateX(-50%);
+  background: rgba(13, 22, 20, 0.84);
+  color: #f4f1ea;
+  padding: 7px 14px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  pointer-events: none;
+  white-space: nowrap;
+  max-width: 92%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Comparison Sequential Tick Pill */
+.ts-check-pop {
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  width: 28px !important;
+  height: 28px !important;
+  padding: 0 !important;
+  border-radius: 999px;
+  background: var(--ts-accent-soft);
+  color: var(--ts-accent) !important;
+  margin: 0 auto;
+}
+
+.ts-comparison-row-animated:hover {
+  background: var(--ts-surface-soft);
+}
+
+/* Horizontal Rotating Reviews Carousel */
+.ts-reviews-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 20px;
+  margin-bottom: 32px;
+  flex-wrap: wrap;
+}
+
+.ts-review-controls {
+  display: inline-flex;
+  gap: 8px;
+}
+
+.ts-round-ctrl {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: 1px solid var(--ts-border);
+  background: var(--ts-surface);
+  color: var(--ts-ink);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: border-color 0.2s ease, transform 0.2s ease;
+}
+
+.ts-round-ctrl:hover {
+  border-color: var(--ts-accent);
+  transform: translateY(-2px);
+}
+
+.ts-reviews-carousel {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.ts-review-card.is-featured {
+  border-color: var(--ts-accent);
+  box-shadow: var(--ts-shadow-md);
+}
+
+.ts-review-dots {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 22px;
+}
+
+.ts-review-dots button {
+  width: 8px;
+  height: 8px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: var(--ts-border);
+  cursor: pointer;
+  transition: width 0.25s ease, background-color 0.25s ease;
+}
+
+.ts-review-dots button.active {
+  width: 26px;
+  background: var(--ts-accent);
+}
+
+/* Transport Corridor Advisory & Mode Selection Micro-Animation */
+.ts-corridor-advisory {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  border: 1px solid rgba(194, 125, 43, 0.35);
+  background: var(--ts-brass-soft);
+  color: var(--ts-ink);
+  margin: 16px 0 8px;
+}
+
+.ts-corridor-advisory svg {
+  color: var(--ts-brass);
+  margin-top: 2px;
+  flex-shrink: 0;
+}
+
+.ts-corridor-advisory b {
+  display: block;
+  font-size: 13px;
+}
+
+.ts-corridor-advisory span {
+  display: block;
+  font-size: 12px;
+  color: var(--ts-ink-secondary);
+  margin-top: 3px;
+}
+
+.ts-mode-stage {
+  position: relative;
+  height: 44px;
+  margin: 10px 0 14px;
+  border-radius: 12px;
+  background: var(--ts-accent-soft);
+  border: 1px solid var(--ts-border);
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  padding: 0 16px;
+  justify-content: flex-end;
+}
+
+.ts-mode-track {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  top: 50%;
+  height: 2px;
+  border-top: 2px dashed rgba(11, 122, 105, 0.35);
+}
+
+.ts-mode-actor {
+  position: absolute;
+  left: 16px;
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  background: var(--ts-accent);
+  color: var(--ts-on-accent);
+  display: grid;
+  place-items: center;
+  animation: ts-transport-glide 1.15s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.ts-mode-stage.is-flight .ts-mode-actor {
+  animation: ts-plane-takeoff 1.15s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.ts-mode-stage small {
+  position: relative;
+  z-index: 2;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ts-accent);
+}
+
+@keyframes ts-transport-glide {
+  0% {
+    transform: translateX(0);
+    opacity: 0;
+  }
+  20% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(calc(100% + 220px));
+    opacity: 0.95;
+  }
+}
+
+@keyframes ts-plane-takeoff {
+  0% {
+    transform: translate(0, 8px) rotate(-8deg);
+    opacity: 0;
+  }
+  25% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(230px, -9px) rotate(4deg);
+    opacity: 0.95;
+  }
+}
+
+/* Hotel Preview Modal & Multi-Provider Pills */
+.ts-hotel-actions {
+  margin-top: 12px;
+  display: grid;
+  gap: 8px;
+}
+
+.ts-hotel-preview-btn {
+  width: 100%;
+  justify-content: center;
+  padding: 9px 14px;
+  font-size: 12px;
+}
+
+.ts-provider-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.ts-hotel-modal {
+  max-width: 560px;
+}
+
+.ts-hotel-modal-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.ts-hotel-modal-head small {
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  color: var(--ts-accent);
+  font-weight: 800;
+}
+
+.ts-hotel-modal-head h2 {
+  margin: 4px 0;
+  font-family: var(--font-display);
+  font-size: 24px;
+}
+
+.ts-hotel-modal-head p {
+  margin: 0;
+  font-size: 12px;
+  color: var(--ts-ink-muted);
+}
+
+.ts-hotel-modal-hero {
+  margin-top: 14px;
+  height: 170px;
+  border-radius: 14px;
+  overflow: hidden;
+}
+
+.ts-hotel-modal-hero img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.ts-hotel-modal-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  align-items: center;
+  margin: 14px 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--ts-surface-soft);
+  font-size: 12px;
+}
+
+.ts-hotel-modal-meta span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ts-hotel-modal-meta b {
+  margin-left: auto;
+  color: var(--ts-accent);
+}
+
+.ts-hotel-redirect-list {
+  display: grid;
+  gap: 9px;
+}
+
+.ts-provider-redirect {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 15px;
+  border-radius: 14px;
+  border: 1px solid var(--ts-border);
+  background: var(--ts-surface);
+  color: var(--ts-ink);
+  text-decoration: none;
+  transition: border-color 0.2s ease, transform 0.2s ease;
+}
+
+.ts-provider-redirect:hover {
+  border-color: var(--ts-accent);
+  transform: translateY(-2px);
+}
+
+.ts-provider-redirect b {
+  display: block;
+  font-size: 14px;
+}
+
+.ts-provider-redirect small {
+  display: block;
+  font-size: 11px;
+  color: var(--ts-ink-muted);
+  margin-top: 2px;
+}
+
+/* Magazine Editorial Travel Guide */
+.ts-guide-section {
+  margin-top: 40px;
+}
+
+.ts-guide-hero {
+  position: relative;
+  min-height: 310px;
+  border-radius: 26px;
+  overflow: hidden;
+  background: #0d2b26;
+  color: #f4f1ea;
+  display: flex;
+  align-items: flex-end;
+  padding: clamp(24px, 4vw, 44px);
+}
+
+.ts-guide-hero img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.ts-guide-hero-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(10, 15, 14, 0.25) 0%, rgba(10, 15, 14, 0.88) 100%);
+}
+
+.ts-guide-hero-content {
+  position: relative;
+  z-index: 2;
+  max-width: 78ch;
+}
+
+.ts-guide-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+}
+
+.ts-guide-hero-content h2 {
+  font-family: var(--font-display);
+  font-size: clamp(32px, 4.4vw, 52px);
+  line-height: 1.06;
+  margin: 14px 0 10px;
+}
+
+.ts-guide-subtitle {
+  font-size: 16px;
+  line-height: 1.65;
+  color: #dce6e2;
+  margin: 0;
+}
+
+.ts-guide-hero-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.ts-guide-hero-meta span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  font-size: 12px;
+}
+
+.ts-guide-sticky-nav {
+  position: sticky;
+  top: 76px;
+  z-index: 25;
+  margin: 18px 0;
+  padding: 10px 12px;
+  border-radius: 16px;
+  background: var(--ts-surface);
+  border: 1px solid var(--ts-border);
+  box-shadow: var(--ts-shadow-sm);
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+}
+
+.ts-guide-sticky-nav a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 13px;
+  border-radius: 999px;
+  text-decoration: none;
+  color: var(--ts-ink-secondary);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  transition: all 0.18s ease;
+}
+
+.ts-guide-sticky-nav a:hover,
+.ts-guide-sticky-nav a.active {
+  background: var(--ts-accent);
+  color: var(--ts-on-accent);
+}
+
+.ts-guide-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(320px, 0.9fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.ts-guide-articles {
+  display: grid;
+  gap: 14px;
+}
+
+.ts-guide-card {
+  background: var(--ts-surface);
+  border: 1px solid var(--ts-border);
+  border-radius: 20px;
+  padding: 18px 20px;
+  box-shadow: var(--ts-shadow-sm);
+}
+
+.ts-guide-card summary {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.ts-guide-card summary::-webkit-details-marker {
+  display: none;
+}
+
+.ts-guide-card summary > svg {
+  color: var(--ts-accent);
+  flex-shrink: 0;
+}
+
+.ts-guide-card summary h3 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 21px;
+  color: var(--ts-ink);
+}
+
+.ts-guide-card summary small {
+  display: block;
+  font-size: 12px;
+  color: var(--ts-ink-muted);
+  margin-top: 2px;
+}
+
+.ts-bookmark-btn {
+  margin-left: auto;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid var(--ts-border);
+  background: var(--ts-surface-soft);
+  color: var(--ts-ink-muted);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.ts-bookmark-btn.saved {
+  color: var(--ts-brass);
+  border-color: var(--ts-brass);
+}
+
+.ts-guide-body {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--ts-border);
+  font-size: 14px;
+  line-height: 1.65;
+  color: var(--ts-ink-secondary);
+}
+
+.ts-guide-pills-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.ts-guide-subcard {
+  padding: 12px;
+  border-radius: 13px;
+  background: var(--ts-surface-soft);
+  border: 1px solid var(--ts-border);
+}
+
+.ts-guide-subcard b {
+  display: block;
+  color: var(--ts-ink);
+  font-size: 13px;
+  margin-bottom: 4px;
+}
+
+.ts-guide-subcard p {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.ts-guide-list {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 7px;
+}
+
+.ts-source-note {
+  display: block;
+  margin-top: 12px;
+  font-size: 11px;
+  color: var(--ts-ink-muted);
+}
+
+.ts-emergency-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.ts-emergency-grid div {
+  padding: 12px;
+  border-radius: 13px;
+  background: var(--ts-surface-soft);
+  border: 1px solid var(--ts-border);
+}
+
+.ts-emergency-grid small {
+  display: block;
+  font-size: 10px;
+  font-weight: 800;
+  color: var(--ts-accent);
+  letter-spacing: 0.08em;
+}
+
+.ts-emergency-grid b {
+  display: block;
+  font-size: 15px;
+  color: var(--ts-ink);
+  margin-top: 4px;
+}
+
+.ts-guide-sidebar {
+  display: grid;
+  gap: 16px;
+  position: sticky;
+  top: 140px;
+}
+
+.ts-guide-map-card,
+.ts-guide-chat-card {
+  background: var(--ts-surface);
+  border: 1px solid var(--ts-border);
+  border-radius: 20px;
+  padding: 18px;
+  box-shadow: var(--ts-shadow-sm);
+}
+
+.ts-guide-map-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.ts-guide-map-head small {
+  font-size: 10px;
+  font-weight: 800;
+  color: var(--ts-accent);
+  letter-spacing: 0.08em;
+}
+
+.ts-guide-map-head h4,
+.ts-guide-chat-head h4 {
+  margin: 2px 0 0;
+  font-size: 16px;
+  color: var(--ts-ink);
+}
+
+.ts-guide-map-filters {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.ts-guide-map-filters button {
+  border: 1px solid var(--ts-border);
+  background: var(--ts-surface-soft);
+  color: var(--ts-ink-secondary);
+  padding: 5px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.ts-guide-map-filters button.active {
+  background: var(--ts-accent);
+  color: var(--ts-on-accent);
+  border-color: var(--ts-accent);
+}
+
+.ts-guide-leaflet {
+  height: 220px;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1px solid var(--ts-border);
+}
+
+.ts-guide-chat-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.ts-guide-chat-head svg {
+  color: var(--ts-accent);
+}
+
+.ts-guide-chat-head small {
+  font-size: 11px;
+  color: var(--ts-ink-muted);
+}
+
+.ts-guide-starters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.ts-guide-starters button {
+  border: 1px solid var(--ts-border);
+  background: var(--ts-surface-soft);
+  color: var(--ts-ink-secondary);
+  border-radius: 999px;
+  padding: 5px 10px;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.ts-guide-messages {
+  max-height: 240px;
+  overflow-y: auto;
+  display: grid;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.ts-guide-msg {
+  padding: 10px 12px;
+  border-radius: 13px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.ts-guide-msg.is-assistant {
+  background: var(--ts-surface-soft);
+  border: 1px solid var(--ts-border);
+  color: var(--ts-ink);
+}
+
+.ts-guide-msg.is-user {
+  background: var(--ts-accent);
+  color: var(--ts-on-accent);
+  justify-self: end;
+}
+
+.ts-guide-msg small {
+  display: block;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: var(--ts-accent);
+  text-transform: uppercase;
+  margin-bottom: 3px;
+}
+
+.ts-guide-msg p {
+  margin: 0;
+}
+
+.ts-guide-chat-form {
+  display: flex;
+  gap: 8px;
+}
+
+.ts-guide-chat-form input {
+  flex: 1;
+  border: 1px solid var(--ts-border);
+  background: var(--ts-surface-soft);
+  color: var(--ts-ink);
+  border-radius: 11px;
+  padding: 10px 12px;
+  font-size: 13px;
+}
+
+.ts-guide-chat-form button {
+  border: 0;
+  background: var(--ts-accent);
+  color: var(--ts-on-accent);
+  border-radius: 11px;
+  padding: 0 14px;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+@media (max-width: 1050px) {
+  .ts-reviews-carousel {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ts-guide-layout {
+    grid-template-columns: 1fr;
+  }
+  .ts-guide-sidebar {
+    position: static;
+  }
+}
+
+@media (max-width: 640px) {
+  .ts-reviews-carousel,
+  .ts-guide-pills-grid,
+  .ts-emergency-grid {
+    grid-template-columns: 1fr;
   }
 }

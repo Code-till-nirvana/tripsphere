@@ -1,5 +1,6 @@
-import { Compass, ShieldCheck } from 'lucide-react';
+import { ShieldCheck } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import BrandLogo from '@/components/custom/BrandLogo';
 
 function Footer() {
   return (
@@ -7,19 +8,14 @@ function Footer() {
       <div className="footer-main">
         <div className="footer-brand">
           <div className="brand footer-brand-mark">
-            <span className="brand-mark">
-              <Compass size={20} strokeWidth={1.8} />
-            </span>
-            <span>
-              Trip<span>Sphere</span>
-            </span>
+            <BrandLogo size={36} darkText />
           </div>
           <p>
             Interactive 3D atlas, non-repeating day-by-day itineraries, multi-modal transport
-            comparison, weather forecasting, and local discovery in one workspace.
+            comparison, weather forecasting, and verified travel guides in one workspace.
           </p>
           <span className="footer-trust">
-            <ShieldCheck size={16} /> Built for intentional travel
+            <ShieldCheck size={16} aria-hidden="true" /> Built for intentional travel
           </span>
         </div>
 
@@ -34,11 +30,11 @@ function Footer() {
             <b>Capabilities</b>
             <Link to="/create-trip">Day-by-day routes</Link>
             <Link to="/create-trip">Flight &amp; rail compare</Link>
-            <Link to="/create-trip">Neighborhood explore</Link>
+            <Link to="/create-trip">Destination travel guide</Link>
           </div>
           <div>
             <b>Craft</b>
-            <a href="#features">Bento workspace</a>
+            <a href="#features">Studio comparison</a>
             <a href="#destinations">Featured corridors</a>
             <a href="#reviews">Traveller notes</a>
           </div>
@@ -47,7 +43,7 @@ function Footer() {
 
       <div className="footer-bottom">
         <span>© 2026 TripSphere · Atlas &amp; Journey Studio</span>
-        <span>All routes, fares &amp; weather fetched with live fallbacks</span>
+        <span>Verified data separated cleanly from AI guidance</span>
       </div>
     </footer>
   );

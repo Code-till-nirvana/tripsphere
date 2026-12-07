@@ -5,8 +5,11 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { ArrowRight, CalendarDays, Compass, Globe2, MapPin } from 'lucide-react';
 import InteractiveGlobe from './InteractiveGlobe';
 import DestinationTiltCard from '@/components/motion/DestinationTiltCard';
+import KineticWordWipe from '@/components/motion/KineticWordWipe';
+import AmbientPattern from '@/components/motion/AmbientPattern';
 import FeatureShowcase from './FeatureShowcase';
 import Footer from '@/view-trip/components/Footer';
+import { useTheme } from '@/context/ThemeContext';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -64,9 +67,11 @@ const FEATURED_DESTINATIONS = [
 export default function Hero() {
   const navigate = useNavigate();
   const rootRef = useRef(null);
+  const { motionEnabled } = useTheme();
 
   useEffect(() => {
-    const prefersReduced = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+    const prefersReduced =
+      !motionEnabled || window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
     if (prefersReduced) return undefined;
 
     const ctx = gsap.context(() => {
@@ -95,7 +100,7 @@ export default function Hero() {
     }, rootRef);
 
     return () => ctx.revert();
-  }, []);
+  }, [motionEnabled]);
 
   const handlePlanFromGlobe = ({ origin, destination }) => {
     navigate('/create-trip', {
@@ -127,16 +132,17 @@ export default function Hero() {
   return (
     <div ref={rootRef} className="home-shell ts-home-shell">
       <section className="ts-hero" id="hero">
+        <AmbientPattern variant="hero" />
         <div className="ts-hero-ambient" aria-hidden="true" />
         <div className="ts-hero-grid">
           <div className="ts-hero-copy">
             <h1 className="ts-hero-reveal">
-              Travel planned with <em>clarity</em> and spatial rhythm.
+              Travel planned with <KineticWordWipe /> and spatial rhythm.
             </h1>
             <p className="ts-hero-reveal">
-              Select two countries on the interactive globe, preview real air and land corridors,
-              and generate an editable day-by-day itinerary with weather, stays, local discovery,
-              and live tracking in one workspace.
+              Pick two countries on the interactive 3D globe, inspect realistic air or overland
+              corridors, and generate a day-by-day itinerary with weather, real hotel options,
+              events, and an editorial destination travel guide.
             </p>
             <div className="ts-hero-actions ts-hero-reveal">
               <button
@@ -158,16 +164,16 @@ export default function Hero() {
             </div>
             <div className="ts-hero-ledger ts-hero-reveal">
               <span>
-                <Globe2 size={15} aria-hidden="true" /> Live 3D corridor globe
+                <Globe2 size={15} aria-hidden="true" /> User-driven 3D corridor globe
               </span>
               <span>
                 <CalendarDays size={15} aria-hidden="true" /> Day-by-day routes
               </span>
               <span>
-                <MapPin size={15} aria-hidden="true" /> Real flights, rail, bus &amp; car
+                <MapPin size={15} aria-hidden="true" /> Geographic transport logic
               </span>
               <span>
-                <Compass size={15} aria-hidden="true" /> Zero duplicate stops
+                <Compass size={15} aria-hidden="true" /> Editorial travel guide
               </span>
             </div>
           </div>

@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
+import { useTheme } from '@/context/ThemeContext';
 
 export default function CustomCursor() {
+  const { motionEnabled } = useTheme();
   const ringRef = useRef(null);
   const dotRef = useRef(null);
   const posRef = useRef({ mx: -100, my: -100, rx: -100, ry: -100, initialized: false });
@@ -14,8 +16,9 @@ export default function CustomCursor() {
     const fine = window.matchMedia('(pointer: fine) and (min-width: 1024px)');
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
     const update = () => {
-      const active = fine.matches && !reduced.matches;
+      const active = fine.matches && !reduced.matches && motionEnabled;
       setEnabled(active);
+      document.documentElement.classList.toggle('ts-custom-cursor-active', active);
       if (!active) {
         setVisible(false);
         setLabel('');
@@ -26,10 +29,11 @@ export default function CustomCursor() {
     fine.addEventListener?.('change', update);
     reduced.addEventListener?.('change', update);
     return () => {
+      document.documentElement.classList.remove('ts-custom-cursor-active');
       fine.removeEventListener?.('change', update);
       reduced.removeEventListener?.('change', update);
     };
-  }, []);
+  }, [motionEnabled]);
 
   useEffect(() => {
     if (!enabled) return undefined;
@@ -64,10 +68,10 @@ export default function CustomCursor() {
 
     const loop = () => {
       const p = posRef.current;
-      p.rx += (p.mx - p.rx) * 0.18;
-      p.ry += (p.my - p.ry) * 0.18;
+      p.rx += (p.mx - p.rx) * 0.2;
+      p.ry += (p.my - p.ry) * 0.2;
       if (dotRef.current) {
-        dotRef.current.style.transform = `translate3d(${p.mx}px, ${p.my}px, 0)`;
+        dotRef.current.style.transform = `translate3d(${p.mx}px, ${p.my}px, 0) translate(-50%, -50%)`;
       }
       if (ringRef.current) {
         ringRef.current.style.transform = `translate3d(${p.rx}px, ${p.ry}px, 0) translate(-50%, -50%)`;

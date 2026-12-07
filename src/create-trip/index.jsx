@@ -2,6 +2,7 @@ import { Input } from '@/components/ui/input';
 import { SelectTravelList } from '@/constants/options';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import GoogleAddressAutocomplete from '@/components/custom/GoogleAddressAutocomplete';
+import AmbientPattern from '@/components/motion/AmbientPattern';
 import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
 import { generateWithGemini } from '@/service/AIModel';
@@ -167,7 +168,8 @@ export default function CreateTrip() {
 
   return (
     <div className="planner-page ts-planner-page">
-      <div className="planner-shell">
+      <AmbientPattern variant="planner" />
+      <div className="planner-shell" style={{ position: 'relative', zIndex: 1 }}>
         <div className="planner-topline">
           <div>
             <h1>Build your trip with intention.</h1>

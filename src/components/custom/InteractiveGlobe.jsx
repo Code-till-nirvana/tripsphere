@@ -4,8 +4,17 @@ import * as am5 from '@amcharts/amcharts5';
 import * as am5map from '@amcharts/amcharts5/map';
 import am5geodata_worldLow from '@amcharts/amcharts5-geodata/worldLow';
 import am5themes_Animated from '@amcharts/amcharts5/themes/Animated';
-import { ArrowRight, ArrowLeftRight, Globe2, Plane, TrainFront, Compass } from 'lucide-react';
+import {
+  ArrowRight,
+  ArrowLeftRight,
+  Globe2,
+  Plane,
+  TrainFront,
+  Compass,
+  RotateCcw,
+} from 'lucide-react';
 import { useTheme } from '@/context/ThemeContext';
+import { assessCorridorFeasibility, haversineDistanceKm } from '@/service/CorridorFeasibility';
 
 const GLOBE_HUBS = [
   { id: 'IN', country: 'India', city: 'New Delhi', label: 'New Delhi, Delhi, India', lat: 28.6139, lng: 77.209 },
@@ -24,18 +33,8 @@ const GLOBE_HUBS = [
 
 const COUNTRY_CENTROIDS = new Map(GLOBE_HUBS.map((hub) => [hub.id, hub]));
 
-function haversineKm(a, b) {
-  const toRad = (deg) => (deg * Math.PI) / 180;
-  const R = 6371;
-  const dLat = toRad(b.lat - a.lat);
-  const dLng = toRad(b.lng - a.lng);
-  const x =
-    Math.sin(dLat / 2) ** 2 +
-    Math.cos(toRad(a.lat)) * Math.cos(toRad(b.lat)) * Math.sin(dLng / 2) ** 2;
-  return Math.round(R * 2 * Math.atan2(Math.sqrt(x), Math.sqrt(1 - x)));
-}
-
 function formatFlightHours(km) {
+  if (!Number.isFinite(km)) return '—';
   const hrs = Math.max(1, km / 780 + 0.55);
   const h = Math.floor(hrs);
   const m = Math.round((hrs - h) * 60);
@@ -86,20 +85,28 @@ export default function InteractiveGlobe({ onPlanRoute }) {
   const planeGraphicsRef = useRef(null);
   const planeAnimRef = useRef(null);
 
-  const { theme } = useTheme();
+  const { theme, motionEnabled } = useTheme();
   const themeRef = useRef(theme);
   themeRef.current = theme;
 
-  const [originHub, setOriginHub] = useState(GLOBE_HUBS[0]); // India
-  const [destHub, setDestHub] = useState(GLOBE_HUBS[1]); // China
-  const [pickTarget, setPickTarget] = useState('destination');
+  // User starts with ZERO preselected origin/destination — fully user-controlled
+  const [originHub, setOriginHub] = useState(null);
+  const [destHub, setDestHub] = useState(null);
+  const [pickTarget, setPickTarget] = useState('origin');
 
   const pickTargetRef = useRef(pickTarget);
   pickTargetRef.current = pickTarget;
 
-  const isInternational = originHub.id !== destHub.id;
-  const distanceKm = useMemo(() => haversineKm(originHub, destHub), [originHub, destHub]);
+  const hasRoute = Boolean(originHub && destHub && originHub.id !== destHub.id);
+  const distanceKm = useMemo(
+    () => (hasRoute ? haversineDistanceKm(originHub, destHub) : null),
+    [hasRoute, originHub, destHub]
+  );
   const flightEta = useMemo(() => formatFlightHours(distanceKm), [distanceKm]);
+  const corridor = useMemo(
+    () => (originHub && destHub ? assessCorridorFeasibility(originHub, destHub) : null),
+    [originHub, destHub]
+  );
 
   useEffect(() => {
     const el = containerRef.current;
@@ -127,8 +134,8 @@ export default function InteractiveGlobe({ onPlanRoute }) {
         paddingTop: 16,
         paddingLeft: 16,
         paddingRight: 16,
-        rotationX: -77,
-        rotationY: -26,
+        rotationX: -35,
+        rotationY: -18,
       })
     );
     chartRef.current = chart;
@@ -204,8 +211,8 @@ export default function InteractiveGlobe({ onPlanRoute }) {
     const lineSeries = chart.series.push(am5map.MapLineSeries.new(root, {}));
     lineSeries.mapLines.template.setAll({
       stroke: am5.color(isDark ? 0xe0a458 : 0xc27d2b),
-      strokeWidth: 2.4,
-      strokeOpacity: 0.9,
+      strokeWidth: 2.6,
+      strokeOpacity: 0.92,
       strokeDasharray: [5, 4],
     });
     lineSeriesRef.current = lineSeries;
@@ -232,7 +239,7 @@ export default function InteractiveGlobe({ onPlanRoute }) {
     const planeGraphics = am5.Graphics.new(root, {
       svgPath:
         'm2,106h28l24,30h72l-44,-133h35l80,132h98c21,0 21,34 0,34l-98,0 -80,134h-35l43,-133h-71l-24,30h-28l15,-47',
-      scale: 0.085,
+      scale: 0.088,
       centerY: am5.p50,
       centerX: am5.p50,
       fill: am5.color(isDark ? 0xf6f4ef : 0x10231f),
@@ -294,7 +301,10 @@ export default function InteractiveGlobe({ onPlanRoute }) {
         fill: am5.color(isDark ? 0x22b89f : 0x0b7a69),
       });
       polys.mapPolygons.each((p) => {
-        p.set('fill', am5.color(p.get('active') ? (isDark ? 0x22b89f : 0x0b7a69) : isDark ? 0x1e3531 : 0x99bdb3));
+        p.set(
+          'fill',
+          am5.color(p.get('active') ? (isDark ? 0x22b89f : 0x0b7a69) : isDark ? 0x1e3531 : 0x99bdb3)
+        );
         p.set('stroke', am5.color(isDark ? 0x0b1715 : 0xf6f4ef));
       });
     }
@@ -310,7 +320,10 @@ export default function InteractiveGlobe({ onPlanRoute }) {
         di.bullets?.forEach((b) => {
           const sprite = b.get('sprite');
           sprite?.children?.each((child) => {
-            child.set('fill', am5.color(isDest ? (isDark ? 0xe0a458 : 0xc27d2b) : isDark ? 0x22b89f : 0x0b7a69));
+            child.set(
+              'fill',
+              am5.color(isDest ? (isDark ? 0xe0a458 : 0xc27d2b) : isDark ? 0x22b89f : 0x0b7a69)
+            );
           });
         });
       });
@@ -331,64 +344,88 @@ export default function InteractiveGlobe({ onPlanRoute }) {
     const pointSeries = pointSeriesRef.current;
     const planeSeries = planeSeriesRef.current;
 
-    if (!root || root.isDisposed() || !chart || chart.isDisposed() || !lineSeries || !pointSeries || !planeSeries) {
+    if (
+      !root ||
+      root.isDisposed() ||
+      !chart ||
+      chart.isDisposed() ||
+      !lineSeries ||
+      !pointSeries ||
+      !planeSeries
+    ) {
       return undefined;
     }
 
     const prefersReduced =
-      typeof window !== 'undefined' &&
-      window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+      !motionEnabled ||
+      (typeof window !== 'undefined' &&
+        window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches);
 
     if (polygonSeries) {
       polygonSeries.mapPolygons.each((poly) => {
         const id = poly.dataItem?.dataContext?.id;
-        poly.set('active', id === originHub.id || id === destHub.id);
+        poly.set('active', id === originHub?.id || id === destHub?.id);
       });
     }
 
-    const midLng = (originHub.lng + destHub.lng) / 2;
-    const midLat = (originHub.lat + destHub.lat) / 2;
-    const targetLon = Math.abs(originHub.lng - destHub.lng) > 150 ? destHub.lng : midLng;
-    const targetLat = Math.abs(originHub.lng - destHub.lng) > 150 ? destHub.lat : midLat;
-    const clampedLat = Math.max(-55, Math.min(55, targetLat));
+    const activeFocus =
+      originHub && destHub
+        ? {
+            lng:
+              Math.abs(originHub.lng - destHub.lng) > 150
+                ? destHub.lng
+                : (originHub.lng + destHub.lng) / 2,
+            lat:
+              Math.abs(originHub.lng - destHub.lng) > 150
+                ? destHub.lat
+                : (originHub.lat + destHub.lat) / 2,
+          }
+        : destHub || originHub;
 
-    if (prefersReduced) {
-      chart.set('rotationX', -targetLon);
-      chart.set('rotationY', -clampedLat);
-    } else {
-      chart.animate({
-        key: 'rotationX',
-        to: -targetLon,
-        duration: 1000,
-        easing: am5.ease.inOut(am5.ease.cubic),
-      });
-      chart.animate({
-        key: 'rotationY',
-        to: -clampedLat,
-        duration: 1000,
-        easing: am5.ease.inOut(am5.ease.cubic),
-      });
+    if (activeFocus) {
+      const clampedLat = Math.max(-55, Math.min(55, activeFocus.lat));
+      if (prefersReduced) {
+        chart.set('rotationX', -activeFocus.lng);
+        chart.set('rotationY', -clampedLat);
+      } else {
+        chart.animate({
+          key: 'rotationX',
+          to: -activeFocus.lng,
+          duration: 1000,
+          easing: am5.ease.inOut(am5.ease.cubic),
+        });
+        chart.animate({
+          key: 'rotationY',
+          to: -clampedLat,
+          duration: 1000,
+          easing: am5.ease.inOut(am5.ease.cubic),
+        });
+      }
     }
 
-    pointSeries.data.setAll([
-      {
+    const pts = [];
+    if (originHub) {
+      pts.push({
         id: 'origin',
         role: 'origin',
         title: `Origin: ${originHub.city} (${originHub.country})`,
         geometry: { type: 'Point', coordinates: [originHub.lng, originHub.lat] },
-      },
-      {
+      });
+    }
+    if (destHub) {
+      pts.push({
         id: 'destination',
         role: 'destination',
         title: `Destination: ${destHub.city} (${destHub.country})`,
         geometry: { type: 'Point', coordinates: [destHub.lng, destHub.lat] },
-      },
-    ]);
+      });
+    }
+    pointSeries.data.setAll(pts);
 
     planeAnimRef.current?.stop();
     planeAnimRef.current = null;
 
-    if (!isInternational) {
+    if (!hasRoute) {
       lineSeries.data.setAll([]);
       planeSeries.data.setAll([]);
       return undefined;
@@ -424,7 +461,7 @@ export default function InteractiveGlobe({ onPlanRoute }) {
           key: 'positionOnLine',
           from: 0,
           to: 1,
-          duration: 3800,
+          duration: 3600,
           loops: Infinity,
           easing: am5.ease.inOut(am5.ease.quad),
         });
@@ -432,14 +469,30 @@ export default function InteractiveGlobe({ onPlanRoute }) {
     }
 
     return undefined;
-  }, [originHub, destHub, isInternational]);
+  }, [originHub, destHub, hasRoute, motionEnabled]);
 
   const swapHubs = () => {
     setOriginHub(destHub);
     setDestHub(originHub);
   };
 
+  const resetGlobe = () => {
+    setOriginHub(null);
+    setDestHub(null);
+    setPickTarget('origin');
+  };
+
+  const handleHubPick = (hub) => {
+    if (pickTarget === 'origin') {
+      setOriginHub(hub);
+      setPickTarget('destination');
+    } else {
+      setDestHub(hub);
+    }
+  };
+
   const launchRoute = () => {
+    if (!originHub || !destHub) return;
     onPlanRoute?.({
       origin: {
         label: originHub.label,
@@ -468,13 +521,14 @@ export default function InteractiveGlobe({ onPlanRoute }) {
             className={pickTarget === 'origin' ? 'active' : ''}
             onClick={() => setPickTarget('origin')}
           >
-            <span>From</span>
-            <strong>{originHub.country}</strong>
+            <span>1. From</span>
+            <strong>{originHub ? originHub.country : 'Select origin'}</strong>
           </button>
           <button
             type="button"
             className="ts-globe-swap"
             onClick={swapHubs}
+            disabled={!originHub && !destHub}
             aria-label="Swap origin and destination"
           >
             <ArrowLeftRight size={15} aria-hidden="true" />
@@ -485,15 +539,29 @@ export default function InteractiveGlobe({ onPlanRoute }) {
             className={pickTarget === 'destination' ? 'active' : ''}
             onClick={() => setPickTarget('destination')}
           >
-            <span>To</span>
-            <strong>{destHub.country}</strong>
+            <span>2. To</span>
+            <strong>{destHub ? destHub.country : 'Select destination'}</strong>
           </button>
         </div>
 
-        <span className="ts-globe-hint">
-          <Globe2 size={14} aria-hidden="true" />
-          Click any country on the globe to set {pickTarget}
-        </span>
+        <div className="ts-globe-controls-right">
+          <span className="ts-globe-hint">
+            <Globe2 size={14} aria-hidden="true" />
+            {pickTarget === 'origin'
+              ? 'Click a departure country on the globe'
+              : 'Now click your destination country'}
+          </span>
+          {(originHub || destHub) && (
+            <button
+              type="button"
+              className="ts-globe-reset"
+              onClick={resetGlobe}
+              aria-label="Reset globe selection"
+            >
+              <RotateCcw size={13} aria-hidden="true" /> Reset
+            </button>
+          )}
+        </div>
       </div>
 
       <div className="ts-globe-canvas-wrap">
@@ -503,25 +571,23 @@ export default function InteractiveGlobe({ onPlanRoute }) {
           role="region"
           aria-label="Interactive 3D travel globe"
         />
+        {!originHub && !destHub && (
+          <div className="ts-globe-empty-pill" aria-hidden="true">
+            Choose departure country first, then destination — watch the route animate
+          </div>
+        )}
       </div>
 
-      <div className="ts-globe-presets" aria-label="Quick destination presets">
+      <div className="ts-globe-presets" aria-label="Quick country selection">
         {GLOBE_HUBS.map((hub) => {
-          const isSelected = hub.id === destHub.id || hub.id === originHub.id;
+          const isSelected = hub.id === destHub?.id || hub.id === originHub?.id;
           return (
             <button
               type="button"
               key={hub.id}
               aria-pressed={isSelected}
               className={`ts-preset-chip${isSelected ? ' active' : ''}`}
-              onClick={() => {
-                if (pickTarget === 'origin') {
-                  setOriginHub(hub);
-                  setPickTarget('destination');
-                } else {
-                  setDestHub(hub);
-                }
-              }}
+              onClick={() => handleHubPick(hub)}
             >
               {hub.country}
             </button>
@@ -532,33 +598,46 @@ export default function InteractiveGlobe({ onPlanRoute }) {
       <div className="ts-globe-footer">
         <div className="ts-globe-telemetry">
           <div>
-            <small>AIR CORRIDOR</small>
+            <small>SELECTED ROUTE</small>
             <b>
-              {originHub.city} to {destHub.city}
+              {originHub ? originHub.city : '—'} to {destHub ? destHub.city : '—'}
             </b>
           </div>
           <div>
             <small>GREAT CIRCLE</small>
-            <b className="tabular-nums">{distanceKm.toLocaleString('en-IN')} km · ~{flightEta}</b>
+            <b className="tabular-nums">
+              {hasRoute ? `${distanceKm.toLocaleString('en-IN')} km · ~${flightEta}` : 'Pick two countries'}
+            </b>
           </div>
           <div>
-            <small>TRANSIT MIX</small>
+            <small>FEASIBLE TRANSIT</small>
             <b>
-              {isInternational ? (
-                <>
-                  <Plane size={13} aria-hidden="true" /> International flight + local rail/cab
-                </>
+              {corridor ? (
+                corridor.flightOnly ? (
+                  <>
+                    <Plane size={13} aria-hidden="true" /> {corridor.summary}
+                  </>
+                ) : (
+                  <>
+                    <TrainFront size={13} aria-hidden="true" /> {corridor.summary}
+                  </>
+                )
               ) : (
-                <>
-                  <TrainFront size={13} aria-hidden="true" /> Domestic flights, rail &amp; highway
-                </>
+                'Shown once route is chosen'
               )}
             </b>
           </div>
         </div>
 
-        <button type="button" className="ts-btn-primary" onClick={launchRoute} data-cursor="Plan">
-          <Compass size={16} aria-hidden="true" /> Build itinerary <ArrowRight size={16} aria-hidden="true" />
+        <button
+          type="button"
+          className="ts-btn-primary"
+          disabled={!originHub || !destHub}
+          onClick={launchRoute}
+          data-cursor="Plan"
+        >
+          <Compass size={16} aria-hidden="true" /> Build itinerary{' '}
+          <ArrowRight size={16} aria-hidden="true" />
         </button>
       </div>
     </div>
