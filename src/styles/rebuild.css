@@ -4822,3 +4822,141 @@ body {
 .dark .ts-route-map-canvas .leaflet-tile-pane {
   filter: invert(0.92) hue-rotate(155deg) saturate(0.68) brightness(0.86);
 }
+
+/* =====================================================================
+   Theme-Aware 3D Globe Section (Paper Light + Night Dark)
+   ===================================================================== */
+.ts-world-globe-section {
+  background: transparent;
+  color: var(--ts-ink);
+  border-top: 1px solid var(--ts-border);
+  border-bottom: 1px solid var(--ts-border);
+}
+
+.ts-world-globe-title {
+  color: var(--ts-ink);
+}
+
+.ts-world-globe-sub {
+  color: var(--ts-ink-secondary);
+}
+
+.ts-world-globe-stage {
+  background: var(--ts-surface);
+  border: 1px solid var(--ts-border);
+  box-shadow: var(--ts-shadow-md);
+}
+
+.ts-world-globe-canvas {
+  border-radius: 20px;
+  background: radial-gradient(circle at 50% 50%, rgba(11, 122, 105, 0.12) 0%, rgba(230, 244, 239, 0.45) 56%, transparent 78%);
+}
+
+.ts-globe-controls-bar,
+.ts-globe-hud-row {
+  border-color: var(--ts-border);
+}
+
+.ts-globe-select-group {
+  background: var(--ts-surface-soft);
+  border: 1px solid var(--ts-border);
+}
+
+.ts-globe-select-group label {
+  color: var(--ts-ink-muted);
+}
+
+.ts-globe-select-group select {
+  color: var(--ts-ink);
+}
+
+.ts-globe-select-group select option {
+  background: var(--ts-surface);
+  color: var(--ts-ink);
+}
+
+.ts-globe-swap-btn {
+  border-color: var(--ts-border);
+  background: var(--ts-surface-soft);
+  color: var(--ts-accent);
+}
+
+.ts-globe-swap-btn:hover {
+  border-color: var(--ts-accent);
+  background: var(--ts-accent-soft);
+}
+
+.ts-globe-pick-hint {
+  color: var(--ts-ink-secondary);
+}
+
+.ts-pick-toggle {
+  border-color: var(--ts-accent);
+  background: var(--ts-accent-soft);
+  color: var(--ts-accent);
+}
+
+.ts-globe-telemetry-card {
+  background: var(--ts-surface-soft);
+  border: 1px solid var(--ts-border);
+}
+
+.ts-globe-telemetry-route {
+  color: var(--ts-ink);
+}
+
+.ts-globe-plane-badge {
+  background: var(--ts-accent-soft);
+  color: var(--ts-accent);
+}
+
+.ts-globe-phase-pill {
+  background: var(--ts-accent-soft);
+  color: var(--ts-accent);
+  border-color: var(--ts-border);
+}
+
+.ts-globe-telemetry-meta {
+  color: var(--ts-ink-secondary);
+}
+
+.ts-globe-replay-btn {
+  background: var(--ts-surface-soft);
+  border: 1px solid var(--ts-border);
+  color: var(--ts-ink);
+}
+
+.ts-globe-replay-btn:hover {
+  border-color: var(--ts-accent);
+}
+
+.ts-globe-plan-btn {
+  background: var(--ts-accent);
+  color: var(--ts-on-accent);
+}
+
+.ts-globe-plan-btn:hover {
+  background: var(--ts-accent-hover);
+}
+
+.ts-globe-webgl-fallback {
+  color: var(--ts-ink-secondary);
+}
+
+/* Dark Night Mode Globe overrides */
+[data-theme='dark'] .ts-world-globe-section,
+.dark .ts-world-globe-section {
+  background: radial-gradient(circle at 50% 42%, rgba(9, 39, 34, 0.55) 0%, rgba(6, 20, 18, 0.4) 68%, transparent 100%);
+  border-color: rgba(45, 212, 191, 0.12);
+}
+
+[data-theme='dark'] .ts-world-globe-stage,
+.dark .ts-world-globe-stage {
+  background: radial-gradient(circle at 50% 48%, rgba(11, 56, 52, 0.35), rgba(3, 12, 13, 0.92) 72%);
+  border-color: rgba(45, 212, 191, 0.18);
+}
+
+[data-theme='dark'] .ts-world-globe-canvas,
+.dark .ts-world-globe-canvas {
+  background: radial-gradient(circle at 50% 50%, rgba(11, 56, 52, 0.25), transparent 72%);
+}

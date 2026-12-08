@@ -1,4 +1,20 @@
 /* global process */
+import { execFile } from 'node:child_process';
+import path from 'node:path';
+import { promisify } from 'node:util';
+
+const execFileAsync = promisify(execFile);
+
+const INDIAN_AIRPORTS = new Set([
+  'BOM', 'DEL', 'BLR', 'MYQ', 'IXE', 'HYD', 'VGA', 'VTZ', 'TIR', 'MAA', 'CJB',
+  'IXM', 'TRZ', 'CCU', 'RDP', 'IXB', 'PNQ', 'NAG', 'ISK', 'IXU', 'SAG', 'KLH',
+  'AMD', 'STV', 'BDQ', 'HSR', 'BHU', 'JGA', 'JAI', 'UDR', 'JDH', 'JSA', 'BKB',
+  'BHO', 'IDR', 'JLR', 'GWL', 'HJR', 'LKO', 'KNU', 'VNS', 'IXD', 'AGR', 'AYJ',
+  'GOP', 'PAT', 'GAY', 'DBR', 'IXR', 'IXW', 'BBI', 'RPR', 'PAB', 'IXC', 'ATQ',
+  'LUH', 'DED', 'PGH', 'SLV', 'KUU', 'DHM', 'KQH', 'KTU', 'COK', 'TRV', 'PNY',
+  'HBX', 'GOI', 'GOX', 'SXR', 'IXJ', 'IXL', 'CCJ', 'CNN', 'GAU', 'SHL', 'IMF',
+  'IXA', 'DIB', 'DMU',
+]);
 
 const AIRPORTS = {
   mumbai: 'BOM', 'navi mumbai': 'BOM', thane: 'BOM',
@@ -21,6 +37,25 @@ const AIRPORTS = {
   goa: 'GOI', panaji: 'GOI', madgaon: 'GOI', mopa: 'GOX',
   kochi: 'COK', ernakulam: 'COK', thiruvananthapuram: 'TRV', trivandrum: 'TRV', kozhikode: 'CCJ', kannur: 'CNN',
   guwahati: 'GAU', shillong: 'SHL', imphal: 'IMF', agartala: 'IXA', dibrugarh: 'DIB', dimapur: 'DMU',
+  // International airports & hubs
+  tokyo: 'TYO', narita: 'NRT', haneda: 'HND', osaka: 'KIX', kyoto: 'KIX', sapporo: 'CTS', fukuoka: 'FUK', japan: 'TYO',
+  paris: 'CDG', nice: 'NCE', lyon: 'LYS', france: 'CDG',
+  london: 'LHR', manchester: 'MAN', edinburgh: 'EDI', 'united kingdom': 'LHR', uk: 'LHR',
+  dubai: 'DXB', 'abu dhabi': 'AUH', sharjah: 'SHJ', doha: 'DOH', muscat: 'MCT', riyadh: 'RUH', jeddah: 'JED',
+  singapore: 'SIN', bangkok: 'BKK', phuket: 'HKT', chiangmai: 'CNX', 'kuala lumpur': 'KUL', bali: 'DPS', denpasar: 'DPS', jakarta: 'CGK',
+  hanoi: 'HAN', 'ho chi minh city': 'SGN', seoul: 'ICN', 'hong kong': 'HKG', taipei: 'TPE',
+  beijing: 'PEK', shanghai: 'PVG', guangzhou: 'CAN', china: 'PEK',
+  moscow: 'SVO', 'saint petersburg': 'LED', 'st. petersburg': 'LED', russia: 'SVO',
+  zurich: 'ZRH', geneva: 'GVA', zermatt: 'ZRH', switzerland: 'ZRH',
+  rome: 'FCO', milan: 'MXP', venice: 'VCE', florence: 'FLR', italy: 'FCO',
+  frankfurt: 'FRA', munich: 'MUC', berlin: 'BER', germany: 'FRA',
+  amsterdam: 'AMS', brussels: 'BRU', vienna: 'VIE', prague: 'PRG',
+  madrid: 'MAD', barcelona: 'BCN', lisbon: 'LIS', spain: 'MAD',
+  istanbul: 'IST', cairo: 'CAI', athens: 'ATH',
+  'new york': 'JFK', 'los angeles': 'LAX', 'san francisco': 'SFO', chicago: 'ORD', miami: 'MIA', 'washington': 'IAD', 'united states': 'JFK', usa: 'JFK',
+  toronto: 'YYZ', vancouver: 'YVR', canada: 'YYZ',
+  sydney: 'SYD', melbourne: 'MEL', auckland: 'AKL', australia: 'SYD',
+  male: 'MLE', maldives: 'MLE', colombo: 'CMB', kathmandu: 'KTM', dhaka: 'DAC',
 };
 
 function airportCodeFor(value = '') {
@@ -48,7 +83,35 @@ function formatDdmmyyyy(isoDate) {
 }
 
 function mmtUrl(fromCode, toCode, isoDate) {
-  return `https://www.makemytrip.com/flight/search?itinerary=${encodeURIComponent(fromCode)}-${encodeURIComponent(toCode)}-${formatDdmmyyyy(isoDate)}&tripType=O&paxType=A-1_C-0_I-0&intl=false&cabinClass=E&lang=eng`;
+  const isIntl = !INDIAN_AIRPORTS.has(fromCode) || !INDIAN_AIRPORTS.has(toCode);
+  return `https://www.makemytrip.com/flight/search?itinerary=${encodeURIComponent(fromCode)}-${encodeURIComponent(toCode)}-${formatDdmmyyyy(isoDate)}&tripType=O&paxType=A-1_C-0_I-0&intl=${isIntl ? 'true' : 'false'}&cabinClass=E&lang=eng`;
+}
+
+function skyscannerUrl(fromCode, toCode, isoDate) {
+  const m = String(isoDate || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  const yymmdd = m ? `${m[1].slice(2)}${m[2]}${m[3]}` : '';
+  return `https://www.skyscanner.co.in/transport/flights/${encodeURIComponent(String(fromCode).toLowerCase())}/${encodeURIComponent(String(toCode).toLowerCase())}/${yymmdd}/?adults=1&cabinclass=economy&rtn=0`;
+}
+
+async function runScraplingFlightScraper(fromQuery, toQuery, date) {
+  const scriptPath = path.resolve(process.cwd(), 'scripts', 'scrapling_flights.py');
+  try {
+    const { stdout } = await execFileAsync(
+      'python',
+      [scriptPath, '--origin', fromQuery, '--destination', toQuery, '--date', date],
+      { timeout: 15000, maxBuffer: 4 * 1024 * 1024 },
+    );
+    const jsonLine =
+      String(stdout || '')
+        .trim()
+        .split(/\r?\n/)
+        .reverse()
+        .find((line) => line.trim().startsWith('{')) || '{}';
+    const parsed = JSON.parse(jsonLine);
+    return Array.isArray(parsed.flights) ? parsed.flights : [];
+  } catch {
+    return [];
+  }
 }
 
 function googleFlightsUrl(fromVal, toVal, isoDate) {
@@ -171,6 +234,7 @@ export default async function handler(req, res) {
   const toQuery = toCode || destination.split(',')[0].trim();
   const gUrl = googleFlightsUrl(fromQuery, toQuery, date);
   const mmtBookingUrl = fromCode && toCode ? mmtUrl(fromCode, toCode, date) : gUrl;
+  const skyUrl = fromCode && toCode ? skyscannerUrl(fromCode, toCode, date) : gUrl;
 
   try {
     const response = await fetch(gUrl, {
@@ -179,21 +243,58 @@ export default async function handler(req, res) {
         'Accept-Language': 'en-IN,en;q=0.9',
         Accept: 'text/html,application/xhtml+xml',
       },
-      signal: AbortSignal.timeout(9000),
+      signal: AbortSignal.timeout(14000),
     });
     if (!response.ok) throw new Error(`Google Flights returned HTTP ${response.status}`);
     const html = await response.text();
-    const flights = parseGoogleFlightsHtml(html, fromCode || fromQuery, toCode || toQuery, date);
+    let flights = parseGoogleFlightsHtml(html, fromCode || fromQuery, toCode || toQuery, date);
+    let sourceLabel = 'Google Flights';
+
+    // Fallback to Scrapling when direct fetch yields zero flights
+    if (!flights.length) {
+      const scraplingFlights = await runScraplingFlightScraper(fromQuery, toQuery, date);
+      if (scraplingFlights.length) {
+        flights = scraplingFlights.map((f) => ({
+          ...f,
+          bookingUrl: mmtBookingUrl,
+          googleFlightsUrl: gUrl,
+          skyscannerUrl: skyUrl,
+        }));
+        sourceLabel = 'Scrapling (Google Flights)';
+      }
+    }
+
     return res.status(200).json({
       available: flights.length > 0,
       flights,
-      source: 'Google Flights',
+      source: sourceLabel,
       bookingUrl: mmtBookingUrl,
       googleFlightsUrl: gUrl,
+      skyscannerUrl: skyUrl,
       updatedAt: new Date().toISOString(),
-      reason: flights.length ? '' : 'No flights were returned for this route and date. Check MakeMyTrip or Google Flights below.',
+      reason: flights.length ? '' : 'No flights were returned for this route and date. Check Skyscanner, MakeMyTrip, or Google Flights below.',
     });
   } catch (error) {
+    // Attempt Scrapling fallback on network/timeout failure
+    const scraplingFlights = await runScraplingFlightScraper(fromQuery, toQuery, date);
+    if (scraplingFlights.length) {
+      return res.status(200).json({
+        available: true,
+        flights: scraplingFlights.map((f) => ({
+          ...f,
+          bookingUrl: mmtBookingUrl,
+          googleFlightsUrl: gUrl,
+          skyscannerUrl: skyUrl,
+        })),
+        source: 'Scrapling (Google Flights)',
+        bookingUrl: mmtBookingUrl,
+        googleFlightsUrl: gUrl,
+        skyscannerUrl: skyUrl,
+        updatedAt: new Date().toISOString(),
+        reason: '',
+      });
+    }
+
     console.error('Live flight lookup failed:', error);
     return res.status(200).json({
       available: false,
@@ -201,8 +302,9 @@ export default async function handler(req, res) {
       source: '',
       bookingUrl: mmtBookingUrl,
       googleFlightsUrl: gUrl,
+      skyscannerUrl: skyUrl,
       updatedAt: null,
-      reason: 'Flight search is temporarily unavailable. Use MakeMyTrip or Google Flights below.',
+      reason: 'Flight search is temporarily unavailable. Use Skyscanner, MakeMyTrip, or Google Flights below.',
     });
   }
 }
