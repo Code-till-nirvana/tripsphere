@@ -5,6 +5,7 @@ import Header from './Header.jsx';
 import { useLenis } from '@/context/LenisContextValue';
 import CustomCursor from '@/components/motion/CustomCursor.jsx';
 import PageIntroLoader from '@/components/motion/PageIntroLoader.jsx';
+import AmbientPattern from '@/components/motion/AmbientPattern.jsx';
 
 class AppErrorBoundary extends Component {
   constructor(props) {
@@ -61,10 +62,13 @@ export default function AppLayout() {
   return (
     <AppErrorBoundary>
       <RouteScrollSync />
+      <AmbientPattern variant="global" />
       <PageIntroLoader />
       <CustomCursor />
       <Header />
-      <Outlet />
+      <main className="ts-route-stage">
+        <Outlet />
+      </main>
     </AppErrorBoundary>
   );
 }

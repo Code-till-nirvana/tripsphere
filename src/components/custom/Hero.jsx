@@ -6,7 +6,6 @@ import InteractiveGlobe from './InteractiveGlobe';
 import HeroThreeScene from '@/components/motion/HeroThreeScene';
 import AnimatedDestinationSlider from '@/components/motion/AnimatedDestinationSlider';
 import KineticWordWipe from '@/components/motion/KineticWordWipe';
-import AmbientPattern from '@/components/motion/AmbientPattern';
 import FeatureShowcase from './FeatureShowcase';
 import Footer from '@/view-trip/components/Footer';
 import { useTheme } from '@/context/ThemeContext';
@@ -64,7 +63,6 @@ export default function Hero() {
 
   return (
     <div ref={rootRef} className="home-shell ts-home-shell">
-      <AmbientPattern variant="hero" />
       <section className="ts-hero" id="hero">
         <HeroThreeScene />
         <div className="ts-hero-ambient" aria-hidden="true" />

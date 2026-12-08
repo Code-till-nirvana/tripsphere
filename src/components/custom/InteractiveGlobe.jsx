@@ -513,8 +513,8 @@ export default function InteractiveGlobe({ onPlanRoute }) {
     }
 
     let rafId = 0;
-    const cycleMs = 3400;
-    const pauseMs = 350;
+    const cycleMs = 3800;
+    const pauseMs = 450;
     const totalMs = cycleMs + pauseMs;
     const t0 = performance.now();
 
@@ -525,13 +525,32 @@ export default function InteractiveGlobe({ onPlanRoute }) {
       const easedT = rawT < 0.5 ? 2 * rawT * rawT : 1 - Math.pow(-2 * rawT + 2, 2) / 2;
 
       const pos = slerpGreatCircle(originHub, destHub, easedT);
+      // Takeoff -> Climb -> Cruise -> Descent -> Land scale curve
+      const altitudeArc = Math.sin(Math.PI * easedT);
+      const dynamicScale = 0.048 + altitudeArc * 0.068;
+
       const dataItem = planeSeries.dataItems[0];
       if (dataItem && !dataItem.isDisposed()) {
         dataItem.set('geometry', { type: 'Point', coordinates: [pos.lng, pos.lat] });
         if (planeG && !planeG.isDisposed()) {
           planeG.set('rotation', pos.bearingDeg - 90);
+          planeG.set('scale', dynamicScale);
         }
       }
+
+      // Dynamically trace traveled corridor up to current plane coordinate
+      const arcCoords = [[originHub.lng, originHub.lat]];
+      const steps = 16;
+      const currentStep = Math.max(1, Math.round(easedT * steps));
+      for (let s = 1; s <= currentStep; s += 1) {
+        const pt = slerpGreatCircle(originHub, destHub, (s / currentStep) * easedT);
+        arcCoords.push([pt.lng, pt.lat]);
+      }
+      const lineItem = lineSeries.getDataItemById('flight-arc');
+      if (lineItem && !lineItem.isDisposed()) {
+        lineItem.set('geometry', { type: 'LineString', coordinates: arcCoords });
+      }
+
       rafId = window.requestAnimationFrame(animatePlane);
     };
 

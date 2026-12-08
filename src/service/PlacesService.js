@@ -14,14 +14,20 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const PLACEHOLDER_NAME = /^(hotel\s*\d+|test|demo|sample|unknown|unnamed|null|none|na|n\/a|home|house|building|shop|store|office|\d+)$/i;
 const JUNK_PLACE_WORDS = /\b(composites|industries|industrial|pvt\.?\s*ltd|private\s+limited|llp|enterprises|logistics|warehouse|factory|manufacturing|workshop|clinic|hospital|diagnostic|pathology|pharmacy|petrol|diesel|cng\s*pump|atm|hardware|cement|steels?|traders?|coaching|tuition)\b/i;
+const UNSAFE_OR_NON_TOURIST_WORDS = /\b(red[\s-]?light|brothel|escort|prostitut|strip\s*club|erotic|gb\s*road|kamathipura|sonagachi|budhwar\s*peth|slum|shanty|ghetto|burglar|crime|prison|jail|detention|police\s*station|courthouse|cemetery|graveyard|crematorium|mortuary|landfill|sewage|slaughter\s*house)\b/i;
 const FOOD_ONLY_FOR_HOTEL = /\b(biryani|dhaba|tiffin|bakery|sweets|namkeen|juice|tea\s*stall|pan\s*shop|salon|barber)\b/i;
 const HOTEL_WORDS = /\b(hotel|resort|inn|lodge|palace|suites|stay|residency|hostel|guest\s*house|motel|villa)\b/i;
+
+export function isSafeTouristPlace(item = {}) {
+  const combined = `${item?.name || ''} ${item?.address || ''} ${item?.category || ''}`;
+  return !UNSAFE_OR_NON_TOURIST_WORDS.test(combined);
+}
 
 export function isValidPlaceName(name = '', kind = 'place') {
   const cleanName = String(name || '').trim();
   if (cleanName.length < 3 || PLACEHOLDER_NAME.test(cleanName)) return false;
   if (!/[a-zA-Z]/.test(cleanName)) return false;
-  if (JUNK_PLACE_WORDS.test(cleanName)) return false;
+  if (JUNK_PLACE_WORDS.test(cleanName) || UNSAFE_OR_NON_TOURIST_WORDS.test(cleanName)) return false;
   if (kind === 'hotel' && FOOD_ONLY_FOR_HOTEL.test(cleanName) && !HOTEL_WORDS.test(cleanName)) return false;
   return true;
 }
@@ -103,7 +109,7 @@ export async function discoverPlaces({ city, lat, lon, category = 'tourist attra
               uri: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([name, safeCity].filter(Boolean).join(' '))}`,
             };
           })
-          .filter((x) => isValidPlaceName(x.name, key) && Number.isFinite(x.lat) && Number.isFinite(x.lon));
+          .filter((x) => isValidPlaceName(x.name, key) && isSafeTouristPlace(x) && Number.isFinite(x.lat) && Number.isFinite(x.lon));
         if (rows.length) {
           const result = unique(rows).slice(0, limit);
           discoveryCache.set(cacheKey, { rows: result, cachedAt: Date.now() });

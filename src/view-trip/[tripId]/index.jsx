@@ -17,7 +17,6 @@ import SmartTools from '../components/SmartTools';
 import NeighborhoodDiscovery from '../components/NeighborhoodDiscovery';
 import TravelGuide from '../components/TravelGuide';
 import LetterFlightNav from '../components/LetterFlightNav';
-import AmbientPattern from '@/components/motion/AmbientPattern';
 
 const TRIP_SECTIONS = [
   { id: 'trip-overview', label: 'OVERVIEW' },
@@ -60,7 +59,6 @@ function Viewtrip() {
   if (!trip) {
     return (
       <div className="view-shell">
-        <AmbientPattern variant="planner" />
         {loaded ? (
           <div className="trip-state">
             <div className="section-kicker">TRIP UNAVAILABLE</div>
@@ -90,7 +88,6 @@ function Viewtrip() {
 
   return (
     <div className="view-shell">
-      <AmbientPattern variant="planner" />
       <LetterFlightNav sections={TRIP_SECTIONS} />
       <div id="trip-overview">
         <InfoSection trip={trip} />

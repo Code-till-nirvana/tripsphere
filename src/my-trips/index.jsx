@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { CheckSquare, Trash2, X, Plus } from 'lucide-react';
 import UserTripCardItem from './components/UserTripCardItem';
-import AmbientPattern from '@/components/motion/AmbientPattern';
 import { getTrips, deleteTrip, deleteTrips } from '@/service/TripStore';
 
 function MyTrips() {
@@ -51,7 +50,6 @@ function MyTrips() {
 
   return (
     <div className="planner-page ts-planner-page">
-      <AmbientPattern variant="planner" />
       <div className="planner-shell" style={{ position: 'relative', zIndex: 1 }}>
         <div className="planner-head my-trips-head">
           <div>

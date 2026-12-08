@@ -1,8 +1,9 @@
 /* eslint-disable react/prop-types */
 import { useEffect, useState } from 'react';
 import { Compass, ExternalLink, MapPin, Search, Utensils, Coffee, ShoppingBag, Trees, Landmark } from 'lucide-react';
-import { discoverPlaces } from '@/service/PlacesService';
+import { discoverPlaces, isSafeTouristPlace } from '@/service/PlacesService';
 import { getPlaceImageWithNearbyRecord } from '@/service/ImageService';
+import { getCuratedExploreList } from '@/service/CuratedDestinationGuide';
 
 const CATEGORIES = [
   { label: 'Attractions', query: 'attractions', icon: Landmark },
@@ -80,15 +81,17 @@ export default function NeighborhoodDiscovery({ trip }) {
           const fallbackRows = await discoverPlaces({ city, lat: cityCenterLat, lon: cityCenterLng, category: targetQuery, limit: 12 });
           if (fallbackRows.length > rows.length) rows = fallbackRows;
         }
+        const curatedFallback = getCuratedExploreList(city, category.query);
         const deduped = [];
         const seen = new Set();
-        for (const r of rows) {
+        for (const r of [...curatedFallback, ...rows]) {
+          if (!isSafeTouristPlace(r)) continue;
           const key = String(r?.name || '').toLowerCase().replace(/[^a-z0-9]/g, '');
           if (!key || seen.has(key) || dayNames.has(key)) continue;
           seen.add(key);
           deduped.push(r);
         }
-        const baseRows = deduped.length ? deduped : rows;
+        const baseRows = deduped.length ? deduped : curatedFallback;
         // Render real place rows immediately; each exact, licensed image resolves in the background.
         const initial = baseRows.slice(0, 8).map((place) => ({ ...place, photo: null }));
         if (active) { setPlaces(initial); setLoading(false); }

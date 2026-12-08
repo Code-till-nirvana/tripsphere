@@ -1,6 +1,7 @@
-import { discoverDestinationStops, discoverHotels } from '@/service/PlacesService';
+import { discoverDestinationStops, discoverHotels, isSafeTouristPlace } from '@/service/PlacesService';
 import { getDestinationImage } from '@/service/ImageService';
 import { generateWithGemini } from '@/service/AIModel';
+import { findCuratedCityBank } from '@/service/CuratedDestinationGuide';
 
 const BUCKET_ORDER = ['heritage', 'nature', 'market', 'scenic', 'dining', 'museum'];
 const SLOT_LABELS = ['Morning', 'Afternoon', 'Evening'];
@@ -89,7 +90,14 @@ Return JSON only: {"itinerary":[{"day":"Day 1","plan":[{"time":"Morning","place"
     ).catch(() => null),
   ]);
 
-  const rawPool = uniquePlaces(discovered).map((item) => ({
+  const curatedBank = findCuratedCityBank(city);
+  const curatedPool = (curatedBank?.itinerary || []).map((item) => ({
+    ...item,
+    uri: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${item.name} ${city}`)}`,
+    _bucket: item.slotBucket || classifyBucket(item),
+  }));
+
+  const rawPool = uniquePlaces([...curatedPool, ...discovered.filter(isSafeTouristPlace)]).map((item) => ({
     ...item,
     _bucket: classifyBucket(item),
   }));

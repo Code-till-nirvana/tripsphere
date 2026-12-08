@@ -1,9 +1,10 @@
+/* eslint-disable react/prop-types */
 import {useState} from 'react';
 import {CalendarPlus,CheckCircle2,Clock3,MapPin,RotateCcw,Route,Sparkles} from 'lucide-react';
 import PlaceCardItem from './PlaceCardItem';
 import {downloadCalendarEvent,optimizeDayPlan,weatherAdjustPlan} from '@/service/TripPlanning';
 import {generateWithGemini} from '@/service/AIModel';
-import {discoverDestinationStops} from '@/service/PlacesService';
+import {discoverDestinationStops,isSafeTouristPlace} from '@/service/PlacesService';
 import {toast} from 'sonner';
 import {updateTrip} from '@/service/TripStore';
 
@@ -44,10 +45,12 @@ export default function PlacesToVisit({trip,onTripChange,weather=[]}){
    // fewer fresh places than the three stops required by a complete day.
    const found=await discoverDestinationStops({city:destination,lat:Number(point.lat)||undefined,lon:Number(point.lng)||undefined,days:14});
    const uniqueNames=new Set();
+   const usedBuckets=new Set();
    let nextPlan=found.filter(place=>{
     const name=normalizePlace(place.name);
-    if(!name||excluded.has(name)||uniqueNames.has(name))return false;
-    uniqueNames.add(name);return true;
+    const bucket=place.slotBucket||place.category||'general';
+    if(!name||!isSafeTouristPlace(place)||excluded.has(name)||uniqueNames.has(name)||usedBuckets.has(bucket))return false;
+    uniqueNames.add(name);usedBuckets.add(bucket);return true;
    }).slice(0,3).map(toStop);
    if(nextPlan.length<3){
     const prompt=`Regenerate only ${current?.day||`Day ${index+1}`} for a trip to ${destination}. Return JSON only as an object with exactly 3 distinct, real, visitable public places in plan:[{time,place,details,image_url,geo_coordinates,ticket_pricing,rating,travel_time,best_time,category,map_url}]. Do not use placeholder or stock images. Avoid places already in this trip: ${[...excluded].join(', ')}. Interests: ${JSON.stringify(trip?.tripData?.meta?.interests||trip?.userSelection?.interests||[])}`;
