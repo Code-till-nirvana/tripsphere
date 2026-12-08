@@ -156,6 +156,25 @@ export default function TravelGuide({ trip, weather = [] }) {
     }
 
     setAiLoading(true);
+    fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(city)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((wiki) => {
+        if (active && wiki?.extract) {
+          setAiGuide((prev) => ({
+            intro: prev?.intro || wiki.extract.split('. ').slice(0, 2).join('. ') + '.',
+            dishes: prev?.dishes || [],
+            streetFood: prev?.streetFood || '',
+            vegetarianNote: prev?.vegetarianNote || '',
+            phrases: prev?.phrases || [],
+            customs: prev?.customs || [],
+            markets: prev?.markets || [],
+            rules: prev?.rules || [],
+            hiddenGems: prev?.hiddenGems || [],
+          }));
+        }
+      })
+      .catch(() => {});
+
     const guidePrompt = `Write an editorial travel guide JSON for ${destinationLabel} (travel starting ${startDate || 'soon'}). Return JSON only with keys:
 {
   "intro": "2 vivid editorial sentences about the city's character",
@@ -298,7 +317,7 @@ Keep everything concise, factual, and culturally accurate. Never invent phone nu
       } else {
         answerText = aiGuide?.dishes?.length
           ? `For ${city}, look out for ${(aiGuide.dishes || []).map((d) => d.name).join(', ')}${aiGuide.vegetarianNote ? ` (${aiGuide.vegetarianNote})` : ''}. Check Explore → Food above for mapped local restaurants.`
-          : `Browse the Food & Restaurants tab in Explore above for mapped eateries around ${city} (AI narrative requires a configured Gemini API key).`;
+          : `Browse Explore → Food & Restaurants and Explore → Cafes above for mapped local eateries, regional kitchens, and tea/coffee spots around ${city}.`;
       }
     }
 
@@ -351,7 +370,7 @@ Keep everything concise, factual, and culturally accurate. Never invent phone nu
             )}
             <span className="ts-ai-attribution">
               <Sparkles size={13} aria-hidden="true" />{' '}
-              {aiLoading ? 'Preparing AI notes…' : aiGuide ? 'Includes AI-authored guide notes' : 'Verified data + structured reference'}
+              {aiLoading ? 'Preparing concierge notes…' : 'Live & curated destination concierge'}
             </span>
           </div>
         </div>

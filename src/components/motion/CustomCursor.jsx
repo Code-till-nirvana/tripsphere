@@ -68,13 +68,14 @@ export default function CustomCursor() {
 
     const loop = () => {
       const p = posRef.current;
-      p.rx += (p.mx - p.rx) * 0.2;
-      p.ry += (p.my - p.ry) * 0.2;
+      p.rx += (p.mx - p.rx) * 0.34;
+      p.ry += (p.my - p.ry) * 0.34;
+      const scaleVal = pressed ? 0.88 : 1;
       if (dotRef.current) {
-        dotRef.current.style.transform = `translate3d(${p.mx}px, ${p.my}px, 0) translate(-50%, -50%)`;
+        dotRef.current.style.transform = `translate3d(${p.mx}px, ${p.my}px, 0) translate(-50%, -50%) scale(${scaleVal})`;
       }
       if (ringRef.current) {
-        ringRef.current.style.transform = `translate3d(${p.rx}px, ${p.ry}px, 0) translate(-50%, -50%)`;
+        ringRef.current.style.transform = `translate3d(${p.rx}px, ${p.ry}px, 0) translate(-50%, -50%) scale(${scaleVal})`;
       }
       rafId = window.requestAnimationFrame(loop);
     };
@@ -94,7 +95,7 @@ export default function CustomCursor() {
       window.removeEventListener('blur', onHide);
       document.removeEventListener('mouseleave', onHide);
     };
-  }, [enabled]);
+  }, [enabled, pressed]);
 
   if (!enabled || !visible) return null;
 
