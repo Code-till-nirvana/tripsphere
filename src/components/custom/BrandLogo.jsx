@@ -30,7 +30,6 @@ export default function BrandLogo({ size = 34, darkText = false }) {
         <strong>
           Trip<em>Sphere</em>
         </strong>
-        <small>Atlas Studio</small>
       </span>
     </span>
   );

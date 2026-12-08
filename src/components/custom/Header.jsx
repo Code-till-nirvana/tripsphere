@@ -49,7 +49,7 @@ function Header() {
 
   return (
     <header className="app-header ts-header">
-      <Link className="brand" to="/" data-cursor="Home">
+      <Link className="brand" to="/">
         <BrandLogo size={34} />
       </Link>
 

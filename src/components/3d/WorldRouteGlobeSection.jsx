@@ -19,8 +19,6 @@ import {
 import { assessCorridorFeasibility } from '@/service/CorridorFeasibility';
 import { useTheme } from '@/context/ThemeContext';
 
-const POPULAR_CODES = ['IN', 'RU', 'CN', 'US', 'JP', 'FR', 'GB', 'AE', 'CH', 'AU', 'DE', 'IT'];
-
 function formatFlightDuration(km) {
   if (!km || km <= 0) return '—';
   const totalMins = Math.round((km / 830 + 0.55) * 60);
@@ -606,13 +604,6 @@ export default function WorldRouteGlobeSection({ onPlanRoute }) {
     [selectionStep, originId, destId],
   );
 
-  const handlePreset = (oCode, dCode) => {
-    setOriginId(oCode);
-    setDestId(dCode);
-    setSelectionStep('origin');
-    setFlightRunKey((k) => k + 1);
-  };
-
   const handleSwap = () => {
     if (!originId || !destId) return;
     setOriginId(destId);
@@ -651,39 +642,9 @@ export default function WorldRouteGlobeSection({ onPlanRoute }) {
           <div>
             <h2 className="ts-world-globe-title">Global 3D Flight &amp; Corridor Explorer</h2>
             <p className="ts-world-globe-sub">
-              Click any two countries directly on Earth—or choose below—to inspect geographic flight
-              paths, live aircraft trajectory, and realistic corridor options.
+              Click any two countries directly on Earth to inspect geographic flight paths, live
+              aircraft trajectory, and realistic corridor options.
             </p>
-          </div>
-          <div className="ts-world-globe-presets" role="group" aria-label="Sample international routes">
-            <button
-              type="button"
-              className={`ts-preset-chip ${originId === 'CN' && destId === 'US' ? 'is-active' : ''}`}
-              onClick={() => handlePreset('CN', 'US')}
-            >
-              China → USA
-            </button>
-            <button
-              type="button"
-              className={`ts-preset-chip ${originId === 'IN' && destId === 'RU' ? 'is-active' : ''}`}
-              onClick={() => handlePreset('IN', 'RU')}
-            >
-              India → Russia
-            </button>
-            <button
-              type="button"
-              className={`ts-preset-chip ${originId === 'IN' && destId === 'JP' ? 'is-active' : ''}`}
-              onClick={() => handlePreset('IN', 'JP')}
-            >
-              India → Japan
-            </button>
-            <button
-              type="button"
-              className={`ts-preset-chip ${originId === 'FR' && destId === 'US' ? 'is-active' : ''}`}
-              onClick={() => handlePreset('FR', 'US')}
-            >
-              France → USA
-            </button>
           </div>
         </header>
 
@@ -838,29 +799,6 @@ export default function WorldRouteGlobeSection({ onPlanRoute }) {
               </div>
             </div>
           )}
-
-          {/* Quick popular country bar */}
-          <div className="ts-globe-quick-row">
-            <span className="ts-globe-quick-label">Quick select ({selectionStep}):</span>
-            {POPULAR_CODES.map((code) => {
-              const c = byId.get(code);
-              if (!c) return null;
-              const isOrigin = code === originId;
-              const isDest = code === destId;
-              return (
-                <button
-                  key={code}
-                  type="button"
-                  className={`ts-globe-country-pill ${isOrigin ? 'is-origin' : ''} ${
-                    isDest ? 'is-dest' : ''
-                  }`}
-                  onClick={() => handleSelectOnGlobe(c)}
-                >
-                  {c.name}
-                </button>
-              );
-            })}
-          </div>
         </div>
       </div>
     </section>

@@ -410,12 +410,6 @@ function PortalRig({ destinations, activeId, onHover, onSelect, motionEnabled })
 
   return (
     <group ref={rigRef}>
-      {/* Deep portal center core aura */}
-      <mesh position={[0, -0.1, -1.6]}>
-        <circleGeometry args={[2.5, 48]} />
-        <meshBasicMaterial color="#0b463d" transparent opacity={0.28} />
-      </mesh>
-
       {/* Main glowing turquoise -> violet orbital ellipse */}
       <mesh geometry={ringGeometry}>
         <meshBasicMaterial vertexColors toneMapped={false} />
@@ -501,7 +495,7 @@ export default function HeroDestinationPortal({ onSelectDestination }) {
   };
 
   return (
-    <div className="ts-portal-stage" aria-label="Interactive 3D Destination Portal">
+    <div className="ts-portal-stage ts-portal-floating" aria-label="Interactive 3D Destination Portal">
       <div className="ts-portal-canvas-wrap">
         <WebGLErrorBoundary
           fallback={
@@ -518,7 +512,7 @@ export default function HeroDestinationPortal({ onSelectDestination }) {
         >
           <Canvas
             dpr={[1, 1.75]}
-            style={{ width: '100%', height: '100%', display: 'block' }}
+            style={{ width: '100%', height: '100%', display: 'block', background: 'transparent' }}
             camera={{ position: [0, 0.25, isMobile ? 6.9 : 5.7], fov: 44 }}
             gl={{ alpha: true, antialias: true, powerPreference: 'high-performance' }}
           >
@@ -536,23 +530,6 @@ export default function HeroDestinationPortal({ onSelectDestination }) {
             />
           </Canvas>
         </WebGLErrorBoundary>
-      </div>
-
-      {/* Bottom minimalist portal HUD bar */}
-      <div className="ts-portal-hud">
-        <div className="ts-portal-hud-info">
-          <span className="ts-portal-dot" aria-hidden="true" />
-          <strong>{activeDest.name}</strong>
-          <span className="ts-portal-sep">·</span>
-          <span>{activeDest.subtitle}</span>
-        </div>
-        <button
-          type="button"
-          className="ts-portal-cta"
-          onClick={() => handleSelect(activeDest)}
-        >
-          Plan {activeDest.city}
-        </button>
       </div>
     </div>
   );

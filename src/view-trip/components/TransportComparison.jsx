@@ -503,14 +503,17 @@ export default function TransportComparison({ trip }) {
     const fuel = estimateVehicleCost({ distanceKm: km, vehicleType, efficiency: efficiencies[vehicleType], energyPrice: price, travellers });
     const extra = Number(extraCosts[direction]) || 0;
     const toll = result?.tolls?.[routeChoices[direction]] || { available: false, complete: false, plazas: [], total: null, reason: 'Toll rates were not returned for this route.' };
-    const total = fuel ? fuel.totalCost + extra + (toll?.complete ? toll.total : 0) : null;
+    const hasTollPrice = Boolean(toll?.complete && Number.isFinite(Number(toll?.total)));
+    const tollAmount = hasTollPrice ? Number(toll.total) : 0;
+    const total = fuel ? fuel.totalCost + extra + tollAmount : null;
     return {
       route, km, durationMinutes: Number(route?.duration) / 60, fuel, fuelPrice: price || null,
       fuelSource: hasManualOverride ? 'Manual estimate' : autoPrice ? result?.fuel?.source || 'Configured price source' : '',
       toll, extra, total,
-      costComplete: Boolean(fuel && !hasManualOverride && autoPrice && toll?.complete),
+      hasTollPrice,
+      costComplete: Boolean(fuel && price > 0),
       costIsEstimate: Boolean(fuel),
-      perTraveller: fuel ? (fuel.totalCost + extra + (toll?.complete ? toll.total : 0)) / travellers : null
+      perTraveller: fuel ? (fuel.totalCost + extra + tollAmount) / travellers : null
     };
   };
 
@@ -519,23 +522,40 @@ export default function TransportComparison({ trip }) {
     if (!result) return null;
     if (mode === 'car') {
       const cost = carEconomics(direction);
-      return cost.route ? { id: `${direction}-car`, mode, title: 'Private Car', durationMinutes: cost.durationMinutes, effectiveMinutes: cost.durationMinutes, transfers: 0, totalCost: cost.total, complete: cost.costComplete, estimated: true, fuelCost: cost.fuel?.totalCost ?? null, tollCost: cost.toll?.complete ? cost.toll.total : null } : null;
+      return cost.route ? { id: `${direction}-car`, mode, title: 'Private Car', durationMinutes: cost.durationMinutes, effectiveMinutes: cost.durationMinutes, transfers: 0, totalCost: cost.total, complete: cost.costComplete, estimated: true, fuelCost: cost.fuel?.totalCost ?? null, tollCost: cost.hasTollPrice ? Number(cost.toll.total) : null } : null;
     }
     if (mode === 'bus') {
-      const bus = result.buses.find((item) => item.id === selectedBus[direction]) || result.buses[0];
-      return bus ? { id: `${direction}-bus-${bus.id}`, mode, title: bus.operator, durationMinutes: bus.durationMinutes, effectiveMinutes: Number.isFinite(bus.durationMinutes) ? bus.durationMinutes + 30 : null, transfers: 0, totalCost: Number.isFinite(bus.fare) && bus.fare > 0 ? bus.fare * travellers : null, complete: Number.isFinite(bus.fare) && bus.fare > 0, estimated: false } : null;
+      const buses = Array.isArray(result.buses) ? result.buses : [];
+      const bus = buses.find((item) => item.id === selectedBus[direction])
+        || buses.find((item) => Number.isFinite(Number(item.fare)) && Number(item.fare) > 0)
+        || buses[0];
+      const fare = Number(bus?.fare);
+      const hasFare = Number.isFinite(fare) && fare > 0;
+      return bus ? { id: `${direction}-bus-${bus.id}`, mode, title: bus.operator, durationMinutes: bus.durationMinutes, effectiveMinutes: Number.isFinite(bus.durationMinutes) ? bus.durationMinutes + 30 : null, transfers: 0, totalCost: hasFare ? fare * travellers : null, complete: hasFare, estimated: false } : null;
     }
     if (mode === 'train') {
-      const train = result.trains.find((item) => String(item.id || item.trainNumber) === selectedTrain[direction]) || result.trains[0];
+      const trains = Array.isArray(result.trains) ? result.trains : [];
+      const train = trains.find((item) => String(item.id || item.trainNumber) === selectedTrain[direction])
+        || trains.find((item) => {
+          const fare = Number(trainClassEntry(item, selectedClasses[direction])?.fare);
+          return Number.isFinite(fare) && fare > 0;
+        })
+        || trains[0];
       if (!train) return null;
       const entry = trainClassEntry(train, selectedClasses[direction]);
       const fare = Number(entry?.fare);
+      const hasFare = Number.isFinite(fare) && fare > 0;
       const duration = durationMinutes(train.duration);
-      return { id: `${direction}-train-${train.trainNumber || train.id}`, mode, title: train.trainName, durationMinutes: Number.isFinite(duration) ? duration : null, effectiveMinutes: Number.isFinite(duration) ? duration + 45 : null, transfers: 0, totalCost: Number.isFinite(fare) && fare > 0 ? fare * travellers : null, complete: Number.isFinite(fare) && fare > 0, estimated: false };
+      return { id: `${direction}-train-${train.trainNumber || train.id}`, mode, title: train.trainName, durationMinutes: Number.isFinite(duration) ? duration : null, effectiveMinutes: Number.isFinite(duration) ? duration + 45 : null, transfers: 0, totalCost: hasFare ? fare * travellers : null, complete: hasFare, estimated: false };
     }
-    const flight = result.flights.find((item) => item.id === selectedFlight[direction]) || result.flights[0];
+    const flights = Array.isArray(result.flights) ? result.flights : [];
+    const flight = flights.find((item) => item.id === selectedFlight[direction])
+      || flights.find((item) => Number.isFinite(Number(item.price)) && Number(item.price) > 0)
+      || flights[0];
     const stops = Number.isFinite(flight?.stops) ? flight.stops : 0;
-    return flight ? { id: `${direction}-flight-${flight.id}`, mode, title: `${flight.airline} ${flight.flightNumber}`, durationMinutes: flight.durationMinutes, effectiveMinutes: Number.isFinite(flight.durationMinutes) ? flight.durationMinutes + 120 + stops * 90 : null, transfers: stops, totalCost: Number.isFinite(flight.price) && flight.price > 0 ? flight.price * travellers : null, complete: Number.isFinite(flight.price) && flight.price > 0, estimated: false } : null;
+    const price = Number(flight?.price);
+    const hasPrice = Number.isFinite(price) && price > 0;
+    return flight ? { id: `${direction}-flight-${flight.id}`, mode, title: `${flight.airline} ${flight.flightNumber}`, durationMinutes: flight.durationMinutes, effectiveMinutes: Number.isFinite(flight.durationMinutes) ? flight.durationMinutes + 120 + stops * 90 : null, transfers: stops, totalCost: hasPrice ? price * travellers : null, complete: hasPrice, estimated: false } : null;
   };
 
   const ranked = useMemo(() => {
@@ -580,9 +600,31 @@ export default function TransportComparison({ trip }) {
       : sort === 'departure' ? String(a.departure || '99:99').localeCompare(String(b.departure || '99:99')) : (durationMinutes(a.duration) ?? Infinity) - (durationMinutes(b.duration) ?? Infinity));
   const currentBuses = (currentResult?.buses || []).filter((bus) => matchesBusType(bus, busFilter)).sort((a, b) => sort === 'price' ? (a.fare ?? Infinity) - (b.fare ?? Infinity) : sort === 'departure' ? String(a.departure || '99:99').localeCompare(String(b.departure || '99:99')) : (a.durationMinutes ?? Infinity) - (b.durationMinutes ?? Infinity));
   const currentFlights = (currentResult?.flights || []).slice().sort((a, b) => sort === 'price' ? (a.price ?? Infinity) - (b.price ?? Infinity) : sort === 'departure' ? String(a.departure || '99:99').localeCompare(String(b.departure || '99:99')) : (a.durationMinutes ?? Infinity) - (b.durationMinutes ?? Infinity));
-  const selectedJourney = directions.map((direction) => modeOption(direction, selectedModes[direction])).filter(Boolean);
-  const selectedJourneyTotal = selectedJourney.length === directions.length && selectedJourney.every((option) => option.complete)
-    ? selectedJourney.reduce((sum, option) => sum + option.totalCost, 0) : null;
+  const selectedLegs = directions.map((direction) => ({
+    direction,
+    label: DIRECTION_NAMES[direction],
+    modeTitle: modeMeta(selectedModes[direction]).title,
+    option: modeOption(direction, selectedModes[direction]),
+  }));
+  const incompleteLegs = selectedLegs.filter(
+    (leg) => !leg.option || !Number.isFinite(leg.option.totalCost) || leg.option.totalCost <= 0,
+  );
+  const selectedJourneyTotal =
+    incompleteLegs.length === 0
+      ? selectedLegs.reduce((sum, leg) => sum + leg.option.totalCost, 0)
+      : null;
+  const hasCarLeg = selectedLegs.some((leg) => leg.option?.mode === 'car');
+  const carTollsMissing = selectedLegs.some(
+    (leg) => leg.option?.mode === 'car' && leg.option?.tollCost == null,
+  );
+  const journeyTotalNote =
+    incompleteLegs.length > 0
+      ? `Missing price: ${incompleteLegs.map((leg) => `${leg.label} ${leg.modeTitle}`).join(' & ')}`
+      : hasCarLeg
+        ? carTollsMissing
+          ? 'Includes fuel estimate · Toll rates unavailable'
+          : 'Includes fuel & toll estimates'
+        : 'Based on returned provider prices';
   const datesForSearch = roundTrip ? `${formatIndiaCalendarDate(departureDate)} – ${formatIndiaCalendarDate(returnDate)}` : formatIndiaCalendarDate(departureDate);
   const setMode = (direction, mode) => {
     setSelectedModes((value) => ({ ...value, [direction]: mode }));
@@ -641,7 +683,7 @@ export default function TransportComparison({ trip }) {
       <section className="stc-journey-overview" aria-label="Selected journey overview">
         <div className="stc-journey-overview-head">
           <div><span className="section-kicker"><Check size={13}/> YOUR JOURNEY</span><h3>{roundTrip ? 'Round trip' : 'One-way journey'}</h3><p>{origin.label} {roundTrip ? '↔' : '→'} {destination.label} · {travellers} traveller{travellers === 1 ? '' : 's'}</p></div>
-          <div className="stc-journey-total"><small>Combined {roundTrip ? 'round-trip' : 'journey'} cost</small><b>{selectedJourneyTotal == null ? 'Price incomplete' : money(selectedJourneyTotal)}</b><span>{selectedJourneyTotal == null ? 'A selected leg has no complete price yet' : 'Based on returned provider prices'}</span></div>
+          <div className="stc-journey-total"><small>Combined {roundTrip ? 'round-trip' : 'journey'} cost</small><b>{selectedJourneyTotal == null ? 'Price incomplete' : money(selectedJourneyTotal)}</b><span>{journeyTotalNote}</span></div>
         </div>
         <div className="stc-journey-legs">
           {directions.map((direction) => {
