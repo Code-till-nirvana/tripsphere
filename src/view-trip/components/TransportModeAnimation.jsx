@@ -69,9 +69,9 @@ export default function TransportModeAnimation({ mode, directionLabel }) {
       {mode === 'flight' && (
         <div className="ts-vehicle-runner is-flight-climb">
           <span className="ts-jet-contrail" />
-          <svg width="82" height="36" viewBox="0 0 78 34" fill="none">
+          <svg width="82" height="36" viewBox="0 0 80 34" fill="none">
             <path
-              d="M6 19H24L40 4H47L39 19H61L68 12H73L70 19L74 22L69 24H39L46 31H39L25 23H9L5 21L6 19Z"
+              d="M6 12L14 19H36L28 5H36L52 19H68C72.5 19 76 20.5 76 22C76 23.5 72.5 24.5 68 24.5H50L38 31H31L38 24.5H13L7 22L6 12Z"
               fill="currentColor"
             />
           </svg>
