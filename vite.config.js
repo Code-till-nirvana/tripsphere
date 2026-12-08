@@ -8,6 +8,7 @@ import busHandler from './api/buses.js';
 import fuelHandler from './api/fuel.js';
 import tollHandler from './api/tolls.js';
 import flightHandler from './api/flights.js';
+import placeImageHandler from './api/place-image.js';
 
 function queryFrom(req){
   const url=new URL(req.url||'', 'http://localhost');
@@ -50,6 +51,7 @@ function apiDevMiddleware(){
       server.middlewares.use('/api/fuel',bridge(fuelHandler));
       server.middlewares.use('/api/tolls',bridge(tollHandler));
       server.middlewares.use('/api/flights',bridge(flightHandler));
+      server.middlewares.use('/api/place-image',bridge(placeImageHandler));
     }
   };
 }

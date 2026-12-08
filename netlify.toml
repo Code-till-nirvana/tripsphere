@@ -38,6 +38,11 @@
   status = 200
 
 [[redirects]]
+  from = "/api/place-image"
+  to = "/.netlify/functions/place-image"
+  status = 200
+
+[[redirects]]
   from = "/*"
   to = "/index.html"
   status = 200

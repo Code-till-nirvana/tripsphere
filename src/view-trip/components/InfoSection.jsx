@@ -1,12 +1,241 @@
-import {useEffect,useState} from 'react';
-import { CalendarDays, MapPin, Sparkles, Users, Clock3 } from 'lucide-react';
+/* eslint-disable react/prop-types */
+import { useEffect, useRef, useState } from 'react';
+import { MapPin } from 'lucide-react';
 import { getDestinationImage } from '@/service/ImageService';
-export default function InfoSection({trip}){
- const [photo,setPhoto]=useState(''); const selection=trip?.userSelection||{}; const destination=selection.location?.label||'Your destination';
- const days=Number(selection.noOfDays)||trip?.tripData?.itinerary?.length||0;
- const startDate=selection.startDate?new Date(`${selection.startDate}T12:00:00`):null;
- const endDate=startDate&&days?new Date(new Date(startDate).setDate(startDate.getDate()+days-1)):null;
- const dateLabel=startDate?`${startDate.toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'})}${endDate&&days>1?` – ${endDate.toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'})}`:''}`:'';
- useEffect(()=>{let active=true;(async()=>{const img=await getDestinationImage(destination);if(active)setPhoto(img||'/placeholder.jpg')})();return()=>{active=false}},[destination]);
- return <section className="info-banner"><div className="destination-hero-image">{photo&&<img src={photo} alt={`${destination} destination`}/>}<div className="hero-image-shade"/></div><div className="info-copy"><div className="eyebrow dark-eyebrow"><Sparkles size={14}/> YOUR TRIP</div><h1>{selection.location?.city||destination.split(',')[0]}</h1><p><MapPin size={15}/> {destination}</p><div className="pills">{dateLabel&&<span className="pill"><CalendarDays size={14}/>{dateLabel}</span>}{days>0&&<span className="pill"><Clock3 size={14}/>{days} {days===1?'day':'days'}</span>}{selection.traveler&&<span className="pill"><Users size={14}/>{selection.traveler?.label||selection.traveler}</span>}</div></div></section>;
+import { useTheme } from '@/context/ThemeContext';
+
+const CURATED_DESTINATION_EDITORIAL = [
+  [
+    /delhi/i,
+    {
+      photo: 'https://images.unsplash.com/photo-1587474260584-136574528ed5?auto=format&fit=crop&w=1400&q=85',
+      region: 'National Capital Territory of Delhi, India',
+      intro:
+        'Layered centuries of Mughal citadels, Lutyens avenues, spice bazaars, and living neighborhood culture along the Yamuna.',
+    },
+  ],
+  [
+    /jaipur/i,
+    {
+      photo: 'https://images.unsplash.com/photo-1477587458883-47145ed94245?auto=format&fit=crop&w=1400&q=85',
+      region: 'Rajasthan, India',
+      intro:
+        'Terracotta palaces, hilltop astronomical observatories, and sandstone bastions framed by the rugged Aravalli ridge.',
+    },
+  ],
+  [
+    /tokyo|japan/i,
+    {
+      photo: 'https://images.unsplash.com/photo-1540959733332-eab4deabeeaf?auto=format&fit=crop&w=1400&q=85',
+      region: 'Kanto Region, Japan',
+      intro:
+        'Cedar lantern alleyways and Meiji forest shrines meeting glass rail corridors and precision neighborhood craft.',
+    },
+  ],
+  [
+    /goa/i,
+    {
+      photo: 'https://images.unsplash.com/photo-1512343879784-a960bf40e7f2?auto=format&fit=crop&w=1400&q=85',
+      region: 'Konkan Coast, India',
+      intro:
+        'Palm-lined Arabian Sea coves, whitewashed heritage chapels, laterite forts, and relaxed coastal estuary towns.',
+    },
+  ],
+  [
+    /paris|france/i,
+    {
+      photo: 'https://images.unsplash.com/photo-1502602898657-3e91760cbb34?auto=format&fit=crop&w=1400&q=85',
+      region: 'Île-de-France, France',
+      intro:
+        'Limestone boulevards, riverfront bookstalls, iron landmarks, and timeless architectural symmetry along the Seine.',
+    },
+  ],
+  [
+    /dubai/i,
+    {
+      photo: 'https://images.unsplash.com/photo-1512453979798-5ea266f8880c?auto=format&fit=crop&w=1400&q=85',
+      region: 'United Arab Emirates',
+      intro:
+        'Wind-tower heritage creeks beside Gulf waterfront promenades and desert dunes stretching inland from the coast.',
+    },
+  ],
+  [
+    /russia|moscow/i,
+    {
+      photo: 'https://images.unsplash.com/photo-1513326738677-b964603b136d?auto=format&fit=crop&w=1400&q=85',
+      region: 'Central Federal District, Russia',
+      intro:
+        'Polychrome onion domes, monumental granite squares, imperial boulevards, and expansive riverfront panoramas.',
+    },
+  ],
+];
+
+function matchEditorialPreset(label = '') {
+  const hit = CURATED_DESTINATION_EDITORIAL.find(([rx]) => rx.test(label));
+  return hit ? hit[1] : null;
+}
+
+function summarizeExtract(text = '') {
+  const cleaned = String(text || '').replace(/\s+/g, ' ').trim();
+  if (!cleaned) return '';
+  const sentences = cleaned.split(/(?<=[.!?])\s+/).filter(Boolean);
+  const firstTwo = sentences.slice(0, 2).join(' ');
+  return firstTwo.length > 195 ? `${firstTwo.slice(0, 192).trim()}…` : firstTwo;
+}
+
+function formatRegionLine(label = '', city = '', preset = null) {
+  const parts = String(label || '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+  if (parts.length > 1) {
+    const rest = parts.slice(1).join(', ');
+    if (rest) return rest;
+  }
+  return preset?.region || (city ? `${city} Region` : 'Destination Atlas');
+}
+
+export default function InfoSection({ trip }) {
+  const { motionEnabled } = useTheme();
+  const sectionRef = useRef(null);
+  const mediaRef = useRef(null);
+
+  const selection = trip?.userSelection || {};
+  const rawLabel = selection.location?.label || '';
+  const destinationLabel = rawLabel || 'Your destination';
+  const city =
+    selection.location?.city ||
+    destinationLabel.split(',')[0]?.trim() ||
+    'Destination';
+
+  const preset = matchEditorialPreset(destinationLabel);
+  const regionLine = formatRegionLine(destinationLabel, city, preset);
+
+  const [photo, setPhoto] = useState(() => preset?.photo || '/trip-fallback.svg');
+  const [intro, setIntro] = useState(
+    () =>
+      preset?.intro ||
+      `Curated multi-day architecture, local neighborhoods, and geographic routing across ${city}.`,
+  );
+  const [tilt, setTilt] = useState({ x: 0, y: 0 });
+
+  useEffect(() => {
+    const nextPreset = matchEditorialPreset(destinationLabel);
+    setPhoto(nextPreset?.photo || '/trip-fallback.svg');
+    setIntro(
+      nextPreset?.intro ||
+        `Curated multi-day architecture, local neighborhoods, and geographic routing across ${city}.`,
+    );
+
+    if (!rawLabel) return undefined;
+
+    let active = true;
+    (async () => {
+      const [resolvedImg, wikiRes] = await Promise.all([
+        getDestinationImage(rawLabel),
+        fetch(
+          `https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(
+            city.replaceAll(' ', '_'),
+          )}`,
+          { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(5500) },
+        )
+          .then((r) => (r.ok ? r.json() : null))
+          .catch(() => null),
+      ]);
+
+      if (!active) return;
+      if (resolvedImg) {
+        setPhoto(resolvedImg);
+      }
+      const wikiSummary = summarizeExtract(wikiRes?.extract);
+      if (wikiSummary && !nextPreset?.intro) {
+        setIntro(wikiSummary);
+      }
+    })();
+
+    return () => {
+      active = false;
+    };
+  }, [rawLabel, destinationLabel, city]);
+
+  // Subtle GPU-composited scroll parallax on the editorial photograph
+  useEffect(() => {
+    if (!motionEnabled) return undefined;
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches) return undefined;
+
+    let rafId = 0;
+    const onScroll = () => {
+      if (rafId) return;
+      rafId = window.requestAnimationFrame(() => {
+        rafId = 0;
+        const host = sectionRef.current;
+        const media = mediaRef.current;
+        if (!host || !media) return;
+        const rect = host.getBoundingClientRect();
+        const offset = Math.max(-24, Math.min(24, rect.top * -0.06));
+        media.style.setProperty('--ts-hero-scroll-y', `${offset.toFixed(1)}px`);
+      });
+    };
+
+    window.addEventListener('scroll', onScroll, { passive: true });
+    onScroll();
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      if (rafId) window.cancelAnimationFrame(rafId);
+    };
+  }, [motionEnabled]);
+
+  const handlePointerMove = (e) => {
+    if (!motionEnabled || !sectionRef.current) return;
+    const rect = sectionRef.current.getBoundingClientRect();
+    const nx = (e.clientX - rect.left) / rect.width - 0.5;
+    const ny = (e.clientY - rect.top) / rect.height - 0.5;
+    setTilt({ x: nx * 14, y: ny * 10 });
+  };
+
+  const handlePointerLeave = () => {
+    setTilt({ x: 0, y: 0 });
+  };
+
+  return (
+    <section
+      ref={sectionRef}
+      className="ts-dest-editorial-hero"
+      aria-label={`${city} destination overview hero`}
+      onPointerMove={handlePointerMove}
+      onPointerLeave={handlePointerLeave}
+    >
+      {/* Full-bleed atmospheric photograph with parallax + emerald editorial blend */}
+      <div
+        ref={mediaRef}
+        className="ts-dest-editorial-media"
+        style={{
+          transform: motionEnabled
+            ? `translate3d(${(tilt.x * -0.5).toFixed(1)}px, calc(var(--ts-hero-scroll-y, 0px) + ${(
+                tilt.y * -0.5
+              ).toFixed(1)}px), 0) scale(1.06)`
+            : 'none',
+        }}
+      >
+        <img
+          src={photo}
+          alt={`${city} landscape`}
+          onError={() => setPhoto('/trip-fallback.svg')}
+        />
+      </div>
+
+      {/* Multi-stop emerald gradient scrim integrating photo organically */}
+      <div className="ts-dest-editorial-scrim" aria-hidden="true" />
+
+      {/* Editorial typography anchored bottom-left */}
+      <div className="ts-dest-editorial-content">
+        <h1>{city}</h1>
+        <p className="ts-dest-editorial-region">
+          <MapPin size={15} aria-hidden="true" />
+          <span>{regionLine}</span>
+        </p>
+        {intro && <p className="ts-dest-editorial-intro">{intro}</p>}
+      </div>
+    </section>
+  );
 }

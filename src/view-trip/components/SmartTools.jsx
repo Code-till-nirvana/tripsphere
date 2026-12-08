@@ -1,3 +1,4 @@
+/* eslint-disable react/prop-types */
 import { useState } from 'react';
 import { CalendarDays, Check, Download, FileText, MapPin } from 'lucide-react';
 import { buildItineraryPdf, itineraryPdfFilename } from '@/service/ItineraryPdf';
@@ -44,11 +45,18 @@ export default function SmartTools({ trip }) {
 
   return (
     <section className="section-block take-plan-section" aria-labelledby="take-plan-title">
-      <div className="take-plan-content">
-        <div className="take-plan-copy">
+      <div className="section-title">
+        <div>
           <div className="section-kicker"><FileText size={13} /> YOUR TRIP, READY TO GO</div>
           <h2 id="take-plan-title">Take the plan with you</h2>
-          <p>A clear, day-by-day PDF with your saved stops and simple next-step guidance. Keep it on your phone or print a copy for the journey.</p>
+          <span>A clear, day-by-day PDF with your saved stops and simple next-step guidance.</span>
+        </div>
+      </div>
+
+      <div className="take-plan-card">
+        <div className="take-plan-summary">
+          <h3>Keep it on your phone or print a copy for the journey</h3>
+          <p>Includes your day-by-day stops, timing slots, hotel details, and map links formatted cleanly for offline access.</p>
           <div className="take-plan-facts">
             {days > 0 && <span><CalendarDays size={15} /> {days} {days === 1 ? 'day' : 'days'} planned</span>}
             <span><MapPin size={15} /> {destination.split(',')[0]}</span>
@@ -58,17 +66,16 @@ export default function SmartTools({ trip }) {
         </div>
 
         <div className="take-plan-download-card">
-          <div className="take-plan-file-icon" aria-hidden="true"><FileText size={26} /></div>
+          <div className="take-plan-file-icon" aria-hidden="true"><FileText size={24} /></div>
           <div className="take-plan-file-copy">
             <strong>Travel itinerary</strong>
             <span>Print-ready · organized by day</span>
           </div>
           <button type="button" className="take-plan-download-button" onClick={download}>
-            <Download size={17} /> Download itinerary <span>PDF</span>
+            <Download size={16} /> Download itinerary <span>PDF</span>
           </button>
         </div>
       </div>
     </section>
   );
 }
-

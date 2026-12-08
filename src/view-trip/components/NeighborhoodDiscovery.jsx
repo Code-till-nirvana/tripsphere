@@ -1,7 +1,9 @@
+/* eslint-disable react/prop-types */
 import { useEffect, useState } from 'react';
 import { Compass, ExternalLink, MapPin, Search, Utensils, Coffee, ShoppingBag, Trees, Landmark } from 'lucide-react';
-import { discoverPlaces } from '@/service/PlacesService';
+import { discoverPlaces, isSafeTouristPlace } from '@/service/PlacesService';
 import { getPlaceImageWithNearbyRecord } from '@/service/ImageService';
+import { getCuratedExploreList } from '@/service/CuratedDestinationGuide';
 
 const CATEGORIES = [
   { label: 'Attractions', query: 'attractions', icon: Landmark },
@@ -20,12 +22,23 @@ function coords(value) {
 }
 
 function DiscoveryPhoto({ photo, name }) {
+  const [candidateIdx, setCandidateIdx] = useState(0);
   const [failed, setFailed] = useState(false);
-  useEffect(() => setFailed(false), [photo?.url]);
-  if (!photo?.url || failed) return <div className="discovery-photo"><Compass size={25} /><span>Photo unavailable</span></div>;
+  useEffect(() => { setFailed(false); setCandidateIdx(0); }, [photo?.url]);
+  const activeCandidate = photo?.candidates?.[candidateIdx];
+  const imgSrc = activeCandidate?.url || (candidateIdx === 0 ? photo?.url : '');
+  const imgSourceUrl = activeCandidate?.sourceUrl || photo?.sourceUrl;
+  const handleErr = () => {
+    if (photo?.candidates && candidateIdx + 1 < photo.candidates.length) {
+      setCandidateIdx((i) => i + 1);
+    } else {
+      setFailed(true);
+    }
+  };
+  if (!imgSrc || failed) return <div className="discovery-photo"><Compass size={25} /><span>Photo unavailable</span></div>;
   return <div className="discovery-photo-wrap">
-    <img src={photo.url} alt={`${name} photo`} loading="lazy" onError={() => setFailed(true)} />
-    <a className="discovery-photo-credit" href={photo.sourceUrl} target="_blank" rel="noreferrer">{photo.nearby ? `Nearby photo: ${photo.title}` : 'Photo'} · {photo.creator || 'Wikimedia Commons'} · {photo.license.name}</a>
+    <img src={imgSrc} alt={`${name} photo`} loading="lazy" onError={handleErr} />
+    <a className="discovery-photo-credit" href={imgSourceUrl} target="_blank" rel="noreferrer">{photo.nearby ? `Nearby photo: ${photo.title}` : 'Photo'} · {photo.creator || 'Wikimedia Commons'} · {photo.license?.name || 'Source'}</a>
   </div>;
 }
 
@@ -38,7 +51,10 @@ export default function NeighborhoodDiscovery({ trip }) {
   const [loading, setLoading] = useState(true);
   const day = itinerary[dayIndex] || itinerary[0];
   const first = day?.plan?.[0];
-  const anchor = coords(first?.geo_coordinates) || trip?.userSelection?.location?.location;
+  const cityCenter = trip?.userSelection?.location?.location;
+  const cityCenterLat = cityCenter?.lat;
+  const cityCenterLng = cityCenter?.lng;
+  const anchor = coords(first?.geo_coordinates) || cityCenter;
   const city = trip?.userSelection?.location?.city || trip?.userSelection?.location?.label?.split(',')[0] || 'your destination';
 
   useEffect(() => {
@@ -46,12 +62,36 @@ export default function NeighborhoodDiscovery({ trip }) {
     (async () => {
       setLoading(true);
       try {
-        const rows = await discoverPlaces({ city, lat: anchor?.lat, lon: anchor?.lng, category: category.query, limit: 8 });
-        const baseRows = rows.length ? rows : (day?.plan || []).map((place, index) => ({
-          id: `itinerary-${index}`, name: place.place, address: city,
-          category: place.category || category.label,
-          uri: place.map_url || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(place.place || '')}`,
-        }));
+        const dayNames = new Set(
+          (day?.plan || [])
+            .map((p) => String(p?.place || '').toLowerCase().replace(/[^a-z0-9]/g, ''))
+            .filter(Boolean)
+        );
+        const targetQuery = category.query === 'attractions' ? 'historic' : category.query;
+        let rows = await discoverPlaces({ city, lat: anchor?.lat, lon: anchor?.lng, category: targetQuery, limit: 12 });
+        if (category.query === 'attractions' && rows.length < 4) {
+          const extra = await discoverPlaces({ city, lat: cityCenterLat ?? anchor?.lat, lon: cityCenterLng ?? anchor?.lng, category: 'attractions', limit: 12 });
+          rows = [...rows, ...extra];
+        }
+        if (category.query === 'attractions' && rows.length < 3) {
+          const scenic = await discoverPlaces({ city, lat: cityCenterLat, lon: cityCenterLng, category: 'viewpoints', limit: 10 });
+          rows = [...rows, ...scenic];
+        }
+        if (rows.length < 3 && Number.isFinite(Number(cityCenterLat)) && Number.isFinite(Number(cityCenterLng)) && (cityCenterLat !== anchor?.lat || cityCenterLng !== anchor?.lng)) {
+          const fallbackRows = await discoverPlaces({ city, lat: cityCenterLat, lon: cityCenterLng, category: targetQuery, limit: 12 });
+          if (fallbackRows.length > rows.length) rows = fallbackRows;
+        }
+        const curatedFallback = getCuratedExploreList(city, category.query);
+        const deduped = [];
+        const seen = new Set();
+        for (const r of [...curatedFallback, ...rows]) {
+          if (!isSafeTouristPlace(r)) continue;
+          const key = String(r?.name || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+          if (!key || seen.has(key) || dayNames.has(key)) continue;
+          seen.add(key);
+          deduped.push(r);
+        }
+        const baseRows = deduped.length ? deduped : curatedFallback;
         // Render real place rows immediately; each exact, licensed image resolves in the background.
         const initial = baseRows.slice(0, 8).map((place) => ({ ...place, photo: null }));
         if (active) { setPlaces(initial); setLoading(false); }
@@ -66,7 +106,7 @@ export default function NeighborhoodDiscovery({ trip }) {
       }
     })();
     return () => { active = false; };
-  }, [dayIndex, category.query, category.label, city, day?.plan, anchor?.lat, anchor?.lng, tripId]);
+  }, [dayIndex, category.query, category.label, city, day?.plan, anchor?.lat, anchor?.lng, cityCenterLat, cityCenterLng, tripId]);
 
   return <section className="section-block neighborhood-section">
     <div className="section-title"><div><div className="section-kicker"><Compass size={14} /> LOCAL DISCOVERY</div><h2>Explore around your destination</h2><span>Useful nearby places for your selected day and destination.</span></div></div>
