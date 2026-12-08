@@ -102,11 +102,22 @@ export function getWorldCountries() {
             ? f.geometry.coordinates
             : [];
 
-      // Choose largest outer ring centroid (avoids island skew)
+      // Choose largest outer ring centroid (avoids island skew) + compute bounding box
       let mainRing = [];
       let bestArea = -1;
+      let minLng = Infinity;
+      let maxLng = -Infinity;
+      let minLat = Infinity;
+      let maxLat = -Infinity;
       for (const poly of polygons) {
         const outer = poly[0] || [];
+        for (let k = 0; k < outer.length; k += 1) {
+          const [pLng, pLat] = outer[k];
+          if (pLng < minLng) minLng = pLng;
+          if (pLng > maxLng) maxLng = pLng;
+          if (pLat < minLat) minLat = pLat;
+          if (pLat > maxLat) maxLat = pLat;
+        }
         const a = ringArea(outer);
         if (a > bestArea) {
           bestArea = a;
@@ -124,6 +135,7 @@ export function getWorldCountries() {
         lng: hub?.lng ?? center.lng,
         labelLat: center.lat,
         labelLng: center.lng,
+        bbox: { minLat, maxLat, minLng, maxLng },
         polygons,
       };
     });
@@ -147,6 +159,10 @@ function pointInRing(lng, lat, ring) {
 export function findCountryAtLatLng(lat, lng) {
   const countries = getWorldCountries();
   for (const country of countries) {
+    const b = country.bbox;
+    if (b && (lat < b.minLat || lat > b.maxLat || lng < b.minLng || lng > b.maxLng)) {
+      continue;
+    }
     for (const poly of country.polygons) {
       const outer = poly[0];
       if (!outer || !pointInRing(lng, lat, outer)) continue;

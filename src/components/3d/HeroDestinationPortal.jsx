@@ -464,11 +464,24 @@ function PortalRig({ destinations, activeId, onHover, onSelect, motionEnabled })
 
 export default function HeroDestinationPortal({ onSelectDestination }) {
   const { motionEnabled } = useTheme();
+  const stageRef = useRef(null);
+  const [inView, setInView] = useState(true);
   const [hoveredDest, setHoveredDest] = useState(null);
   const [selectedId, setSelectedId] = useState('india');
   const [isMobile, setIsMobile] = useState(() =>
     typeof window !== 'undefined' ? window.innerWidth < 680 : false,
   );
+
+  useEffect(() => {
+    const el = stageRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return undefined;
+    const obs = new IntersectionObserver(
+      ([entry]) => setInView(entry.isIntersecting),
+      { rootMargin: '120px' },
+    );
+    obs.observe(el);
+    return () => obs.disconnect();
+  }, []);
 
   useEffect(() => {
     const onResize = () => setIsMobile(window.innerWidth < 680);
@@ -495,7 +508,7 @@ export default function HeroDestinationPortal({ onSelectDestination }) {
   };
 
   return (
-    <div className="ts-portal-stage ts-portal-floating" aria-label="Interactive 3D Destination Portal">
+    <div ref={stageRef} className="ts-portal-stage ts-portal-floating" aria-label="Interactive 3D Destination Portal">
       <div className="ts-portal-canvas-wrap">
         <WebGLErrorBoundary
           fallback={
@@ -511,7 +524,8 @@ export default function HeroDestinationPortal({ onSelectDestination }) {
           }
         >
           <Canvas
-            dpr={[1, 1.75]}
+            dpr={[1, 1.5]}
+            frameloop={inView ? 'always' : 'demand'}
             style={{ width: '100%', height: '100%', display: 'block', background: 'transparent' }}
             camera={{ position: [0, 0.25, isMobile ? 6.9 : 5.7], fov: 44 }}
             gl={{ alpha: true, antialias: true, powerPreference: 'high-performance' }}

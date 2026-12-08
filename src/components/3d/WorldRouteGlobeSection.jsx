@@ -299,6 +299,7 @@ function EarthScene({
   const focusingRef = useRef(false);
   const targetCamDirRef = useRef(null);
   const hoverCoordRef = useRef(null);
+  const lastMoveAtRef = useRef(0);
 
   const satelliteTex = useMemo(() => createEarthSatelliteTexture(countries), [countries]);
   const specTex = useMemo(() => createEarthSpecularTexture(countries), [countries]);
@@ -403,6 +404,9 @@ function EarthScene({
 
   const handleSpherePointerMove = (e) => {
     if (!e.uv) return;
+    const now = performance.now();
+    if (now - lastMoveAtRef.current < 40) return;
+    lastMoveAtRef.current = now;
     const lng = e.uv.x * 360 - 180;
     const lat = e.uv.y * 180 - 90;
     const hit = findCountryAtLatLng(lat, lng);
@@ -548,7 +552,23 @@ function EarthScene({
 
 export default function WorldRouteGlobeSection({ onPlanRoute }) {
   const { motionEnabled } = useTheme();
+  const sectionRef = useRef(null);
+  const [inView, setInView] = useState(false);
   const countries = useMemo(() => getWorldCountries(), []);
+
+  useEffect(() => {
+    const el = sectionRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') {
+      setInView(true);
+      return undefined;
+    }
+    const obs = new IntersectionObserver(
+      ([entry]) => setInView(entry.isIntersecting),
+      { rootMargin: '160px' },
+    );
+    obs.observe(el);
+    return () => obs.disconnect();
+  }, []);
 
   const byId = useMemo(() => {
     const map = new Map();
@@ -633,6 +653,7 @@ export default function WorldRouteGlobeSection({ onPlanRoute }) {
 
   return (
     <section
+      ref={sectionRef}
       id="world-route-globe"
       className="ts-world-globe-section"
       aria-label="Interactive 3D Corridor Globe"
@@ -733,7 +754,8 @@ export default function WorldRouteGlobeSection({ onPlanRoute }) {
               }
             >
               <Canvas
-                dpr={[1, 1.75]}
+                dpr={[1, 1.5]}
+                frameloop={inView ? 'always' : 'demand'}
                 style={{ width: '100%', height: '100%', display: 'block' }}
                 camera={{ position: [0, 0.8, 5.75], fov: 42 }}
                 gl={{ alpha: true, antialias: true, powerPreference: 'high-performance' }}

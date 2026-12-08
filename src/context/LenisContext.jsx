@@ -21,11 +21,10 @@ export function LenisProvider({ children }) {
     }
 
     const instance = new Lenis({
-      duration: 1.15,
+      duration: 0.55,
       easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
-      smoothWheel: true,
-      wheelMultiplier: 0.95,
-      touchMultiplier: 1.4,
+      smoothWheel: false,
+      touchMultiplier: 1.2,
     });
 
     setLenis(instance);
