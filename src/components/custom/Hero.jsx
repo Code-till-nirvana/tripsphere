@@ -2,8 +2,8 @@ import { useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import gsap from 'gsap';
 import { ArrowRight, CalendarDays, Compass, Globe2, MapPin } from 'lucide-react';
-import InteractiveGlobe from './InteractiveGlobe';
-import HeroThreeScene from '@/components/motion/HeroThreeScene';
+import HeroDestinationPortal from '@/components/3d/HeroDestinationPortal';
+import WorldRouteGlobeSection from '@/components/3d/WorldRouteGlobeSection';
 import AnimatedDestinationSlider from '@/components/motion/AnimatedDestinationSlider';
 import KineticWordWipe from '@/components/motion/KineticWordWipe';
 import FeatureShowcase from './FeatureShowcase';
@@ -41,15 +41,25 @@ export default function Hero() {
   };
 
   const handleSelectCard = (item) => {
-    navigate('/create-trip', {
-      state: {
-        prefillOrigin: {
+    const isOriginIndia = /india/i.test(item.country || item.label || '') && /delhi/i.test(item.city || '');
+    const defaultOrigin = isOriginIndia
+      ? {
+          label: 'London, United Kingdom',
+          city: 'London',
+          country: 'United Kingdom',
+          location: { lat: 51.5072, lng: -0.1276 },
+          source: 'card',
+        }
+      : {
           label: 'New Delhi, Delhi, India',
           city: 'New Delhi',
           country: 'India',
           location: { lat: 28.6139, lng: 77.209 },
           source: 'card',
-        },
+        };
+    navigate('/create-trip', {
+      state: {
+        prefillOrigin: defaultOrigin,
         prefillDestination: {
           label: item.label,
           city: item.city,
@@ -64,7 +74,6 @@ export default function Hero() {
   return (
     <div ref={rootRef} className="home-shell ts-home-shell">
       <section className="ts-hero" id="hero">
-        <HeroThreeScene />
         <div className="ts-hero-ambient" aria-hidden="true" />
         <div className="ts-hero-grid">
           <div className="ts-hero-copy">
@@ -111,10 +120,12 @@ export default function Hero() {
           </div>
 
           <div className="ts-hero-globe-col ts-hero-reveal">
-            <InteractiveGlobe onPlanRoute={handlePlanFromGlobe} />
+            <HeroDestinationPortal onSelectDestination={handleSelectCard} />
           </div>
         </div>
       </section>
+
+      <WorldRouteGlobeSection onPlanRoute={handlePlanFromGlobe} />
 
       <AnimatedDestinationSlider onSelect={handleSelectCard} />
 

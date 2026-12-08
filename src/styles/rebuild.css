@@ -2644,3 +2644,1967 @@ html.ts-custom-cursor-active canvas {
     opacity: 0.96;
   }
 }
+
+/* =====================================================================
+   CHANGE 1A: Hero 3D Destination Portal
+   ===================================================================== */
+.ts-portal-stage {
+  position: relative;
+  width: 100%;
+  min-height: 490px;
+  border-radius: 30px;
+  overflow: hidden;
+  background: radial-gradient(circle at 54% 48%, rgba(16, 78, 66, 0.42), rgba(6, 17, 19, 0.96) 72%),
+    #040e11;
+  border: 1px solid rgba(45, 212, 191, 0.16);
+  box-shadow: 0 28px 68px rgba(3, 12, 14, 0.42);
+  display: flex;
+  flex-direction: column;
+}
+
+.ts-portal-canvas-wrap {
+  position: relative;
+  flex: 1 1 auto;
+  height: 430px;
+  min-height: 430px;
+  width: 100%;
+}
+
+.ts-portal-fallback {
+  height: 430px;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+}
+
+.ts-portal-fallback-card {
+  max-width: 340px;
+  border-radius: 20px;
+  overflow: hidden;
+  background: #0a1f1b;
+  border: 1px solid rgba(45, 212, 191, 0.3);
+  color: #f4f7f6;
+}
+
+.ts-portal-fallback-card img {
+  width: 100%;
+  height: 220px;
+  object-fit: cover;
+  display: block;
+}
+
+.ts-portal-fallback-card > div {
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+}
+
+.ts-portal-hud {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 18px;
+  background: linear-gradient(180deg, rgba(6, 19, 17, 0.72), rgba(5, 14, 15, 0.94));
+  border-top: 1px solid rgba(45, 212, 191, 0.14);
+  backdrop-filter: blur(12px);
+}
+
+.ts-portal-hud-info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #e6f4f0;
+  font-size: 13px;
+  min-width: 0;
+}
+
+.ts-portal-hud-info strong {
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 600;
+  color: #ffffff;
+}
+
+.ts-portal-hud-info span {
+  color: #9ec8be;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ts-portal-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #2dd4bf;
+  box-shadow: 0 0 10px rgba(45, 212, 191, 0.8);
+  flex-shrink: 0;
+}
+
+.ts-portal-cta {
+  border: 1px solid rgba(45, 212, 191, 0.45);
+  background: rgba(16, 185, 129, 0.18);
+  color: #7ae4d1;
+  font-size: 12.5px;
+  font-weight: 600;
+  padding: 7px 14px;
+  border-radius: 999px;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 180ms ease, color 180ms ease, border-color 180ms ease;
+}
+
+.ts-portal-cta:hover {
+  background: #22b89f;
+  color: #061814;
+  border-color: #22b89f;
+}
+
+/* =====================================================================
+   CHANGE 1B: Dedicated Full-Width 3D Corridor Globe Section
+   ===================================================================== */
+.ts-world-globe-section {
+  position: relative;
+  padding: clamp(56px, 6vw, 84px) clamp(18px, 5vw, 72px);
+  background: radial-gradient(circle at 50% 42%, #092722 0%, #061412 58%, #040b0a 100%);
+  color: #f4f1ea;
+  border-top: 1px solid rgba(45, 212, 191, 0.12);
+  border-bottom: 1px solid rgba(45, 212, 191, 0.12);
+}
+
+.ts-world-globe-inner {
+  max-width: 1320px;
+  margin: 0 auto;
+}
+
+.ts-world-globe-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 24px;
+  flex-wrap: wrap;
+  margin-bottom: 24px;
+}
+
+.ts-world-globe-title {
+  font-family: var(--font-display);
+  font-size: clamp(28px, 3.4vw, 44px);
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  color: #ffffff;
+  margin: 0 0 8px;
+}
+
+.ts-world-globe-sub {
+  font-size: 15.5px;
+  line-height: 1.6;
+  color: #a9c5bd;
+  max-width: 64ch;
+  margin: 0;
+}
+
+.ts-world-globe-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ts-preset-chip {
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: rgba(14, 42, 37, 0.85);
+  border: 1px solid rgba(122, 228, 209, 0.22);
+  color: #d6efe8;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 180ms ease;
+}
+
+.ts-preset-chip:hover {
+  border-color: #2dd4bf;
+  color: #ffffff;
+}
+
+.ts-preset-chip.is-active {
+  background: #22b89f;
+  border-color: #22b89f;
+  color: #061814;
+}
+
+.ts-world-globe-stage {
+  position: relative;
+  border-radius: 28px;
+  background: radial-gradient(circle at 50% 48%, rgba(11, 56, 52, 0.35), rgba(3, 12, 13, 0.92) 72%);
+  border: 1px solid rgba(45, 212, 191, 0.18);
+  overflow: hidden;
+  padding: 18px;
+  box-shadow: 0 32px 84px rgba(0, 0, 0, 0.48);
+}
+
+.ts-globe-controls-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid rgba(122, 228, 209, 0.12);
+}
+
+.ts-globe-select-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(10, 29, 26, 0.9);
+  border: 1px solid rgba(122, 228, 209, 0.2);
+  border-radius: 12px;
+  padding: 6px 12px;
+}
+
+.ts-globe-select-group label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #9ec8be;
+}
+
+.ts-globe-select-group select {
+  background: transparent;
+  color: #ffffff;
+  border: none;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  max-width: 175px;
+  outline: none;
+}
+
+.ts-globe-select-group select option {
+  background: #0a1f1b;
+  color: #f4f7f6;
+}
+
+.ts-globe-dot-origin,
+.ts-globe-dot-dest {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+.ts-globe-dot-origin {
+  background: #2dd4bf;
+}
+
+.ts-globe-dot-dest {
+  background: #38bdf8;
+}
+
+.ts-globe-swap-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  border: 1px solid rgba(122, 228, 209, 0.22);
+  background: rgba(12, 34, 30, 0.85);
+  color: #7ae4d1;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: border-color 180ms ease, background 180ms ease;
+}
+
+.ts-globe-swap-btn:hover {
+  border-color: #2dd4bf;
+  background: rgba(34, 184, 159, 0.2);
+}
+
+.ts-globe-pick-hint {
+  margin-left: auto;
+  font-size: 12.5px;
+  color: #a9c5bd;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ts-pick-toggle {
+  border: 1px solid rgba(45, 212, 191, 0.35);
+  background: rgba(34, 184, 159, 0.14);
+  color: #7ae4d1;
+  border-radius: 999px;
+  padding: 4px 11px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.ts-world-globe-canvas {
+  width: 100%;
+  height: clamp(410px, 56vh, 570px);
+  position: relative;
+}
+
+.ts-globe-pin-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: 10px;
+  background: rgba(8, 26, 28, 0.88);
+  border: 1px solid rgba(45, 212, 191, 0.5);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  backdrop-filter: blur(8px);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.4);
+  pointer-events: none;
+}
+
+.ts-globe-pin-label.is-destination {
+  border-color: rgba(56, 189, 248, 0.65);
+}
+
+.ts-globe-pin-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+
+.ts-globe-hover-tag {
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: rgba(7, 22, 23, 0.86);
+  border: 1px solid rgba(122, 228, 209, 0.35);
+  color: #e6f4f0;
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.ts-globe-hud-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(122, 228, 209, 0.12);
+}
+
+.ts-globe-telemetry-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  background: rgba(10, 29, 27, 0.88);
+  border: 1px solid rgba(45, 212, 191, 0.24);
+  border-radius: 16px;
+  padding: 12px 16px;
+}
+
+.ts-globe-telemetry-route {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 16px;
+  color: #ffffff;
+}
+
+.ts-globe-plane-badge {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: rgba(34, 184, 159, 0.2);
+  color: #2dd4bf;
+  display: grid;
+  place-items: center;
+}
+
+.ts-globe-phase-pill {
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.16);
+  color: #7dd3fc;
+  border: 1px solid rgba(56, 189, 248, 0.28);
+}
+
+.ts-globe-telemetry-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 9px;
+  font-size: 13px;
+  color: #9ec8be;
+}
+
+.ts-globe-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.ts-globe-replay-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 10px 16px;
+  border-radius: 12px;
+  background: rgba(16, 46, 41, 0.85);
+  border: 1px solid rgba(122, 228, 209, 0.26);
+  color: #e6f4f0;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ts-globe-replay-btn:hover {
+  border-color: #2dd4bf;
+}
+
+.ts-globe-plan-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 10px 18px;
+  border-radius: 12px;
+  background: #22b89f;
+  border: none;
+  color: #061814;
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.ts-globe-plan-btn:hover {
+  background: #2dd4bf;
+}
+
+.ts-globe-quick-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.ts-globe-quick-label {
+  font-size: 12px;
+  color: #8ab4aa;
+  margin-right: 4px;
+}
+
+.ts-globe-country-pill {
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  background: rgba(14, 38, 34, 0.72);
+  border: 1px solid rgba(122, 228, 209, 0.16);
+  color: #c8e3dc;
+  cursor: pointer;
+}
+
+.ts-globe-country-pill.is-origin {
+  background: rgba(34, 184, 159, 0.22);
+  border-color: #2dd4bf;
+  color: #ffffff;
+}
+
+.ts-globe-country-pill.is-dest {
+  background: rgba(56, 189, 248, 0.22);
+  border-color: #38bdf8;
+  color: #ffffff;
+}
+
+.ts-globe-webgl-fallback {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  color: #a9c5bd;
+  text-align: center;
+}
+
+/* =====================================================================
+   CHANGE 2: Rebuilt My Trips Travel Command Centre
+   ===================================================================== */
+.ts-cmd-page {
+  min-height: calc(100vh - 76px);
+  background: radial-gradient(circle at 20% 8%, rgba(16, 86, 72, 0.24), transparent 44%),
+    radial-gradient(circle at 86% 24%, rgba(18, 72, 86, 0.2), transparent 42%),
+    #061411;
+  color: #f4f1ea;
+  padding: 36px clamp(18px, 4.5vw, 56px) 72px;
+}
+
+.ts-cmd-shell {
+  max-width: 1320px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.ts-cmd-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 20px;
+}
+
+.ts-cmd-title-group {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.ts-cmd-title-bar {
+  width: 4px;
+  height: 44px;
+  border-radius: 999px;
+  background: #22b89f;
+}
+
+.ts-cmd-title-group h1 {
+  font-family: var(--font-display);
+  font-size: clamp(32px, 3.6vw, 44px);
+  font-weight: 600;
+  color: #ffffff;
+  margin: 0;
+  line-height: 1.08;
+}
+
+.ts-cmd-title-group p {
+  margin: 4px 0 0;
+  color: #a7c0b8;
+  font-size: 14.5px;
+}
+
+.ts-cmd-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.ts-cmd-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px;
+  height: 40px;
+  border-radius: 12px;
+  background: rgba(16, 36, 32, 0.9);
+  border: 1px solid rgba(122, 228, 209, 0.2);
+  color: #a7c0b8;
+}
+
+.ts-cmd-search input {
+  background: transparent;
+  border: none;
+  outline: none;
+  color: #ffffff;
+  font-size: 13.5px;
+  width: 195px;
+}
+
+.ts-cmd-search input::placeholder {
+  color: #7ea096;
+}
+
+.ts-cmd-view-toggle {
+  display: inline-flex;
+  background: rgba(16, 36, 32, 0.9);
+  border: 1px solid rgba(122, 228, 209, 0.2);
+  border-radius: 12px;
+  padding: 3px;
+}
+
+.ts-cmd-view-toggle button {
+  width: 34px;
+  height: 32px;
+  border: none;
+  border-radius: 9px;
+  background: transparent;
+  color: #9bb8af;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.ts-cmd-view-toggle button.is-active {
+  background: #22b89f;
+  color: #061814;
+}
+
+.ts-cmd-manage-btn {
+  height: 40px;
+  padding: 0 14px;
+  border-radius: 12px;
+  background: rgba(16, 36, 32, 0.9);
+  border: 1px solid rgba(122, 228, 209, 0.22);
+  color: #e6f4f0;
+  font-size: 13.5px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  cursor: pointer;
+}
+
+.ts-cmd-create-btn {
+  height: 40px;
+  padding: 0 18px;
+  border-radius: 12px;
+  background: #22b89f;
+  border: none;
+  color: #061814;
+  font-size: 13.5px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  cursor: pointer;
+}
+
+.ts-cmd-create-btn:hover {
+  background: #2dd4bf;
+}
+
+.ts-cmd-bulk-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #d6efe8;
+  font-size: 13px;
+}
+
+.ts-cmd-delete-bulk {
+  height: 40px;
+  padding: 0 14px;
+  border-radius: 12px;
+  background: #dc2626;
+  border: none;
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.ts-cmd-delete-bulk:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* Featured Trip Hero Banner */
+.ts-cmd-hero {
+  position: relative;
+  border-radius: 26px;
+  overflow: hidden;
+  border: 1px solid rgba(45, 212, 191, 0.2);
+  background: #0c221d;
+  min-height: 360px;
+  box-shadow: 0 26px 68px rgba(0, 0, 0, 0.42);
+}
+
+.ts-cmd-hero-media {
+  position: absolute;
+  inset: 0;
+  width: 56%;
+}
+
+.ts-cmd-hero-media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.ts-cmd-hero-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, rgba(10, 30, 25, 0.14) 0%, rgba(12, 34, 29, 0.84) 72%, #0c221d 100%),
+    linear-gradient(180deg, rgba(6, 20, 17, 0.2) 0%, rgba(10, 29, 25, 0.72) 100%);
+}
+
+.ts-cmd-hero-nav {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(6, 20, 17, 0.78);
+  border: 1px solid rgba(122, 228, 209, 0.26);
+  backdrop-filter: blur(8px);
+  font-size: 12px;
+  color: #e6f4f0;
+}
+
+.ts-cmd-nav-btn {
+  background: transparent;
+  border: none;
+  color: #ffffff;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  padding: 2px;
+}
+
+.ts-cmd-hero-grid {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(280px, 0.72fr);
+  gap: 24px;
+  padding: clamp(24px, 3vw, 36px) clamp(24px, 3vw, 36px) clamp(24px, 3vw, 36px) clamp(24px, 28%, 360px);
+  align-items: center;
+}
+
+.ts-cmd-status-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.ts-cmd-status-pill,
+.ts-cmd-travelers-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.ts-cmd-status-pill {
+  background: rgba(34, 184, 159, 0.22);
+  border: 1px solid rgba(45, 212, 191, 0.45);
+  color: #7ae4d1;
+}
+
+.ts-cmd-travelers-pill {
+  background: rgba(16, 40, 35, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #d7e7e2;
+}
+
+.ts-cmd-route-heading {
+  font-family: var(--font-display);
+  font-size: clamp(28px, 3.3vw, 44px);
+  font-weight: 600;
+  color: #ffffff;
+  margin: 0 0 8px;
+  line-height: 1.08;
+}
+
+.ts-cmd-arrow {
+  color: #2dd4bf;
+  margin: 0 4px;
+}
+
+.ts-cmd-dates-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  color: #b5d2c9;
+  font-size: 14px;
+  margin: 0 0 18px;
+}
+
+.ts-cmd-countdown {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(62px, 82px));
+  gap: 10px;
+  margin-bottom: 22px;
+}
+
+.ts-cmd-count-box {
+  background: rgba(8, 28, 24, 0.88);
+  border: 1px solid rgba(45, 212, 191, 0.2);
+  border-radius: 14px;
+  padding: 10px 8px;
+  text-align: center;
+  backdrop-filter: blur(8px);
+}
+
+.ts-cmd-count-box strong {
+  display: block;
+  font-size: 24px;
+  font-weight: 700;
+  color: #ffffff;
+  line-height: 1.1;
+}
+
+.ts-cmd-count-box span {
+  display: block;
+  margin-top: 3px;
+  font-size: 11px;
+  color: #9bc0b6;
+}
+
+.ts-cmd-countdown-alt {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: rgba(8, 28, 24, 0.85);
+  border: 1px solid rgba(45, 212, 191, 0.2);
+  color: #c2ded6;
+  font-size: 13.5px;
+  margin-bottom: 22px;
+}
+
+/* B. Progress Stepper */
+.ts-cmd-stepper {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  max-width: 480px;
+  position: relative;
+}
+
+.ts-cmd-step {
+  position: relative;
+  flex: 1 1 0;
+  background: transparent;
+  border: none;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  color: #88aba1;
+}
+
+.ts-cmd-step-node {
+  position: relative;
+  z-index: 2;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: #102a24;
+  border: 1.5px solid rgba(122, 228, 209, 0.3);
+  color: #9bc0b6;
+  font-size: 11.5px;
+  font-weight: 700;
+  display: grid;
+  place-items: center;
+}
+
+.ts-cmd-step.is-done .ts-cmd-step-node {
+  background: #22b89f;
+  border-color: #22b89f;
+  color: #061814;
+}
+
+.ts-cmd-step.is-current .ts-cmd-step-node {
+  background: #ffffff;
+  border-color: #2dd4bf;
+  color: #061814;
+  box-shadow: 0 0 0 4px rgba(45, 212, 191, 0.26);
+}
+
+.ts-cmd-step-label {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.ts-cmd-step.is-done .ts-cmd-step-label,
+.ts-cmd-step.is-current .ts-cmd-step-label {
+  color: #ffffff;
+}
+
+.ts-cmd-step-line {
+  position: absolute;
+  top: 13px;
+  left: 50%;
+  width: 100%;
+  height: 2px;
+  background: rgba(122, 228, 209, 0.22);
+  z-index: 1;
+}
+
+.ts-cmd-step-line.is-done {
+  background: #22b89f;
+}
+
+/* Hero Right Side Box */
+.ts-cmd-hero-side {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.ts-cmd-weather-box,
+.ts-cmd-overview-box {
+  background: rgba(10, 29, 25, 0.88);
+  border: 1px solid rgba(122, 228, 209, 0.16);
+  border-radius: 16px;
+  padding: 14px 16px;
+  backdrop-filter: blur(10px);
+}
+
+.ts-cmd-weather-box {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+
+.ts-cmd-weather-left {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+
+.ts-cmd-weather-icon {
+  color: #f5b942;
+}
+
+.ts-cmd-weather-left strong {
+  display: block;
+  font-size: 20px;
+  color: #ffffff;
+}
+
+.ts-cmd-weather-left span {
+  font-size: 12px;
+  color: #9ec8be;
+}
+
+.ts-cmd-weather-right {
+  text-align: right;
+}
+
+.ts-cmd-weather-right span {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  color: #e6f4f0;
+}
+
+.ts-cmd-weather-right small {
+  font-size: 11.5px;
+  color: #9ec8be;
+}
+
+.ts-cmd-overview-box h3 {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #ffffff;
+  margin: 0 0 10px;
+}
+
+.ts-cmd-overview-row {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 7px 0;
+  background: transparent;
+  border: none;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  color: #cfe4dd;
+  font-size: 13px;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.ts-cmd-mini-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #cfe4dd;
+}
+
+.ts-cmd-mini-badge.is-ok {
+  background: rgba(34, 184, 159, 0.22);
+  color: #7ae4d1;
+}
+
+.ts-cmd-primary-cta {
+  height: 44px;
+  border-radius: 12px;
+  background: #22b89f;
+  color: #061814;
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.ts-cmd-primary-cta:hover {
+  background: #2dd4bf;
+}
+
+/* C. Quick Actions Row */
+.ts-cmd-quick-bar {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.ts-cmd-quick-action {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: #0b1f1a;
+  border: 1px solid rgba(122, 228, 209, 0.14);
+  color: #e6f4f0;
+  text-decoration: none;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 180ms ease, transform 180ms ease;
+}
+
+.ts-cmd-quick-action:hover {
+  border-color: #22b89f;
+  transform: translateY(-2px);
+}
+
+.ts-cmd-quick-action svg {
+  color: #2dd4bf;
+  flex-shrink: 0;
+}
+
+.ts-cmd-quick-action strong {
+  display: block;
+  font-size: 14px;
+  font-weight: 700;
+  color: #ffffff;
+}
+
+.ts-cmd-quick-action span {
+  display: block;
+  font-size: 12px;
+  color: #93b3aa;
+}
+
+/* D & E. Calendar + Route Map Grid */
+.ts-cmd-two-col {
+  display: grid;
+  grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
+  gap: 20px;
+}
+
+.ts-cmd-panel {
+  background: #0b1f1a;
+  border: 1px solid rgba(122, 228, 209, 0.16);
+  border-radius: 22px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.ts-cmd-panel-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.ts-cmd-panel-title {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: #2dd4bf;
+}
+
+.ts-cmd-panel-title h3 {
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 600;
+  color: #ffffff;
+  margin: 0;
+}
+
+.ts-cmd-inline-link {
+  color: #7ae4d1;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.ts-cal-nav {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #ffffff;
+}
+
+.ts-cal-nav-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  border: 1px solid rgba(122, 228, 209, 0.22);
+  background: rgba(16, 40, 35, 0.8);
+  color: #d6efe8;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.ts-cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.ts-cal-weekday {
+  text-align: center;
+  font-size: 11px;
+  font-weight: 700;
+  color: #7ca095;
+  padding-bottom: 4px;
+}
+
+.ts-cal-cell {
+  position: relative;
+  height: 38px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  background: rgba(15, 39, 34, 0.65);
+  color: #cde3dc;
+  font-size: 13px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.ts-cal-cell.is-empty {
+  background: transparent;
+  cursor: default;
+}
+
+.ts-cal-cell.has-trip {
+  background: rgba(34, 184, 159, 0.16);
+  border-color: rgba(45, 212, 191, 0.32);
+  color: #ffffff;
+  font-weight: 700;
+}
+
+.ts-cal-cell.is-featured-day {
+  background: rgba(34, 184, 159, 0.28);
+  border-color: #2dd4bf;
+}
+
+.ts-cal-cell.is-selected {
+  outline: 2px solid #ffffff;
+  outline-offset: -2px;
+}
+
+.ts-cal-dot {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #2dd4bf;
+  margin-top: 2px;
+}
+
+.ts-cal-detail {
+  padding-top: 12px;
+  border-top: 1px solid rgba(122, 228, 209, 0.12);
+}
+
+.ts-cal-detail-date {
+  font-size: 12px;
+  font-weight: 700;
+  color: #7ae4d1;
+  margin-bottom: 8px;
+}
+
+.ts-cal-event-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ts-cal-event-card {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(16, 42, 36, 0.9);
+  border: 1px solid rgba(45, 212, 191, 0.24);
+  text-decoration: none;
+  color: #ffffff;
+}
+
+.ts-cal-event-card strong {
+  display: block;
+  font-size: 13.5px;
+}
+
+.ts-cal-event-card span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  color: #9ec8be;
+  margin-top: 2px;
+}
+
+.ts-cal-open-link {
+  color: #2dd4bf !important;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.ts-cal-empty-note {
+  margin: 0;
+  font-size: 12.5px;
+  color: #8ab0a5;
+}
+
+.ts-route-map-canvas-wrap {
+  position: relative;
+  isolation: isolate;
+  z-index: 1;
+  height: 235px;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1px solid rgba(122, 228, 209, 0.16);
+  background: #071613;
+}
+
+.ts-route-map-canvas {
+  width: 100%;
+  height: 100%;
+}
+
+.ts-route-map-canvas .leaflet-tile-pane {
+  filter: invert(0.92) hue-rotate(155deg) saturate(0.68) brightness(0.86);
+}
+
+.ts-route-map-fallback {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: #9ec8be;
+  font-size: 13px;
+}
+
+.ts-route-map-telemetry {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.ts-route-stat {
+  background: rgba(14, 36, 31, 0.85);
+  border: 1px solid rgba(122, 228, 209, 0.12);
+  border-radius: 12px;
+  padding: 10px 12px;
+}
+
+.ts-route-stat span {
+  display: block;
+  font-size: 11px;
+  color: #88aba1;
+}
+
+.ts-route-stat strong {
+  display: block;
+  font-size: 13.5px;
+  color: #ffffff;
+  margin-top: 2px;
+}
+
+.ts-route-feasibility-note {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  color: #a9d2c7;
+}
+
+.ts-route-feasibility-note svg {
+  color: #2dd4bf;
+  flex-shrink: 0;
+}
+
+/* F. All Trips Collection */
+.ts-cmd-collection {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.ts-cmd-filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.ts-cmd-filter-pill {
+  padding: 8px 16px;
+  border-radius: 999px;
+  border: 1px solid rgba(122, 228, 209, 0.2);
+  background: #0b1f1a;
+  color: #cbe2db;
+  font-size: 13px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.ts-cmd-filter-pill.is-active {
+  background: #22b89f;
+  border-color: #22b89f;
+  color: #061814;
+  font-weight: 700;
+}
+
+.ts-cmd-cards.is-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(275px, 1fr));
+  gap: 18px;
+}
+
+.ts-cmd-cards.is-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.ts-trip-cmd-card {
+  position: relative;
+  border-radius: 18px;
+  overflow: hidden;
+  background: #0b1f1a;
+  border: 1px solid rgba(122, 228, 209, 0.16);
+  text-decoration: none;
+  color: #ffffff;
+  display: flex;
+  flex-direction: column;
+  transition: transform 200ms ease, border-color 200ms ease;
+}
+
+.ts-trip-cmd-card:hover {
+  transform: translateY(-3px);
+  border-color: #22b89f;
+}
+
+.ts-trip-cmd-card.is-active-featured {
+  border-color: #2dd4bf;
+}
+
+.ts-trip-cmd-card.is-list {
+  flex-direction: row;
+  align-items: center;
+}
+
+.ts-trip-cmd-card.is-list .ts-trip-card-media {
+  width: 210px;
+  height: 128px;
+  flex-shrink: 0;
+}
+
+.ts-trip-card-media {
+  position: relative;
+  height: 170px;
+  overflow: hidden;
+}
+
+.ts-trip-card-media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.ts-trip-status-badge {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(8, 25, 22, 0.84);
+  border: 1px solid rgba(45, 212, 191, 0.38);
+  color: #7ae4d1;
+  font-size: 11px;
+  font-weight: 700;
+  backdrop-filter: blur(8px);
+}
+
+.ts-trip-card-quick-tools {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  display: flex;
+  gap: 6px;
+}
+
+.ts-trip-pin-btn,
+.ts-trip-del-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(6, 20, 17, 0.78);
+  color: #e6f4f0;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.ts-trip-del-btn:hover {
+  background: #dc2626;
+  border-color: #dc2626;
+  color: #ffffff;
+}
+
+.ts-trip-pin-btn:hover {
+  background: #22b89f;
+  border-color: #22b89f;
+  color: #061814;
+}
+
+.ts-trip-card-body {
+  padding: 15px 16px;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 12px;
+  flex: 1 1 auto;
+}
+
+.ts-trip-card-body h3 {
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 600;
+  margin: 0 0 6px;
+  color: #ffffff;
+}
+
+.ts-trip-card-dates,
+.ts-trip-card-travelers {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 3px 0 0;
+  font-size: 12.5px;
+  color: #a5c4ba;
+}
+
+.ts-trip-card-go {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: #22b89f;
+  color: #061814;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.ts-cmd-empty-state {
+  text-align: center;
+  padding: 72px 24px;
+  border-radius: 26px;
+  background: #0b1f1a;
+  border: 1px dashed rgba(45, 212, 191, 0.28);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+
+.ts-cmd-empty-icon {
+  width: 64px;
+  height: 64px;
+  border-radius: 20px;
+  background: rgba(34, 184, 159, 0.16);
+  color: #2dd4bf;
+  display: grid;
+  place-items: center;
+}
+
+.ts-cmd-empty-state h2 {
+  font-family: var(--font-display);
+  font-size: 28px;
+  margin: 0;
+  color: #ffffff;
+}
+
+.ts-cmd-empty-state p {
+  max-width: 48ch;
+  color: #9dc0b6;
+  margin: 0;
+  line-height: 1.6;
+}
+
+.ts-cmd-filter-empty {
+  padding: 32px;
+  border-radius: 18px;
+  background: #0b1f1a;
+  border: 1px solid rgba(122, 228, 209, 0.14);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px;
+}
+
+/* My Trips Drawers */
+.ts-drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 99999;
+  background: rgba(3, 12, 10, 0.72);
+  backdrop-filter: blur(6px);
+  display: flex;
+  justify-content: flex-end;
+}
+
+.ts-drawer-panel {
+  width: min(460px, 100vw);
+  height: 100%;
+  background: #091b17;
+  border-left: 1px solid rgba(45, 212, 191, 0.22);
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  overflow-y: auto;
+  color: #f4f1ea;
+}
+
+.ts-drawer-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.ts-drawer-title-wrap {
+  display: flex;
+  gap: 12px;
+}
+
+.ts-drawer-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  background: rgba(34, 184, 159, 0.18);
+  color: #2dd4bf;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.ts-drawer-head h3 {
+  font-family: var(--font-display);
+  font-size: 22px;
+  margin: 0;
+  color: #ffffff;
+}
+
+.ts-drawer-head p {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: #9ac0b5;
+}
+
+.ts-drawer-close {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  border: 1px solid rgba(122, 228, 209, 0.22);
+  background: rgba(16, 38, 33, 0.8);
+  color: #ffffff;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.ts-drawer-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.ts-drawer-card {
+  background: #0e2620;
+  border: 1px solid rgba(122, 228, 209, 0.16);
+  border-radius: 16px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.ts-drawer-card-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.ts-drawer-card-info {
+  display: flex;
+  gap: 10px;
+}
+
+.ts-drawer-card-info svg {
+  color: #2dd4bf;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.ts-drawer-card-info strong {
+  display: block;
+  font-size: 14px;
+}
+
+.ts-drawer-card-info span {
+  display: block;
+  font-size: 12px;
+  color: #9ac0b5;
+  margin-top: 2px;
+}
+
+.ts-toggle-pill {
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(122, 228, 209, 0.3);
+  background: transparent;
+  color: #d6efe8;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.ts-toggle-pill.is-on {
+  background: #22b89f;
+  border-color: #22b89f;
+  color: #061814;
+}
+
+.ts-drawer-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12px;
+  color: #a3c6bc;
+}
+
+.ts-drawer-field input {
+  height: 38px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(122, 228, 209, 0.22);
+  background: #071613;
+  color: #ffffff;
+  font-size: 13px;
+}
+
+.ts-drawer-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #7ae4d1;
+  text-decoration: none;
+}
+
+.ts-doc-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 13px;
+  color: #c7e2da;
+}
+
+.ts-doc-bar {
+  height: 8px;
+  border-radius: 999px;
+  background: #102b25;
+  overflow: hidden;
+}
+
+.ts-doc-bar-fill {
+  height: 100%;
+  background: #22b89f;
+}
+
+.ts-doc-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(122, 228, 209, 0.16);
+  background: #0e2620;
+  color: #ffffff;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ts-doc-row.is-done {
+  border-color: rgba(34, 184, 159, 0.45);
+}
+
+.ts-doc-check {
+  color: #22b89f;
+}
+
+.ts-doc-uncheck {
+  color: #72958b;
+}
+
+.ts-alert-card {
+  display: flex;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: rgba(245, 158, 11, 0.1);
+  border: 1px solid rgba(245, 158, 11, 0.3);
+}
+
+.ts-alert-card.is-info {
+  background: #0e2620;
+  border-color: rgba(122, 228, 209, 0.2);
+}
+
+.ts-alert-card svg {
+  color: #f5b942;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.ts-alert-card.is-info svg {
+  color: #2dd4bf;
+}
+
+.ts-alert-card strong {
+  display: block;
+  font-size: 14px;
+}
+
+.ts-alert-card p {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: #c2ded6;
+  line-height: 1.5;
+}
+
+.ts-alert-weather-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 6px;
+  font-size: 12.5px;
+  color: #d6efe8;
+}
+
+/* =====================================================================
+   CHANGE 3: Editorial Overview Destination Hero (InfoSection)
+   ===================================================================== */
+.ts-dest-editorial-hero {
+  position: relative;
+  min-height: clamp(340px, 44vw, 460px);
+  border-radius: 28px;
+  overflow: hidden;
+  margin: 18px 0 22px;
+  background: #071713;
+  border: 1px solid rgba(45, 212, 191, 0.18);
+  box-shadow: 0 26px 64px rgba(6, 20, 17, 0.34);
+  display: flex;
+  align-items: flex-end;
+}
+
+.ts-dest-editorial-media {
+  position: absolute;
+  inset: -12px;
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+.ts-dest-editorial-media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.ts-dest-editorial-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+      95deg,
+      rgba(6, 23, 19, 0.94) 0%,
+      rgba(7, 26, 22, 0.78) 45%,
+      rgba(7, 26, 22, 0.2) 100%
+    ),
+    linear-gradient(
+      180deg,
+      rgba(6, 23, 19, 0.14) 0%,
+      rgba(6, 23, 19, 0.56) 65%,
+      rgba(5, 19, 16, 0.92) 100%
+    );
+}
+
+.ts-dest-editorial-content {
+  position: relative;
+  z-index: 2;
+  padding: clamp(28px, 4.5vw, 52px);
+  max-width: 68ch;
+  animation: ts-editorial-fade-up 580ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.ts-dest-editorial-content h1 {
+  font-family: var(--font-display);
+  font-size: clamp(40px, 5.4vw, 66px);
+  font-weight: 600;
+  line-height: 1.02;
+  letter-spacing: -0.03em;
+  color: #ffffff;
+  margin: 0 0 12px;
+}
+
+.ts-dest-editorial-region {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 14.5px;
+  font-weight: 600;
+  color: #7ae4d1;
+  margin: 0 0 14px;
+}
+
+.ts-dest-editorial-intro {
+  font-size: 16px;
+  line-height: 1.65;
+  color: #dcebe6;
+  max-width: 58ch;
+  margin: 0;
+}
+
+@keyframes ts-editorial-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* =====================================================================
+   Responsive Breakpoints & Motion Preferences
+   ===================================================================== */
+@media (max-width: 1024px) {
+  .ts-cmd-hero-grid {
+    grid-template-columns: 1fr;
+    padding-left: clamp(22px, 3vw, 32px);
+    padding-top: 220px;
+  }
+  .ts-cmd-hero-media {
+    width: 100%;
+    height: 240px;
+  }
+  .ts-cmd-hero-scrim {
+    background: linear-gradient(180deg, rgba(10, 30, 25, 0.25) 0%, #0c221d 88%);
+  }
+  .ts-cmd-quick-bar {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ts-cmd-two-col {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 680px) {
+  .ts-portal-stage {
+    min-height: 390px;
+  }
+  .ts-portal-canvas-wrap {
+    height: 340px;
+    min-height: 340px;
+  }
+  .ts-world-globe-canvas {
+    height: 360px;
+  }
+  .ts-globe-pick-hint {
+    margin-left: 0;
+  }
+  .ts-cmd-quick-bar {
+    grid-template-columns: 1fr;
+  }
+  .ts-cmd-countdown {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .ts-trip-cmd-card.is-list {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .ts-trip-cmd-card.is-list .ts-trip-card-media {
+    width: 100%;
+    height: 160px;
+  }
+  .ts-dest-editorial-hero {
+    min-height: 360px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ts-dest-editorial-media,
+  .ts-dest-editorial-content {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
+  }
+}

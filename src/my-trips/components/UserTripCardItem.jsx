@@ -1,8 +1,18 @@
 /* eslint-disable react/prop-types */
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowUpRight, CalendarDays, MapPin, Trash2, Check } from 'lucide-react';
+import {
+  ArrowRight,
+  ArrowUpRight,
+  CalendarDays,
+  Check,
+  PlaneTakeoff,
+  Star,
+  Trash2,
+  Users,
+} from 'lucide-react';
 import { getDestinationImage } from '@/service/ImageService';
+import { formatTripDateRange, getTripBounds, getTripStatus } from './tripCommandUtils';
 
 const CITY_CURATED_FALLBACKS = [
   [/tokyo|japan/i, 'https://images.unsplash.com/photo-1540959733332-eab4deabeeaf?auto=format&fit=crop&w=900&q=80'],
@@ -15,6 +25,8 @@ const CITY_CURATED_FALLBACKS = [
   [/rome|italy/i, 'https://images.unsplash.com/photo-1552832230-c0197dd311b5?auto=format&fit=crop&w=900&q=80'],
   [/switzerland|zermatt|zurich/i, 'https://images.unsplash.com/photo-1531366936337-7c912a4589a7?auto=format&fit=crop&w=900&q=80'],
   [/bali|indonesia/i, 'https://images.unsplash.com/photo-1537996194471-e657df975ab4?auto=format&fit=crop&w=900&q=80'],
+  [/goa/i, 'https://images.unsplash.com/photo-1512343879784-a960bf40e7f2?auto=format&fit=crop&w=900&q=80'],
+  [/russia|moscow/i, 'https://images.unsplash.com/photo-1513326738677-b964603b136d?auto=format&fit=crop&w=900&q=80'],
 ];
 
 function fallbackForDestination(label) {
@@ -22,17 +34,28 @@ function fallbackForDestination(label) {
   return hit ? hit[1] : '/trip-fallback.svg';
 }
 
+const STATUS_DISPLAY = {
+  upcoming: 'Upcoming',
+  ongoing: 'In Progress',
+  completed: 'Completed',
+  draft: 'Draft',
+};
+
 export default function UserTripCardItem({
   trip,
+  viewMode = 'grid',
+  isFeatured = false,
   selectionMode = false,
   selected = false,
   onToggleSelect,
   onDelete,
+  onFeature,
 }) {
   const destination = trip?.userSelection?.location?.label || '';
   const [photo, setPhoto] = useState(() => fallbackForDestination(destination));
 
   useEffect(() => {
+    setPhoto(fallbackForDestination(destination));
     let active = true;
     (async () => {
       const img = await getDestinationImage(destination);
@@ -43,72 +66,112 @@ export default function UserTripCardItem({
     };
   }, [destination]);
 
-  const cityTitle = destination.split(',')[0] || 'Saved Trip';
+  const cityTitle = trip?.userSelection?.location?.city || destination.split(',')[0] || 'Saved Trip';
+  const status = getTripStatus(trip);
+  const { days } = getTripBounds(trip);
+  const datesText = formatTripDateRange(trip);
+  const travelers = trip?.userSelection?.traveler || 'Travelers';
 
-  const cardContent = (
+  const cardInner = (
     <>
-      <img
-        src={photo}
-        alt={cityTitle}
-        loading="lazy"
-        onError={() => setPhoto('/trip-fallback.svg')}
-      />
-      <div className="my-trip-overlay">
-        <span>
-          <CalendarDays size={13} aria-hidden="true" /> {trip?.userSelection?.noOfDays || '—'} days
+      <div className="ts-trip-card-media">
+        <img
+          src={photo}
+          alt={cityTitle}
+          loading="lazy"
+          onError={() => setPhoto('/trip-fallback.svg')}
+        />
+        <span className={`ts-trip-status-badge is-${status}`}>
+          <PlaneTakeoff size={11} aria-hidden="true" />
+          {STATUS_DISPLAY[status]}
         </span>
-        <span className="my-trip-open" aria-hidden="true">
-          <ArrowUpRight size={16} />
+        {!selectionMode && (
+          <div className="ts-trip-card-quick-tools">
+            {onFeature && !isFeatured && (
+              <button
+                type="button"
+                className="ts-trip-pin-btn"
+                onClick={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  onFeature(trip.id);
+                }}
+                title="Preview in Command Centre"
+                aria-label={`Preview ${cityTitle} in Command Centre`}
+              >
+                <Star size={14} />
+              </button>
+            )}
+            <button
+              type="button"
+              className="ts-trip-del-btn"
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                onDelete?.(trip);
+              }}
+              aria-label={`Delete ${cityTitle} trip`}
+              title="Delete trip"
+            >
+              <Trash2 size={14} />
+            </button>
+          </div>
+        )}
+        {selectionMode && (
+          <button
+            type="button"
+            className={`trip-select-toggle ${selected ? 'selected' : ''}`}
+            onClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              onToggleSelect?.(trip.id);
+            }}
+            aria-label={selected ? 'Deselect trip' : 'Select trip'}
+          >
+            {selected ? <Check size={16} /> : null}
+          </button>
+        )}
+      </div>
+
+      <div className="ts-trip-card-body">
+        <div className="ts-trip-card-meta-col">
+          <h3>{cityTitle}</h3>
+          <p className="ts-trip-card-dates">
+            <CalendarDays size={13} aria-hidden="true" />
+            <span>{datesText}</span>
+            <span className="tabular-nums">({days} {days === 1 ? 'Day' : 'Days'})</span>
+          </p>
+          <p className="ts-trip-card-travelers">
+            <Users size={13} aria-hidden="true" />
+            <span>{travelers}</span>
+          </p>
+        </div>
+
+        <span className="ts-trip-card-go" aria-hidden="true">
+          {viewMode === 'list' ? <ArrowUpRight size={17} /> : <ArrowRight size={16} />}
         </span>
       </div>
-      {selectionMode && (
-        <button
-          type="button"
-          className={`trip-select-toggle ${selected ? 'selected' : ''}`}
-          onClick={(e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            onToggleSelect?.(trip.id);
-          }}
-          aria-label={selected ? 'Deselect trip' : 'Select trip'}
-        >
-          {selected ? <Check size={16} /> : null}
-        </button>
-      )}
-      <div className="my-trip-body">
-        <span>
-          <MapPin size={13} aria-hidden="true" /> {cityTitle}
-        </span>
-        <h3>{cityTitle}</h3>
-        <p>
-          {trip?.userSelection?.traveler || 'traveller'} · {trip?.userSelection?.noOfDays || '—'} day plan
-        </p>
-      </div>
-      {!selectionMode && (
-        <button
-          type="button"
-          className="trip-delete-btn"
-          onClick={(e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            onDelete?.(trip);
-          }}
-          aria-label={`Delete ${cityTitle} trip`}
-        >
-          <Trash2 size={15} aria-hidden="true" />
-        </button>
-      )}
     </>
   );
 
+  const classes = `ts-trip-cmd-card ${viewMode === 'list' ? 'is-list' : ''} ${
+    isFeatured ? 'is-active-featured' : ''
+  } ${selected ? 'trip-selected' : ''}`;
+
   if (selectionMode) {
     return (
-      <article className={`my-trip-card ${selected ? 'trip-selected' : ''}`}>{cardContent}</article>
+      <article
+        className={classes}
+        onClick={() => onToggleSelect?.(trip.id)}
+      >
+        {cardInner}
+      </article>
     );
   }
+
   return (
-    <Link to={`/view-trip/${trip?.id}`} className="my-trip-card">
-      {cardContent}
+    <Link to={`/view-trip/${trip?.id}`} className={classes}>
+      {cardInner}
     </Link>
   );
 }
