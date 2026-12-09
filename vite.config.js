@@ -58,5 +58,21 @@ function apiDevMiddleware(){
 
 export default defineConfig({
   plugins:[react(),apiDevMiddleware()],
-  resolve:{alias:{'@':path.resolve(__dirname,'./src')}}
+  resolve:{alias:{'@':path.resolve(__dirname,'./src')}},
+  build:{
+    chunkSizeWarningLimit: 650,
+    rollupOptions:{
+      output:{
+        manualChunks(id){
+          if(!id.includes('node_modules')) return undefined;
+          if(id.includes('@amcharts/amcharts5-geodata')) return 'vendor-geodata';
+          if(id.includes('three') || id.includes('@react-three')) return 'vendor-three';
+          if(id.includes('gsap') || id.includes('framer-motion') || id.includes('lenis')) return 'vendor-motion';
+          if(id.includes('react-router') || id.includes('react-dom') || id.includes('/react/')) return 'vendor-react';
+          if(id.includes('lucide-react') || id.includes('sonner')) return 'vendor-ui';
+          return undefined;
+        }
+      }
+    }
+  }
 });

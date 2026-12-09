@@ -3,7 +3,6 @@ import { Component, useEffect } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import Header from './Header.jsx';
 import { useLenis } from '@/context/LenisContextValue';
-import PageIntroLoader from '@/components/motion/PageIntroLoader.jsx';
 import AmbientPattern from '@/components/motion/AmbientPattern.jsx';
 
 class AppErrorBoundary extends Component {
@@ -62,7 +61,6 @@ export default function AppLayout() {
     <AppErrorBoundary>
       <RouteScrollSync />
       <AmbientPattern variant="global" />
-      <PageIntroLoader />
       <Header />
       <main className="ts-route-stage">
         <Outlet />

@@ -57,6 +57,7 @@ export default async function handler(req, res) {
       license: { name: 'Source linked', url: candidates[0]?.sourceUrl || '' },
     };
     cache.set(cacheKey, { payload, fetchedAt: Date.now() });
+    res.setHeader('Cache-Control', 'public, max-age=86400, s-maxage=604800, stale-while-revalidate=86400');
     return res.status(200).json(payload);
   } catch (error) {
     console.warn('Place image lookup failed:', error.message);

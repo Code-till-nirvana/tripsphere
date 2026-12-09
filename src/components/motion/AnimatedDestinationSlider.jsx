@@ -15,7 +15,7 @@ const CURATED_ROUTES = [
     duration: '5–7 days',
     highlight: 'Culture & Rail',
     image:
-      'https://images.unsplash.com/photo-1493976040374-85c8e12f0c0e?auto=format&fit=crop&w=1000&q=80',
+      'https://images.unsplash.com/photo-1493976040374-85c8e12f0c0e?auto=format&fit=crop&fm=webp&w=640&q=75',
   },
   {
     city: 'Zermatt',
@@ -27,7 +27,7 @@ const CURATED_ROUTES = [
     duration: '4–6 days',
     highlight: 'Scenic Rail',
     image:
-      'https://images.unsplash.com/photo-1531366936337-7c912a4589a7?auto=format&fit=crop&w=1000&q=80',
+      'https://images.unsplash.com/photo-1531366936337-7c912a4589a7?auto=format&fit=crop&fm=webp&w=640&q=75',
   },
   {
     city: 'Jaipur',
@@ -39,7 +39,7 @@ const CURATED_ROUTES = [
     duration: '3–5 days',
     highlight: 'Heritage & Food',
     image:
-      'https://images.unsplash.com/photo-1477587458883-47145ed94245?auto=format&fit=crop&w=1000&q=80',
+      'https://images.unsplash.com/photo-1477587458883-47145ed94245?auto=format&fit=crop&fm=webp&w=640&q=75',
   },
   {
     city: 'Amalfi',
@@ -51,7 +51,7 @@ const CURATED_ROUTES = [
     duration: '5–6 days',
     highlight: 'Coast & Ferry',
     image:
-      'https://images.unsplash.com/photo-1533104816931-20fa691ff6ca?auto=format&fit=crop&w=1000&q=80',
+      'https://images.unsplash.com/photo-1533104816931-20fa691ff6ca?auto=format&fit=crop&fm=webp&w=640&q=75',
   },
   {
     city: 'Paris',
@@ -63,7 +63,7 @@ const CURATED_ROUTES = [
     duration: '4–6 days',
     highlight: 'Art & Cafes',
     image:
-      'https://images.unsplash.com/photo-1502602898657-3e91760cbb34?auto=format&fit=crop&w=1000&q=80',
+      'https://images.unsplash.com/photo-1502602898657-3e91760cbb34?auto=format&fit=crop&fm=webp&w=640&q=75',
   },
   {
     city: 'Dubai',
@@ -75,7 +75,7 @@ const CURATED_ROUTES = [
     duration: '4–5 days',
     highlight: 'Architecture & Desert',
     image:
-      'https://images.unsplash.com/photo-1512453979798-5ea266f8880c?auto=format&fit=crop&w=1000&q=80',
+      'https://images.unsplash.com/photo-1512453979798-5ea266f8880c?auto=format&fit=crop&fm=webp&w=640&q=75',
   },
   {
     city: 'Ubud',
@@ -87,7 +87,7 @@ const CURATED_ROUTES = [
     duration: '5–7 days',
     highlight: 'Nature & Wellness',
     image:
-      'https://images.unsplash.com/photo-1537996194471-e657df975ab4?auto=format&fit=crop&w=1000&q=80',
+      'https://images.unsplash.com/photo-1537996194471-e657df975ab4?auto=format&fit=crop&fm=webp&w=640&q=75',
   },
   {
     city: 'Reykjavik',
@@ -239,7 +239,16 @@ export default function AnimatedDestinationSlider({ onSelect }) {
               data-cursor={isCenter ? 'Plan Route' : 'Preview'}
             >
               <div className="ts-tilt-media">
-                <img src={item.image} alt={`${item.city}, ${item.country}`} loading="lazy" />
+                <img
+                  src={item.image}
+                  srcSet={`${item.image.replace('w=640', 'w=380')} 380w, ${item.image} 640w`}
+                  sizes="(max-width: 680px) 340px, 460px"
+                  width={640}
+                  height={400}
+                  alt={`${item.city}, ${item.country}`}
+                  loading="lazy"
+                  decoding="async"
+                />
                 <div className="ts-tilt-scrim" />
                 <span className="ts-tilt-badge">
                   <Compass size={13} aria-hidden="true" /> {item.country}

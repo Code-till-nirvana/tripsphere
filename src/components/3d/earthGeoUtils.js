@@ -185,8 +185,9 @@ export function findCountryAtLatLng(lat, lng) {
  * shelves, and country coastlines align 1:1 with the 3D vector border overlay.
  */
 export function createEarthSatelliteTexture(countries = getWorldCountries()) {
-  const w = 2048;
-  const h = 1024;
+  const isCompact = typeof window !== 'undefined' && window.innerWidth < 768;
+  const w = isCompact ? 1024 : 2048;
+  const h = isCompact ? 512 : 1024;
   const canvas = document.createElement('canvas');
   canvas.width = w;
   canvas.height = h;

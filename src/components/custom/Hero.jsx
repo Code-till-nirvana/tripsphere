@@ -1,38 +1,84 @@
-import { useEffect, useRef } from 'react';
+import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import gsap from 'gsap';
 import { ArrowRight, CalendarDays, Compass, Globe2, MapPin } from 'lucide-react';
-import HeroDestinationPortal from '@/components/3d/HeroDestinationPortal';
-import WorldRouteGlobeSection from '@/components/3d/WorldRouteGlobeSection';
-import AnimatedDestinationSlider from '@/components/motion/AnimatedDestinationSlider';
 import KineticWordWipe from '@/components/motion/KineticWordWipe';
 import FeatureShowcase from './FeatureShowcase';
 import Footer from '@/view-trip/components/Footer';
-import { useTheme } from '@/context/ThemeContext';
+
+const HeroDestinationPortal = lazy(() => import('@/components/3d/HeroDestinationPortal'));
+const WorldRouteGlobeSection = lazy(() => import('@/components/3d/WorldRouteGlobeSection'));
+const AnimatedDestinationSlider = lazy(() => import('@/components/motion/AnimatedDestinationSlider'));
+
+const HERO_PREVIEW_SRC =
+  'https://images.unsplash.com/photo-1587474260584-136574528ed5?auto=format&fit=crop&fm=webp&w=420&q=74';
 
 export default function Hero() {
   const navigate = useNavigate();
   const rootRef = useRef(null);
-  const { motionEnabled } = useTheme();
+  const globeGateRef = useRef(null);
+  const sliderGateRef = useRef(null);
+  const [mountPortal, setMountPortal] = useState(false);
+  const [mountGlobe, setMountGlobe] = useState(false);
+  const [mountSlider, setMountSlider] = useState(false);
 
+  // Defer WebGL 3D Hero portal mount after first paint (longer on compact mobile CPUs or immediately on interaction)
   useEffect(() => {
-    const prefersReduced =
-      !motionEnabled || window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
-    if (prefersReduced) return undefined;
+    const isCompact = typeof window !== 'undefined' && window.innerWidth < 768;
+    let done = false;
+    let timerId = null;
 
-    const ctx = gsap.context(() => {
-      gsap.from('.ts-hero-reveal', {
-        y: 26,
-        opacity: 0,
-        duration: 0.9,
-        stagger: 0.1,
-        ease: 'power3.out',
-        clearProps: 'transform,opacity',
-      });
-    }, rootRef);
+    const activate = () => {
+      if (done) return;
+      done = true;
+      setMountPortal(true);
+    };
 
-    return () => ctx.revert();
-  }, [motionEnabled]);
+    if (isCompact) {
+      const events = ['pointerdown', 'touchstart', 'scroll'];
+      const onInteract = () => {
+        events.forEach((ev) => window.removeEventListener(ev, onInteract));
+        activate();
+      };
+      events.forEach((ev) => window.addEventListener(ev, onInteract, { passive: true, once: true }));
+      timerId = window.setTimeout(activate, 2600);
+      return () => {
+        window.clearTimeout(timerId);
+        events.forEach((ev) => window.removeEventListener(ev, onInteract));
+      };
+    }
+
+    if (typeof window !== 'undefined' && typeof window.requestIdleCallback === 'function') {
+      const id = window.requestIdleCallback(activate, { timeout: 350 });
+      return () => window.cancelIdleCallback(id);
+    }
+    timerId = window.setTimeout(activate, 80);
+    return () => window.clearTimeout(timerId);
+  }, []);
+
+  // Gate below-the-fold heavy sections (Globe + Framer Motion slider) behind IntersectionObserver
+  useEffect(() => {
+    if (typeof IntersectionObserver === 'undefined') {
+      setMountGlobe(true);
+      setMountSlider(true);
+      return undefined;
+    }
+
+    const obs = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (!entry.isIntersecting) return;
+          if (entry.target === globeGateRef.current) setMountGlobe(true);
+          if (entry.target === sliderGateRef.current) setMountSlider(true);
+          obs.unobserve(entry.target);
+        });
+      },
+      { rootMargin: '260px' },
+    );
+
+    if (globeGateRef.current) obs.observe(globeGateRef.current);
+    if (sliderGateRef.current) obs.observe(sliderGateRef.current);
+    return () => obs.disconnect();
+  }, []);
 
   const handlePlanFromGlobe = ({ origin, destination }) => {
     navigate('/create-trip', {
@@ -41,7 +87,8 @@ export default function Hero() {
   };
 
   const handleSelectCard = (item) => {
-    const isOriginIndia = /india/i.test(item.country || item.label || '') && /delhi/i.test(item.city || '');
+    const isOriginIndia =
+      /india/i.test(item.country || item.label || '') && /delhi/i.test(item.city || '');
     const defaultOrigin = isOriginIndia
       ? {
           label: 'London, United Kingdom',
@@ -90,7 +137,6 @@ export default function Hero() {
                 type="button"
                 className="ts-btn-primary"
                 onClick={() => navigate('/create-trip')}
-                data-cursor="Start"
               >
                 Start planning <ArrowRight size={17} aria-hidden="true" />
               </button>
@@ -98,7 +144,6 @@ export default function Hero() {
                 type="button"
                 className="ts-btn-ghost"
                 onClick={() => navigate('/my-trips')}
-                data-cursor="Saved"
               >
                 Open my trips
               </button>
@@ -119,15 +164,46 @@ export default function Hero() {
             </div>
           </div>
 
-          <div className="ts-hero-globe-col ts-hero-reveal">
-            <HeroDestinationPortal onSelectDestination={handleSelectCard} />
+          <div className="ts-hero-globe-col">
+            {mountPortal ? (
+              <Suspense fallback={<div className="ts-portal-stage ts-portal-floating" />}>
+                <HeroDestinationPortal onSelectDestination={handleSelectCard} />
+              </Suspense>
+            ) : (
+              <div className="ts-portal-stage ts-portal-floating ts-portal-lcp-preview">
+                <img
+                  src={HERO_PREVIEW_SRC}
+                  alt="India featured destination portal preview"
+                  width={420}
+                  height={460}
+                  fetchPriority="high"
+                  decoding="async"
+                />
+              </div>
+            )}
           </div>
         </div>
       </section>
 
-      <WorldRouteGlobeSection onPlanRoute={handlePlanFromGlobe} />
+      <div ref={globeGateRef} style={{ minHeight: 540 }}>
+        {mountGlobe ? (
+          <Suspense fallback={<div style={{ height: 540 }} />}>
+            <WorldRouteGlobeSection onPlanRoute={handlePlanFromGlobe} />
+          </Suspense>
+        ) : (
+          <div style={{ height: 540 }} aria-hidden="true" />
+        )}
+      </div>
 
-      <AnimatedDestinationSlider onSelect={handleSelectCard} />
+      <div ref={sliderGateRef} style={{ minHeight: 420 }}>
+        {mountSlider ? (
+          <Suspense fallback={<div style={{ minHeight: 420 }} />}>
+            <AnimatedDestinationSlider onSelect={handleSelectCard} />
+          </Suspense>
+        ) : (
+          <div style={{ minHeight: 420 }} aria-hidden="true" />
+        )}
+      </div>
 
       <FeatureShowcase />
 

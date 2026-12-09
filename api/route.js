@@ -8,6 +8,7 @@ export default async function handler(req,res){
     const r=await fetch(url,{headers:{Accept:'application/json','User-Agent':'TripSphere/1.0'},signal:AbortSignal.timeout(15000)});
     if(!r.ok) throw new Error(`OSRM ${r.status}`);
     const data=await r.json();
+    res.setHeader('Cache-Control','public, max-age=3600, s-maxage=86400, stale-while-revalidate=86400');
     return res.status(200).json(data);
   }catch(error){return res.status(502).json({error:'Routing service unavailable'});}
 }
