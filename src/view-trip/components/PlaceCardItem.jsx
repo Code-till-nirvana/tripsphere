@@ -1,3 +1,4 @@
+/* eslint-disable react/prop-types */
 import { useEffect, useState } from 'react';
 import { Clock3, ExternalLink, MapPin, Star, Globe, Compass } from 'lucide-react';
 import { getPlaceImageWithNearbyRecord } from '@/service/ImageService';
@@ -54,7 +55,7 @@ export default function PlaceCardItem({ place, destination, imageRequestId = '' 
   return <article className="place-card">
     <div className="place-image-frame"><a href={url} target="_blank" rel="noreferrer" className="place-image-link">
       {imgSrc
-        ? <img src={imgSrc} onError={handleImgError} alt={`${place?.place || 'Place'} photo`} loading="lazy" />
+        ? <img src={imgSrc} onError={handleImgError} alt={`${place?.place || 'Place'} photo`} width={480} height={320} loading="lazy" decoding="async" />
         : <span className="place-photo-fallback"><Compass size={24} /><small>Photo unavailable</small></span>}
       <span className="image-link-badge"><MapPin size={11} /> Maps</span>
     </a>

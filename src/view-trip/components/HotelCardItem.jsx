@@ -103,7 +103,10 @@ export default function HotelCardItem({ hotel, destination, trip }) {
             <img
               src={imgSrc}
               alt={`${hotel?.name} photo`}
+              width={480}
+              height={320}
               loading="lazy"
+              decoding="async"
               onError={handleImgError}
             />
           ) : (

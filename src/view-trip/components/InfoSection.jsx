@@ -8,7 +8,7 @@ const CURATED_DESTINATION_EDITORIAL = [
   [
     /delhi/i,
     {
-      photo: 'https://images.unsplash.com/photo-1587474260584-136574528ed5?auto=format&fit=crop&w=1400&q=85',
+      photo: 'https://images.unsplash.com/photo-1587474260584-136574528ed5?auto=format&fit=crop&fm=webp&w=1080&q=78',
       region: 'National Capital Territory of Delhi, India',
       intro:
         'Layered centuries of Mughal citadels, Lutyens avenues, spice bazaars, and living neighborhood culture along the Yamuna.',
@@ -17,7 +17,7 @@ const CURATED_DESTINATION_EDITORIAL = [
   [
     /jaipur/i,
     {
-      photo: 'https://images.unsplash.com/photo-1477587458883-47145ed94245?auto=format&fit=crop&w=1400&q=85',
+      photo: 'https://images.unsplash.com/photo-1477587458883-47145ed94245?auto=format&fit=crop&fm=webp&w=1080&q=78',
       region: 'Rajasthan, India',
       intro:
         'Terracotta palaces, hilltop astronomical observatories, and sandstone bastions framed by the rugged Aravalli ridge.',
@@ -26,7 +26,7 @@ const CURATED_DESTINATION_EDITORIAL = [
   [
     /tokyo|japan/i,
     {
-      photo: 'https://images.unsplash.com/photo-1540959733332-eab4deabeeaf?auto=format&fit=crop&w=1400&q=85',
+      photo: 'https://images.unsplash.com/photo-1540959733332-eab4deabeeaf?auto=format&fit=crop&fm=webp&w=1080&q=78',
       region: 'Kanto Region, Japan',
       intro:
         'Cedar lantern alleyways and Meiji forest shrines meeting glass rail corridors and precision neighborhood craft.',
@@ -35,7 +35,7 @@ const CURATED_DESTINATION_EDITORIAL = [
   [
     /goa/i,
     {
-      photo: 'https://images.unsplash.com/photo-1512343879784-a960bf40e7f2?auto=format&fit=crop&w=1400&q=85',
+      photo: 'https://images.unsplash.com/photo-1512343879784-a960bf40e7f2?auto=format&fit=crop&fm=webp&w=1080&q=78',
       region: 'Konkan Coast, India',
       intro:
         'Palm-lined Arabian Sea coves, whitewashed heritage chapels, laterite forts, and relaxed coastal estuary towns.',
@@ -44,7 +44,7 @@ const CURATED_DESTINATION_EDITORIAL = [
   [
     /paris|france/i,
     {
-      photo: 'https://images.unsplash.com/photo-1502602898657-3e91760cbb34?auto=format&fit=crop&w=1400&q=85',
+      photo: 'https://images.unsplash.com/photo-1502602898657-3e91760cbb34?auto=format&fit=crop&fm=webp&w=1080&q=78',
       region: 'Île-de-France, France',
       intro:
         'Limestone boulevards, riverfront bookstalls, iron landmarks, and timeless architectural symmetry along the Seine.',
@@ -53,7 +53,7 @@ const CURATED_DESTINATION_EDITORIAL = [
   [
     /dubai/i,
     {
-      photo: 'https://images.unsplash.com/photo-1512453979798-5ea266f8880c?auto=format&fit=crop&w=1400&q=85',
+      photo: 'https://images.unsplash.com/photo-1512453979798-5ea266f8880c?auto=format&fit=crop&fm=webp&w=1080&q=78',
       region: 'United Arab Emirates',
       intro:
         'Wind-tower heritage creeks beside Gulf waterfront promenades and desert dunes stretching inland from the coast.',
@@ -62,7 +62,7 @@ const CURATED_DESTINATION_EDITORIAL = [
   [
     /russia|moscow/i,
     {
-      photo: 'https://images.unsplash.com/photo-1513326738677-b964603b136d?auto=format&fit=crop&w=1400&q=85',
+      photo: 'https://images.unsplash.com/photo-1513326738677-b964603b136d?auto=format&fit=crop&fm=webp&w=1080&q=78',
       region: 'Central Federal District, Russia',
       intro:
         'Polychrome onion domes, monumental granite squares, imperial boulevards, and expansive riverfront panoramas.',
@@ -219,6 +219,12 @@ export default function InfoSection({ trip }) {
       >
         <img
           src={photo}
+          srcSet={photo.includes('unsplash.com') ? `${photo.replace('w=1080', 'w=640')} 640w, ${photo} 1080w` : undefined}
+          sizes="(max-width: 680px) 92vw, 1080px"
+          width={1080}
+          height={460}
+          fetchPriority="high"
+          decoding="async"
           alt={`${city} landscape`}
           onError={() => setPhoto('/trip-fallback.svg')}
         />

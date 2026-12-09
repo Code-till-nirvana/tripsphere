@@ -2,12 +2,12 @@ import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowRight, CalendarDays, Compass, Globe2, MapPin } from 'lucide-react';
 import KineticWordWipe from '@/components/motion/KineticWordWipe';
-import FeatureShowcase from './FeatureShowcase';
 import Footer from '@/view-trip/components/Footer';
 
 const HeroDestinationPortal = lazy(() => import('@/components/3d/HeroDestinationPortal'));
 const WorldRouteGlobeSection = lazy(() => import('@/components/3d/WorldRouteGlobeSection'));
 const AnimatedDestinationSlider = lazy(() => import('@/components/motion/AnimatedDestinationSlider'));
+const FeatureShowcase = lazy(() => import('./FeatureShowcase'));
 
 const HERO_PREVIEW_SRC =
   'https://images.unsplash.com/photo-1587474260584-136574528ed5?auto=format&fit=crop&fm=webp&w=420&q=74';
@@ -17,11 +17,13 @@ export default function Hero() {
   const rootRef = useRef(null);
   const globeGateRef = useRef(null);
   const sliderGateRef = useRef(null);
+  const featureGateRef = useRef(null);
   const [mountPortal, setMountPortal] = useState(false);
   const [mountGlobe, setMountGlobe] = useState(false);
   const [mountSlider, setMountSlider] = useState(false);
+  const [mountFeatures, setMountFeatures] = useState(false);
 
-  // Defer WebGL 3D Hero portal mount after first paint (longer on compact mobile CPUs or immediately on interaction)
+  // Defer WebGL 3D Hero portal mount after first paint (immediately on first interaction on compact screens)
   useEffect(() => {
     const isCompact = typeof window !== 'undefined' && window.innerWidth < 768;
     let done = false;
@@ -34,13 +36,13 @@ export default function Hero() {
     };
 
     if (isCompact) {
-      const events = ['pointerdown', 'touchstart', 'scroll'];
+      const events = ['pointerdown', 'touchstart', 'scroll', 'keydown'];
       const onInteract = () => {
         events.forEach((ev) => window.removeEventListener(ev, onInteract));
         activate();
       };
       events.forEach((ev) => window.addEventListener(ev, onInteract, { passive: true, once: true }));
-      timerId = window.setTimeout(activate, 2600);
+      timerId = window.setTimeout(activate, 7500);
       return () => {
         window.clearTimeout(timerId);
         events.forEach((ev) => window.removeEventListener(ev, onInteract));
@@ -55,11 +57,12 @@ export default function Hero() {
     return () => window.clearTimeout(timerId);
   }, []);
 
-  // Gate below-the-fold heavy sections (Globe + Framer Motion slider) behind IntersectionObserver
+  // Gate below-the-fold heavy sections behind IntersectionObserver
   useEffect(() => {
     if (typeof IntersectionObserver === 'undefined') {
       setMountGlobe(true);
       setMountSlider(true);
+      setMountFeatures(true);
       return undefined;
     }
 
@@ -69,6 +72,7 @@ export default function Hero() {
           if (!entry.isIntersecting) return;
           if (entry.target === globeGateRef.current) setMountGlobe(true);
           if (entry.target === sliderGateRef.current) setMountSlider(true);
+          if (entry.target === featureGateRef.current) setMountFeatures(true);
           obs.unobserve(entry.target);
         });
       },
@@ -77,6 +81,7 @@ export default function Hero() {
 
     if (globeGateRef.current) obs.observe(globeGateRef.current);
     if (sliderGateRef.current) obs.observe(sliderGateRef.current);
+    if (featureGateRef.current) obs.observe(featureGateRef.current);
     return () => obs.disconnect();
   }, []);
 
@@ -205,7 +210,15 @@ export default function Hero() {
         )}
       </div>
 
-      <FeatureShowcase />
+      <div ref={featureGateRef} style={{ minHeight: 480 }}>
+        {mountFeatures ? (
+          <Suspense fallback={<div style={{ minHeight: 480 }} />}>
+            <FeatureShowcase />
+          </Suspense>
+        ) : (
+          <div style={{ minHeight: 480 }} aria-hidden="true" />
+        )}
+      </div>
 
       <div id="get-started">
         <Footer />

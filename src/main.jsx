@@ -6,11 +6,11 @@ import './App.css';
 import './styles/rebuild.css';
 import { createBrowserRouter, RouterProvider } from 'react-router-dom';
 import AppLayout from './components/custom/AppLayout.jsx';
+import Hero from './components/custom/Hero.jsx';
 import { Toaster } from './components/ui/sonner.jsx';
 import { ThemeProvider } from './context/ThemeContext.jsx';
 import { LenisProvider } from './context/LenisContext.jsx';
 
-const Hero = lazy(() => import('./components/custom/Hero.jsx'));
 const CreateTrip = lazy(() => import('./create-trip/index.jsx'));
 const Viewtrip = lazy(() => import('./view-trip/[tripId]/index.jsx'));
 const MyTrips = lazy(() => import('./my-trips/index.jsx'));
@@ -31,7 +31,7 @@ const router = createBrowserRouter([
     path: '/',
     element: <AppLayout />,
     children: [
-      { index: true, element: withSuspense(<Hero />) },
+      { index: true, element: <Hero /> },
       { path: 'create-trip', element: withSuspense(<CreateTrip />) },
       { path: 'view-trip/:tripId', element: withSuspense(<Viewtrip />) },
       { path: 'my-trips', element: withSuspense(<MyTrips />) },
