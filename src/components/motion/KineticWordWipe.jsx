@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useTheme } from '@/context/ThemeContext';
 
-const WORDS = ['clarity', 'precision', 'intention', 'ease'];
+const WORDS = ['alignment', 'exactness', 'itinerary', 'waypoints'];
 
 export default function KineticWordWipe() {
   const { motionEnabled } = useTheme();

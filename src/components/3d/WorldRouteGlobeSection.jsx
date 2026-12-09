@@ -1,4 +1,4 @@
-/* eslint-disable react/prop-types */
+/* eslint-disable react/prop-types, react/no-unknown-property */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { Html, OrbitControls } from '@react-three/drei';
@@ -30,7 +30,6 @@ function formatFlightDuration(km) {
 function buildGraticuleGeometry(radius = GLOBE_RADIUS * 1.002) {
   const positions = [];
   const step = 15;
-  // Parallels (latitude)
   for (let lat = -75; lat <= 75; lat += step) {
     for (let lng = -180; lng < 180; lng += 6) {
       const p1 = latLngToVec3(lat, lng, radius);
@@ -38,7 +37,6 @@ function buildGraticuleGeometry(radius = GLOBE_RADIUS * 1.002) {
       positions.push(p1.x, p1.y, p1.z, p2.x, p2.y, p2.z);
     }
   }
-  // Meridians (longitude)
   for (let lng = -180; lng < 180; lng += step) {
     for (let lat = -84; lat < 84; lat += 6) {
       const p1 = latLngToVec3(lat, lng, radius);
@@ -51,29 +49,26 @@ function buildGraticuleGeometry(radius = GLOBE_RADIUS * 1.002) {
   return geo;
 }
 
-function AtmosphereHalo({ radius = GLOBE_RADIUS }) {
+function AtmosphereHalo({ radius = GLOBE_RADIUS, isDark }) {
   const shaderMat = useMemo(
     () =>
       new THREE.ShaderMaterial({
         uniforms: {
-          glowColor: { value: new THREE.Color('#22d3ee') },
+          glowColor: { value: new THREE.Color(isDark ? '#22d3ee' : '#0b7a69') },
         },
         vertexShader: `
           varying vec3 vNormal;
-          varying vec3 vPositionNormal;
           void main() {
             vNormal = normalize(normalMatrix * normal);
-            vPositionNormal = normalize((modelViewMatrix * vec4(position, 1.0)).xyz);
             gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
           }
         `,
         fragmentShader: `
           uniform vec3 glowColor;
           varying vec3 vNormal;
-          varying vec3 vPositionNormal;
           void main() {
             float intensity = pow(0.68 - dot(vNormal, vec3(0.0, 0.0, 1.0)), 3.2);
-            gl_FragColor = vec4(glowColor, clamp(intensity * 0.58, 0.0, 0.52));
+            gl_FragColor = vec4(glowColor, clamp(intensity * 0.45, 0.0, 0.42));
           }
         `,
         side: THREE.BackSide,
@@ -81,13 +76,13 @@ function AtmosphereHalo({ radius = GLOBE_RADIUS }) {
         transparent: true,
         depthWrite: false,
       }),
-    [],
+    [isDark],
   );
 
   useEffect(() => () => shaderMat.dispose(), [shaderMat]);
 
   return (
-    <mesh material={shaderMat} scale={1.085}>
+    <mesh material={shaderMat} scale={1.07}>
       <sphereGeometry args={[radius, 48, 48]} />
     </mesh>
   );
@@ -117,12 +112,10 @@ function BeaconPin({ country, color, label, variant = 'origin', motionEnabled })
 
   return (
     <group position={pos} quaternion={orientationQuat}>
-      {/* Glowing sphere beacon */}
       <mesh position={[0, 0.06, 0]}>
         <sphereGeometry args={[0.042, 14, 14]} />
         <meshStandardMaterial color={color} emissive={color} emissiveIntensity={1.1} />
       </mesh>
-      {/* Expanding surface ripple */}
       <mesh ref={pulseRef} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.01, 0]}>
         <ringGeometry args={[0.045, 0.072, 24]} />
         <meshBasicMaterial color={color} transparent opacity={0.8} side={THREE.DoubleSide} />
@@ -144,6 +137,7 @@ function FlightAnimationRig({
   flightRunKey,
   onPhaseChange,
   motionEnabled,
+  isDark,
 }) {
   const planeRef = useRef();
   const progressRef = useRef(0);
@@ -155,7 +149,6 @@ function FlightAnimationRig({
     return buildFlightTrajectory(origin, destination, GLOBE_RADIUS, TRAIL_SEGMENTS);
   }, [origin, destination]);
 
-  // Progressive glowing cyan route line buffer
   const { progressiveGeo, guideGeo } = useMemo(() => {
     if (!curve) return { progressiveGeo: null, guideGeo: null };
     const pts = curve.getPoints(TRAIL_SEGMENTS);
@@ -192,7 +185,6 @@ function FlightAnimationRig({
     if (!curve || !planeRef.current) return;
 
     if (motionEnabled) {
-      // Complete takeoff -> cruise -> land in ~7.2 seconds
       if (progressRef.current < 1) {
         progressRef.current = Math.min(1, progressRef.current + delta / 7.2);
       }
@@ -213,7 +205,6 @@ function FlightAnimationRig({
       onPhaseChange(phase);
     }
 
-    // Reveal progressive route behind the jet
     if (progressiveGeo) {
       const drawCount = Math.max(2, Math.floor(u * TRAIL_SEGMENTS) + 1);
       progressiveGeo.setDrawRange(0, drawCount);
@@ -230,7 +221,6 @@ function FlightAnimationRig({
       fwdVec.subVectors(pos, nextPos).normalize();
     }
 
-    // Radial outward direction from Earth core keeps wings level with the horizon
     radialUp.copy(pos).normalize();
     rightVec.crossVectors(radialUp, fwdVec);
     if (rightVec.lengthSq() < 1e-6) {
@@ -244,7 +234,6 @@ function FlightAnimationRig({
     planeRef.current.position.copy(pos);
     planeRef.current.quaternion.setFromRotationMatrix(basisMatrix);
 
-    // Takeoff pitch-up (-X nose up) and landing nose flare transitions
     if (u < 0.14) {
       const climbAngle = (1 - u / 0.14) * 0.28;
       planeRef.current.rotateX(-climbAngle);
@@ -254,7 +243,6 @@ function FlightAnimationRig({
       planeRef.current.rotateX(descentPitch);
     }
 
-    // Scale gently on departure/arrival
     const edgeScale =
       u < 0.08 ? 0.65 + (u / 0.08) * 0.35 : u > 0.94 ? 0.72 + ((1 - u) / 0.06) * 0.28 : 1;
     planeRef.current.scale.setScalar(edgeScale);
@@ -264,19 +252,16 @@ function FlightAnimationRig({
 
   return (
     <group>
-      {/* Subtle reference flight path preview */}
       <line geometry={guideGeo}>
-        <lineBasicMaterial color="#38bdf8" transparent opacity={0.22} />
+        <lineBasicMaterial color={isDark ? '#38bdf8' : '#0b7a69'} transparent opacity={0.28} />
       </line>
 
-      {/* Progressively drawn glowing turquoise route */}
       <line geometry={progressiveGeo}>
-        <lineBasicMaterial color="#2dd4bf" transparent opacity={0.95} />
+        <lineBasicMaterial color={isDark ? '#2dd4bf' : '#0b7a69'} transparent opacity={0.96} />
       </line>
 
-      {/* 3D Passenger Aircraft flying along trajectory */}
       <group ref={planeRef}>
-        <AircraftMesh scale={0.14} accentColor="#2dd4bf" />
+        <AircraftMesh scale={0.14} accentColor={isDark ? '#2dd4bf' : '#0b7a69'} />
       </group>
     </group>
   );
@@ -292,6 +277,7 @@ function EarthScene({
   flightRunKey,
   onPhaseChange,
   motionEnabled,
+  isDark,
 }) {
   const { camera } = useThree();
   const controlsRef = useRef();
@@ -337,32 +323,16 @@ function EarthScene({
     };
   }, [satelliteTex, specTex, allBordersGeo, graticuleGeo]);
 
-  useEffect(() => {
-    return () => {
-      originBorderGeo?.dispose();
-    };
-  }, [originBorderGeo]);
+  useEffect(() => () => originBorderGeo?.dispose(), [originBorderGeo]);
+  useEffect(() => () => destBorderGeo?.dispose(), [destBorderGeo]);
+  useEffect(() => () => hoverBorderGeo?.dispose(), [hoverBorderGeo]);
 
-  useEffect(() => {
-    return () => {
-      destBorderGeo?.dispose();
-    };
-  }, [destBorderGeo]);
-
-  useEffect(() => {
-    return () => {
-      hoverBorderGeo?.dispose();
-    };
-  }, [hoverBorderGeo]);
-
-  // Smoothly swing camera to frame origin + destination whenever selection changes
   useEffect(() => {
     if (origin && destination) {
       const vA = latLngToVec3(origin.lat, origin.lng, 1).normalize();
       const vB = latLngToVec3(destination.lat, destination.lng, 1).normalize();
       const mid = vA.add(vB);
       if (mid.lengthSq() < 0.001) {
-        // Nearly antipodal: slightly offset upward so arc is visible
         mid.set(vB.z, 0.4, -vB.x);
       }
       mid.normalize();
@@ -371,22 +341,23 @@ function EarthScene({
     } else if (origin) {
       targetCamDirRef.current = latLngToVec3(origin.lat, origin.lng, 1).normalize();
       focusingRef.current = true;
+    } else {
+      focusingRef.current = false;
+      targetCamDirRef.current = null;
     }
   }, [origin, destination, flightRunKey]);
 
   useFrame((_, delta) => {
-    // Pause auto-rotation whenever user drags or hovers over a country
     if (controlsRef.current) {
       controlsRef.current.autoRotate =
         motionEnabled && !draggingRef.current && !hoveredCountry && !focusingRef.current;
     }
 
     if (focusingRef.current && targetCamDirRef.current && !draggingRef.current) {
-      const dist = camera.position.length() || 5.75;
+      const dist = camera.position.length() || 6.3;
       const desired = targetCamDirRef.current.clone().multiplyScalar(dist);
       const currentDir = camera.position.clone().normalize();
       const targetDir = targetCamDirRef.current;
-      // Spherical slerp along orbital radius so camera glides outside the globe cleanly
       const angle = currentDir.angleTo(targetDir);
       if (angle < 0.025) {
         camera.position.copy(desired);
@@ -421,7 +392,7 @@ function EarthScene({
   };
 
   const handleSphereClick = (e) => {
-    if (e.delta > 6 || !e.uv) return; // Ignore drag release clicks
+    if (e.delta > 6 || !e.uv) return;
     const lng = e.uv.x * 360 - 180;
     const lat = e.uv.y * 180 - 90;
     const hit = findCountryAtLatLng(lat, lng);
@@ -430,13 +401,15 @@ function EarthScene({
     }
   };
 
+  const originColor = isDark ? '#2dd4bf' : '#0b7a69';
+  const destColor = isDark ? '#38bdf8' : '#0284c7';
+
   return (
     <>
-      <ambientLight intensity={0.95} />
+      <ambientLight intensity={isDark ? 0.95 : 1.15} />
       <directionalLight position={[6, 4, 5]} intensity={1.75} color="#f5fffc" />
       <directionalLight position={[-5, -3, -4]} intensity={0.55} color="#2dd4bf" />
 
-      {/* Main Earth Sphere */}
       <mesh
         onPointerMove={handleSpherePointerMove}
         onPointerOut={() => {
@@ -454,41 +427,34 @@ function EarthScene({
         />
       </mesh>
 
-      {/* Latitude / Longitude Graticule */}
       <lineSegments geometry={graticuleGeo}>
         <lineBasicMaterial color="#7ae4d1" transparent opacity={0.14} />
       </lineSegments>
 
-      {/* Clear Country Boundaries */}
       <lineSegments geometry={allBordersGeo}>
         <lineBasicMaterial color="#d8f5ef" transparent opacity={0.44} />
       </lineSegments>
 
-      {/* Highlighted Hover Country Border */}
       {hoverBorderGeo && (
         <lineSegments geometry={hoverBorderGeo}>
           <lineBasicMaterial color="#7ae4d1" transparent opacity={0.95} />
         </lineSegments>
       )}
 
-      {/* Highlighted Origin Border */}
       {originBorderGeo && (
         <lineSegments geometry={originBorderGeo}>
-          <lineBasicMaterial color="#2dd4bf" transparent opacity={1} />
+          <lineBasicMaterial color={originColor} transparent opacity={1} />
         </lineSegments>
       )}
 
-      {/* Highlighted Destination Border */}
       {destBorderGeo && (
         <lineSegments geometry={destBorderGeo}>
-          <lineBasicMaterial color="#38bdf8" transparent opacity={1} />
+          <lineBasicMaterial color={destColor} transparent opacity={1} />
         </lineSegments>
       )}
 
-      {/* Minimal Atmospheric Halo */}
-      <AtmosphereHalo />
+      <AtmosphereHalo isDark={isDark} />
 
-      {/* Country hover label */}
       {hoveredCountry &&
         hoveredCountry.id !== origin?.id &&
         hoveredCountry.id !== destination?.id &&
@@ -498,11 +464,10 @@ function EarthScene({
           </Html>
         )}
 
-      {/* Origin & Destination Pins */}
       {origin && (
         <BeaconPin
           country={origin}
-          color="#2dd4bf"
+          color={originColor}
           label={origin.name}
           variant="origin"
           motionEnabled={motionEnabled}
@@ -511,14 +476,13 @@ function EarthScene({
       {destination && (
         <BeaconPin
           country={destination}
-          color="#38bdf8"
+          color={destColor}
           label={destination.name}
           variant="destination"
           motionEnabled={motionEnabled}
         />
       )}
 
-      {/* Live 3D Aircraft Flight Animation */}
       {origin && destination && (
         <FlightAnimationRig
           origin={origin}
@@ -526,6 +490,7 @@ function EarthScene({
           flightRunKey={flightRunKey}
           onPhaseChange={onPhaseChange}
           motionEnabled={motionEnabled}
+          isDark={isDark}
         />
       )}
 
@@ -533,11 +498,11 @@ function EarthScene({
         ref={controlsRef}
         enablePan={false}
         enableZoom
-        minDistance={3.6}
-        maxDistance={8.5}
+        minDistance={4.2}
+        maxDistance={9.0}
         rotateSpeed={0.62}
         zoomSpeed={0.65}
-        autoRotateSpeed={0.45}
+        autoRotateSpeed={0.55}
         onStart={() => {
           draggingRef.current = true;
           focusingRef.current = false;
@@ -551,10 +516,20 @@ function EarthScene({
 }
 
 export default function WorldRouteGlobeSection({ onPlanRoute }) {
-  const { motionEnabled } = useTheme();
+  const { theme, motionEnabled } = useTheme();
+  const isDark = theme === 'dark';
   const sectionRef = useRef(null);
   const [inView, setInView] = useState(false);
+  const [isMobile, setIsMobile] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth < 680 : false,
+  );
   const countries = useMemo(() => getWorldCountries(), []);
+
+  useEffect(() => {
+    const onResize = () => setIsMobile(window.innerWidth < 680);
+    window.addEventListener('resize', onResize, { passive: true });
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
 
   useEffect(() => {
     const el = sectionRef.current;
@@ -581,16 +556,15 @@ export default function WorldRouteGlobeSection({ onPlanRoute }) {
     [countries],
   );
 
-  // Start with China -> USA featured route matching specification
-  const [originId, setOriginId] = useState('CN');
-  const [destId, setDestId] = useState('US');
-  const [selectionStep, setSelectionStep] = useState('origin'); // 'origin' | 'destination'
+  // Clean default state: no preselected origin or destination
+  const [originId, setOriginId] = useState('');
+  const [destId, setDestId] = useState('');
   const [hoveredCountry, setHoveredCountry] = useState(null);
   const [flightRunKey, setFlightRunKey] = useState(1);
   const [flightPhase, setFlightPhase] = useState('Taking off');
 
-  const origin = byId.get(originId) || null;
-  const destination = byId.get(destId) || null;
+  const origin = originId ? byId.get(originId) || null : null;
+  const destination = destId ? byId.get(destId) || null : null;
 
   const distanceKm = useMemo(
     () => (origin && destination ? greatCircleKm(origin, destination) : 0),
@@ -605,23 +579,26 @@ export default function WorldRouteGlobeSection({ onPlanRoute }) {
     );
   }, [origin, destination]);
 
+  // Exact selection sequence:
+  // 1st click -> Departure/origin
+  // 2nd click -> Destination + animate route
+  // 3rd click (after route selected) -> Reset previous route, clicked country becomes new departure
   const handleSelectOnGlobe = useCallback(
     (country) => {
       if (!country) return;
-      if (selectionStep === 'origin') {
-        if (country.id === destId) {
-          setDestId(originId);
-        }
+      if (!originId) {
         setOriginId(country.id);
-        setSelectionStep('destination');
-      } else {
+        setDestId('');
+      } else if (!destId) {
         if (country.id === originId) return;
         setDestId(country.id);
-        setSelectionStep('origin');
         setFlightRunKey((k) => k + 1);
+      } else {
+        setOriginId(country.id);
+        setDestId('');
       }
     },
-    [selectionStep, originId, destId],
+    [originId, destId],
   );
 
   const handleSwap = () => {
@@ -656,21 +633,17 @@ export default function WorldRouteGlobeSection({ onPlanRoute }) {
       ref={sectionRef}
       id="world-route-globe"
       className="ts-world-globe-section"
-      aria-label="Interactive 3D Corridor Globe"
+      aria-label="Explore the World 3D Globe"
     >
       <div className="ts-world-globe-inner">
         <header className="ts-world-globe-header">
           <div>
-            <h2 className="ts-world-globe-title">Global 3D Flight &amp; Corridor Explorer</h2>
+            <h2 className="ts-world-globe-title">Explore the World</h2>
             <p className="ts-world-globe-sub">
-              Click any two countries directly on Earth to inspect geographic flight paths, live
-              aircraft trajectory, and realistic corridor options.
+              Select two countries and watch your journey come to life.
             </p>
           </div>
-        </header>
 
-        <div className="ts-world-globe-stage">
-          {/* Top-left route selection controls */}
           <div className="ts-globe-controls-bar">
             <div className="ts-globe-select-group">
               <label htmlFor="globe-origin-select">
@@ -681,11 +654,14 @@ export default function WorldRouteGlobeSection({ onPlanRoute }) {
                 value={originId}
                 onChange={(e) => {
                   const nextOrigin = e.target.value;
-                  if (nextOrigin === destId) setDestId(originId);
+                  if (nextOrigin && nextOrigin === destId) setDestId('');
                   setOriginId(nextOrigin);
-                  setFlightRunKey((k) => k + 1);
+                  if (nextOrigin && destId && nextOrigin !== destId) {
+                    setFlightRunKey((k) => k + 1);
+                  }
                 }}
               >
+                <option value="">Select origin</option>
                 {sortedCountries.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.name}
@@ -698,6 +674,7 @@ export default function WorldRouteGlobeSection({ onPlanRoute }) {
               type="button"
               className="ts-globe-swap-btn"
               onClick={handleSwap}
+              disabled={!originId || !destId}
               aria-label="Swap departure and destination"
               title="Swap countries"
             >
@@ -713,11 +690,14 @@ export default function WorldRouteGlobeSection({ onPlanRoute }) {
                 value={destId}
                 onChange={(e) => {
                   const nextDest = e.target.value;
-                  if (nextDest === originId) setOriginId(destId);
+                  if (nextDest && nextDest === originId) return;
                   setDestId(nextDest);
-                  setFlightRunKey((k) => k + 1);
+                  if (originId && nextDest) {
+                    setFlightRunKey((k) => k + 1);
+                  }
                 }}
               >
+                <option value="">Select destination</option>
                 {sortedCountries.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.name}
@@ -725,30 +705,21 @@ export default function WorldRouteGlobeSection({ onPlanRoute }) {
                 ))}
               </select>
             </div>
-
-            <div className="ts-globe-pick-hint">
-              Next click sets:{' '}
-              <button
-                type="button"
-                className="ts-pick-toggle"
-                onClick={() =>
-                  setSelectionStep((s) => (s === 'origin' ? 'destination' : 'origin'))
-                }
-              >
-                {selectionStep === 'origin' ? 'Departure' : 'Destination'}
-              </button>
-            </div>
           </div>
+        </header>
 
-          {/* 3D R3F Globe Canvas */}
+        {/* Floating Borderless 3D Globe Stage */}
+        <div className="ts-world-globe-stage">
           <div className="ts-world-globe-canvas">
             <WebGLErrorBoundary
               fallback={
                 <div className="ts-globe-webgl-fallback">
                   <Compass size={32} />
                   <p>
-                    Interactive 3D Earth requires WebGL. Selected route: {origin?.name} →{' '}
-                    {destination?.name} (~{distanceKm.toLocaleString()} km).
+                    Interactive 3D Earth requires WebGL.
+                    {origin && destination
+                      ? ` Selected route: ${origin.name} → ${destination.name} (~${distanceKm.toLocaleString()} km).`
+                      : ' Select two countries to preview a route.'}
                   </p>
                 </div>
               }
@@ -756,8 +727,8 @@ export default function WorldRouteGlobeSection({ onPlanRoute }) {
               <Canvas
                 dpr={[1, 1.5]}
                 frameloop={inView ? 'always' : 'demand'}
-                style={{ width: '100%', height: '100%', display: 'block' }}
-                camera={{ position: [0, 0.8, 5.75], fov: 42 }}
+                style={{ width: '100%', height: '100%', display: 'block', background: 'transparent' }}
+                camera={{ position: [0, 0.35, isMobile ? 7.3 : 6.1], fov: 40 }}
                 gl={{ alpha: true, antialias: true, powerPreference: 'high-performance' }}
               >
                 <EarthScene
@@ -770,12 +741,27 @@ export default function WorldRouteGlobeSection({ onPlanRoute }) {
                   flightRunKey={flightRunKey}
                   onPhaseChange={setFlightPhase}
                   motionEnabled={motionEnabled}
+                  isDark={isDark}
                 />
               </Canvas>
             </WebGLErrorBoundary>
           </div>
 
-          {/* Floating telemetry HUD matching reference */}
+          {/* Subtle dynamic status / telemetry below the floating globe */}
+          {!origin && !destination && (
+            <div className="ts-globe-prompt-row">
+              <span className="ts-globe-prompt-pill">Select a country to begin.</span>
+            </div>
+          )}
+
+          {origin && !destination && (
+            <div className="ts-globe-prompt-row">
+              <span className="ts-globe-prompt-pill is-origin-picked">
+                Departure: <strong>{origin.name}</strong> — Click another country to set destination.
+              </span>
+            </div>
+          )}
+
           {origin && destination && (
             <div className="ts-globe-hud-row">
               <div className="ts-globe-telemetry-card">
