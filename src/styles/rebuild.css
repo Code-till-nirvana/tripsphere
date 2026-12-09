@@ -2897,7 +2897,7 @@ body {
 
 .ts-world-globe-canvas {
   width: 100%;
-  height: clamp(430px, 58vh, 580px);
+  height: clamp(460px, 64vh, 620px);
   position: relative;
 }
 

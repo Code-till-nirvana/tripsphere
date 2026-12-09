@@ -497,11 +497,8 @@ function EarthScene({
       <OrbitControls
         ref={controlsRef}
         enablePan={false}
-        enableZoom
-        minDistance={4.2}
-        maxDistance={9.0}
+        enableZoom={false}
         rotateSpeed={0.62}
-        zoomSpeed={0.65}
         autoRotateSpeed={0.55}
         onStart={() => {
           draggingRef.current = true;
@@ -728,7 +725,7 @@ export default function WorldRouteGlobeSection({ onPlanRoute }) {
                 dpr={[1, 1.5]}
                 frameloop={inView ? 'always' : 'demand'}
                 style={{ width: '100%', height: '100%', display: 'block', background: 'transparent' }}
-                camera={{ position: [0, 0.35, isMobile ? 7.3 : 6.1], fov: 40 }}
+                camera={{ position: [0, 0.25, isMobile ? 8.8 : 7.6], fov: 40 }}
                 gl={{ alpha: true, antialias: true, powerPreference: 'high-performance' }}
               >
                 <EarthScene

@@ -1,4 +1,4 @@
-/* eslint-disable react/prop-types */
+/* eslint-disable react/prop-types, react/no-unknown-property */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
 import { Sparkles } from '@react-three/drei';
@@ -154,19 +154,6 @@ function drawPortalCardCanvas(dest, loadedImg = null) {
   scrim.addColorStop(1, 'rgba(5, 16, 14, 0.96)');
   ctx.fillStyle = scrim;
   ctx.fillRect(0, 0, w, h);
-
-  // Subtle top pill
-  ctx.fillStyle = 'rgba(7, 23, 19, 0.72)';
-  ctx.strokeStyle = 'rgba(45, 212, 191, 0.45)';
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.roundRect(30, 28, 178, 42, 21);
-  ctx.fill();
-  ctx.stroke();
-
-  ctx.fillStyle = '#7ae4d1';
-  ctx.font = '600 18px "Plus Jakarta Sans", Inter, sans-serif';
-  ctx.fillText('ATLAS PORTAL', 48, 55);
 
   // Destination title (serif editorial)
   ctx.fillStyle = '#f8faf9';
