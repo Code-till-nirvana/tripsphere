@@ -1,3 +1,5 @@
+import '@/styles/app-routes.css';
+import '@/styles/rebuild-routes.css';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {

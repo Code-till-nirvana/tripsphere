@@ -1,3 +1,5 @@
+import '@/styles/app-routes.css';
+import '@/styles/rebuild-routes.css';
 import React from 'react';
 import { BarChart3, BusFront, CalendarDays, Hotel, Users, IndianRupee, ShieldCheck, Activity } from 'lucide-react';
 

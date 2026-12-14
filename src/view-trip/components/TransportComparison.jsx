@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 /* eslint-disable react/prop-types */
 import {
   ArrowDownUp, ArrowLeftRight, BusFront, CalendarDays, CarFront, Check,
-  ExternalLink, Fuel, MapPin, Plane, RefreshCw, Route, TrainFront, Users, Wallet
+  ExternalLink, Fuel, Lock, MapPin, Plane, RefreshCw, Route, TrainFront, Unlock, Users, Wallet
 } from 'lucide-react';
 import GoogleAddressAutocomplete from '@/components/custom/GoogleAddressAutocomplete';
 import { buildProviderSearchUrl, getLiveTrains, getRoadRoute, searchRailStations } from '@/service/TravelApi';
@@ -14,6 +14,7 @@ import { searchBuses } from '@/service/BusSearchService';
 import { searchFlights } from '@/service/FlightSearchService';
 import { assessCorridorFeasibility } from '@/service/CorridorFeasibility';
 import { loadLeaflet } from '@/service/LeafletLoader';
+import { setupMapScrollGuard } from '@/service/LeafletInteractionLock';
 import { useTheme } from '@/context/ThemeContext';
 import TransportModeAnimation from './TransportModeAnimation';
 import './TransportComparison.css';
@@ -89,7 +90,10 @@ function RouteSketch({ route, from, to }) {
 
 function RoadRouteMap({ route, from, to }) {
   const element = useRef(null);
+  const wrapRef = useRef(null);
+  const guardRef = useRef(null);
   const [error, setError] = useState(false);
+  const [unlocked, setUnlocked] = useState(false);
   useEffect(() => {
     const coordinates = route?.geometry?.coordinates;
     if (!Array.isArray(coordinates) || coordinates.length < 2 || !element.current) return undefined;
@@ -97,7 +101,7 @@ function RoadRouteMap({ route, from, to }) {
     let map;
     loadLeaflet().then((L) => {
       if (!active || !element.current) return;
-      map = L.map(element.current, { scrollWheelZoom: false, zoomControl: true, attributionControl: true });
+      map = L.map(element.current, { scrollWheelZoom: false, dragging: false, touchZoom: false, doubleClickZoom: false, zoomControl: true, attributionControl: true });
       L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18, attribution: '© OpenStreetMap contributors' }).addTo(map);
       const line = L.geoJSON({ type: 'LineString', coordinates }, { style: { color: '#078570', weight: 5, opacity: 0.88 } }).addTo(map);
       const bounds = line.getBounds();
@@ -105,13 +109,32 @@ function RoadRouteMap({ route, from, to }) {
       const points = [bounds.getSouthWest(), bounds.getNorthEast()];
       L.circleMarker(points[0], { radius: 7, color: '#fff', weight: 3, fillColor: '#17483d', fillOpacity: 1 }).addTo(map).bindPopup(from);
       L.circleMarker(points[1], { radius: 7, color: '#fff', weight: 3, fillColor: '#078570', fillOpacity: 1 }).addTo(map).bindPopup(to);
+      guardRef.current = wrapRef.current
+        ? setupMapScrollGuard(L, map, wrapRef.current, { onLockChange: (state) => { if (active) setUnlocked(state); } })
+        : null;
       window.setTimeout(() => map?.invalidateSize(), 0);
     }).catch(() => { if (active) setError(true); });
-    return () => { active = false; map?.remove(); };
+    return () => { active = false; guardRef.current?.cleanup?.(); guardRef.current = null; map?.remove(); };
   }, [route, from, to]);
   if (error) return <RouteSketch route={route} from={from} to={to}/>;
   if (!route?.geometry?.coordinates?.length) return <RouteSketch route={route} from={from} to={to}/>;
-  return <div className="stc-road-map-wrap"><div ref={element} className="stc-road-map" role="img" aria-label={`OpenStreetMap road route from ${from} to ${to}`}/><small>OSRM route · © OpenStreetMap contributors</small></div>;
+  return (
+    <div className="stc-road-map-wrap">
+      <div ref={wrapRef} className="ts-map-guard-wrap">
+        <div ref={element} className="stc-road-map" role="img" aria-label={`OpenStreetMap road route from ${from} to ${to}`}/>
+        {!unlocked ? (
+          <button type="button" className="ts-map-lock-shield" onClick={() => guardRef.current?.unlock?.()} aria-label="Unlock road route map to zoom and drag">
+            <span className="ts-map-lock-badge"><Unlock size={12} aria-hidden="true" /> Click map to zoom &amp; drag</span>
+          </button>
+        ) : (
+          <button type="button" className="ts-map-unlock-bar" onClick={() => guardRef.current?.lock?.()}>
+            <Lock size={12} aria-hidden="true" /> Lock map · Return to page scroll
+          </button>
+        )}
+      </div>
+      <small>OSRM route · © OpenStreetMap contributors</small>
+    </div>
+  );
 }
 
 const durationMinutes = (value) => {

@@ -145,13 +145,14 @@ export default function LetterFlightNav({ sections = [] }) {
         const m = metrics[sec.label];
         const rideLen = m.total * D * rideScale;
         const v = anchors[idx].anchor - C + drift;
-        let flipP = clamp01((L + CFG.flipZone - v) / CFG.flipZone);
-        if (anchors[idx].anchor - M > L) {
+        const secL = Math.max(L, A + idx * CFG.queueSlot + CFG.currentGap + 18);
+        let flipP = clamp01((secL + CFG.flipZone - v) / CFG.flipZone);
+        if (anchors[idx].anchor - M > secL) {
           const t = Math.min(anchors[idx].bottom - vh, M - 24);
           const n = Math.max(24, M - t);
           flipP = Math.max(flipP, clamp01((C - t) / n));
         }
-        return { v, rideLen, flipP, detachP: 0, yq: I };
+        return { v, secL, rideLen, flipP, detachP: 0, yq: I };
       });
 
       let qIdx = 0;
@@ -159,7 +160,26 @@ export default function LetterFlightNav({ sections = [] }) {
         const st = states[idx];
         st.yq = I - CFG.queueSlot * qIdx;
         st.detachP = clamp01((st.yq + CFG.detachZone - (st.v + st.rideLen)) / CFG.detachZone);
+        st.railTop = st.v;
+        st.rideTop = st.yq - st.rideLen;
         qIdx += 1 - st.detachP;
+      }
+
+      // Prevent adjacent vertical labels on the right rail (e.g. EXPLORE & TRACKING) from overlapping
+      let nextRailTop = Infinity;
+      for (let idx = sections.length - 1; idx >= 0; idx -= 1) {
+        const st = states[idx];
+        if (st.flipP >= 1) continue;
+        const gap = 14;
+        if (st.detachP < 1) {
+          const safeRideTop = Math.min(st.rideTop, nextRailTop - st.rideLen - gap);
+          st.rideTop = safeRideTop;
+          nextRailTop = safeRideTop;
+        } else {
+          const safeV = Math.min(st.v, nextRailTop - st.rideLen - gap);
+          st.railTop = safeV;
+          nextRailTop = st.railTop;
+        }
       }
 
       let Y = 0;
@@ -186,7 +206,7 @@ export default function LetterFlightNav({ sections = [] }) {
       for (let idx = 0; idx < sections.length; idx += 1) {
         const sec = sections[idx];
         const m = metrics[sec.label];
-        const { v, rideLen, flipP, detachP, yq } = states[idx];
+        const { railTop, rideTop, flipP, detachP, yq } = states[idx];
         const N = m.adv.length;
 
         let t = 1;
@@ -198,7 +218,7 @@ export default function LetterFlightNav({ sections = [] }) {
         if (flipP > 0) {
           t = flipP;
           reverseOrder = true;
-          fromFn = (ci) => vertPos(m, ci, v);
+          fromFn = (ci) => vertPos(m, ci, railTop);
           if (flipP >= 1) {
             const frac = idx === Y - 1 ? U : 1;
             const y = A + idx * CFG.queueSlot + CFG.currentGap * (1 - frac);
@@ -213,11 +233,10 @@ export default function LetterFlightNav({ sections = [] }) {
         } else if (detachP < 1) {
           t = detachP;
           reverseOrder = true;
-          const rideTop = yq - rideLen;
           toFn = (ci) => vertPos(m, ci, rideTop);
           fromFn = (ci) => horizPos(m, ci, yq, queueScale, CFG.queueAlpha);
         } else {
-          fromFn = (ci) => vertPos(m, ci, v);
+          fromFn = (ci) => vertPos(m, ci, railTop);
           toFn = fromFn;
         }
 
@@ -251,8 +270,8 @@ export default function LetterFlightNav({ sections = [] }) {
           sp.style.opacity = al.toFixed(3);
           sp.style.color = isActiveHeading ? '#0d2b26' : '#2f4b41';
 
-          const hw = (m.adv[ci] * D * sc) / 2 + 2;
-          const hh = (D * sc) / 2 + 2;
+          const hw = (m.adv[ci] * D * sc) / 2;
+          const hh = (D * sc) / 2;
           const vert = Math.abs(rot) > 45;
           const rx = vert ? hh : hw;
           const ry = vert ? hw : hh;
@@ -264,10 +283,10 @@ export default function LetterFlightNav({ sections = [] }) {
 
         const hit = hitRefs.current[idx];
         if (hit && Number.isFinite(minX)) {
-          hit.style.left = `${minX - 4}px`;
-          hit.style.top = `${minY - 4}px`;
-          hit.style.width = `${maxX - minX + 8}px`;
-          hit.style.height = `${maxY - minY + 8}px`;
+          hit.style.left = `${minX}px`;
+          hit.style.top = `${minY}px`;
+          hit.style.width = `${maxX - minX}px`;
+          hit.style.height = `${maxY - minY}px`;
         }
       }
 

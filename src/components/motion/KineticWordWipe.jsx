@@ -17,20 +17,24 @@ export default function KineticWordWipe() {
 
     let revealTimer;
     let resetTimer;
-    const interval = window.setInterval(() => {
-      window.clearTimeout(revealTimer);
-      window.clearTimeout(resetTimer);
-      setPhase('cover');
-      revealTimer = window.setTimeout(() => {
-        setIndex((prev) => (prev + 1) % WORDS.length);
-        setPhase('reveal');
-      }, 260);
-      resetTimer = window.setTimeout(() => {
-        setPhase('idle');
-      }, 640);
-    }, 2800);
+    let interval;
+    const startDelay = window.setTimeout(() => {
+      interval = window.setInterval(() => {
+        window.clearTimeout(revealTimer);
+        window.clearTimeout(resetTimer);
+        setPhase('cover');
+        revealTimer = window.setTimeout(() => {
+          setIndex((prev) => (prev + 1) % WORDS.length);
+          setPhase('reveal');
+        }, 260);
+        resetTimer = window.setTimeout(() => {
+          setPhase('idle');
+        }, 640);
+      }, 2800);
+    }, 4500);
 
     return () => {
+      window.clearTimeout(startDelay);
       window.clearInterval(interval);
       window.clearTimeout(revealTimer);
       window.clearTimeout(resetTimer);

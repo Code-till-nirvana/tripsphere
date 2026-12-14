@@ -4,7 +4,7 @@ const STATIONS = {
   ujjain:'UJN','ujjain junction':'UJN',dewas:'DWX',ratlam:'RTM','ratlam junction':'RTM',mhow:'MHOW',khandwa:'KNW',
   mumbai:'MMCT','mumbai central':'MMCT','mumbai csmt':'CSMT','thane':'TNA','kalyan':'KYN','kalyan junction':'KYN','vasai':'BSR',
   pune:'PUNE','pune junction':'PUNE','nagpur':'NGP','nagpur junction':'NGP','nashik':'NK','nashik road':'NK','aurangabad':'AWB','chhatrapati sambhajinagar':'AWB','kolhapur':'KOP','sangli':'SLI','miraj':'MRJ','solapur':'SUR','akola':'AK',
-  delhi:'NDLS','new delhi':'NDLS','old delhi':'DLI','anand vihar':'ANVR','gurugram':'GGN','gurgaon':'GGN','noida':'ANVR',
+  delhi:'NDLS','new delhi':'NDLS','old delhi':'DLI','hazrat nizamuddin':'NZM',nizamuddin:'NZM','delhi sarai rohilla':'DEE','sarai rohilla':'DEE','anand vihar':'ANVR','gurugram':'GGN','gurgaon':'GGN','noida':'ANVR',
   jaipur:'JP','jaipur junction':'JP','ajmer':'AII','kota':'KOTA','kota junction':'KOTA','jodhpur':'JU','udaipur':'UDZ','bikaner':'BKN','alwar':'AWR',
   ahmedabad:'ADI','ahmedabad junction':'ADI','surat':'ST','vadodara':'BRC','vadodara junction':'BRC','rajkot':'RJT','gandhinagar':'GNC','anand':'ANND',
   agra:'AGC','agra cantt':'AGC','mathura':'MTJ','gwalior':'GWL','jhansi':'JHS','prayagraj':'PRYJ','allahabad':'PRYJ','varanasi':'BSBS','varanasi junction':'BSB',

@@ -1,7 +1,6 @@
 /* eslint-disable react/prop-types, react/no-unknown-property */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Canvas, useFrame } from '@react-three/fiber';
-import { Sparkles } from '@react-three/drei';
+import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import AircraftMesh, { WebGLErrorBoundary } from './AircraftMesh';
 import { useTheme } from '@/context/ThemeContext';
@@ -90,27 +89,33 @@ const PORTAL_DESTINATIONS = [
   },
 ];
 
-function drawPortalCardCanvas(dest, loadedImg = null) {
-  const w = 512;
-  const h = 660;
-  const canvas = document.createElement('canvas');
-  canvas.width = w;
-  canvas.height = h;
+function traceRoundedRect(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.lineTo(x + w - r, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+  ctx.lineTo(x + w, y + h - r);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  ctx.lineTo(x + r, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+  ctx.lineTo(x, y + r);
+  ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.closePath();
+}
+
+function drawPortalCardCanvas(dest, loadedImg = null, existingCanvas = null) {
+  const w = 300;
+  const h = 388;
+  const canvas = existingCanvas || document.createElement('canvas');
+  if (canvas.width !== w) canvas.width = w;
+  if (canvas.height !== h) canvas.height = h;
   const ctx = canvas.getContext('2d');
+  ctx.save();
+  ctx.clearRect(0, 0, w, h);
 
   // Rounded clip path
-  const r = 42;
-  ctx.beginPath();
-  ctx.moveTo(r, 0);
-  ctx.lineTo(w - r, 0);
-  ctx.quadraticCurveTo(w, 0, w, r);
-  ctx.lineTo(w, h - r);
-  ctx.quadraticCurveTo(w, h, w - r, h);
-  ctx.lineTo(r, h);
-  ctx.quadraticCurveTo(0, h, 0, h - r);
-  ctx.lineTo(0, r);
-  ctx.quadraticCurveTo(0, 0, r, 0);
-  ctx.closePath();
+  const r = 25;
+  traceRoundedRect(ctx, 0, 0, w, h, r);
   ctx.clip();
 
   // Base gradient backdrop
@@ -157,53 +162,97 @@ function drawPortalCardCanvas(dest, loadedImg = null) {
 
   // Destination title (serif editorial)
   ctx.fillStyle = '#f8faf9';
-  ctx.font = '700 54px "Playfair Display", Georgia, serif';
-  ctx.fillText(dest.name, 32, h - 88);
+  ctx.font = '700 32px "Playfair Display", Georgia, serif';
+  ctx.fillText(dest.name, 20, h - 52);
 
   // Subtitle
   ctx.fillStyle = '#a7d7cd';
-  ctx.font = '500 24px "Plus Jakarta Sans", Inter, sans-serif';
-  ctx.fillText(dest.subtitle, 32, h - 46);
+  ctx.font = '500 14px "Plus Jakarta Sans", Inter, sans-serif';
+  ctx.fillText(dest.subtitle, 20, h - 27);
 
   // Crisp luminous border frame
   ctx.strokeStyle = dest.featured ? 'rgba(45, 212, 191, 0.65)' : 'rgba(122, 228, 209, 0.32)';
-  ctx.lineWidth = 4;
-  ctx.beginPath();
-  ctx.roundRect(2, 2, w - 4, h - 4, r);
+  ctx.lineWidth = 2.5;
+  traceRoundedRect(ctx, 1.5, 1.5, w - 3, h - 3, r);
   ctx.stroke();
+  ctx.restore();
 
   return canvas;
 }
 
-function DestinationPortalCard({ dest, isActive, onHover, onSelect, motionEnabled }) {
+function DestinationPortalCard({ dest, index = 0, isActive, onHover, onSelect, motionEnabled }) {
   const groupRef = useRef();
+  const matRef = useRef();
+  const { invalidate } = useThree();
   const [hovered, setHovered] = useState(false);
-
-  const texture = useMemo(() => {
-    const canvas = drawPortalCardCanvas(dest, null);
-    const tex = new THREE.CanvasTexture(canvas);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    tex.anisotropy = 4;
-    return tex;
-  }, [dest]);
 
   useEffect(() => {
     let mounted = true;
+    let timerId = null;
+    let rafId = null;
+    let loadedImage = null;
+    const mat = matRef.current;
+
+    const canvas = drawPortalCardCanvas(dest, null);
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.generateMipmaps = false;
+    tex.minFilter = THREE.LinearFilter;
+    tex.magFilter = THREE.LinearFilter;
+    tex.anisotropy = 1;
+
+    if (mat) {
+      mat.map = tex;
+      mat.needsUpdate = true;
+      invalidate();
+    }
+
+    const redrawCard = () => {
+      if (!mounted) return;
+      drawPortalCardCanvas(dest, loadedImage, canvas);
+      tex.needsUpdate = true;
+      invalidate();
+    };
+
+    const waitForFonts = document.fonts?.ready
+      ? Promise.race([document.fonts.ready, new Promise((r) => window.setTimeout(r, 900))])
+      : Promise.resolve();
+
     const img = new Image();
     img.crossOrigin = 'anonymous';
+    img.decoding = 'async';
     img.onload = () => {
       if (!mounted) return;
-      const updated = drawPortalCardCanvas(dest, img);
-      texture.image = updated;
-      texture.needsUpdate = true;
+      loadedImage = img;
+      waitForFonts.then(() => {
+        if (!mounted) return;
+        timerId = window.setTimeout(() => {
+          if (!mounted) return;
+          rafId = window.requestAnimationFrame(redrawCard);
+        }, index * 32);
+      });
+    };
+    img.onerror = () => {
+      loadedImage = null;
+      waitForFonts.then(() => {
+        if (!mounted) return;
+        rafId = window.requestAnimationFrame(redrawCard);
+      });
     };
     img.src = dest.imageUrl;
 
     return () => {
       mounted = false;
-      texture.dispose();
+      img.onload = null;
+      img.onerror = null;
+      if (timerId !== null) window.clearTimeout(timerId);
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
+      if (mat && mat.map === tex) {
+        mat.map = null;
+      }
+      tex.dispose();
     };
-  }, [dest, texture]);
+  }, [dest, index, invalidate]);
 
   useFrame((state, delta) => {
     const g = groupRef.current;
@@ -233,12 +282,12 @@ function DestinationPortalCard({ dest, isActive, onHover, onSelect, motionEnable
         e.stopPropagation();
         setHovered(true);
         onHover(dest);
-        document.body.style.cursor = 'pointer';
+        invalidate();
       }}
       onPointerOut={() => {
         setHovered(false);
         onHover(null);
-        document.body.style.cursor = 'auto';
+        invalidate();
       }}
       onClick={(e) => {
         e.stopPropagation();
@@ -258,7 +307,7 @@ function DestinationPortalCard({ dest, isActive, onHover, onSelect, motionEnable
       {/* Main textured portal card */}
       <mesh>
         <planeGeometry args={[1.24, 1.6]} />
-        <meshBasicMaterial map={texture} transparent toneMapped={false} />
+        <meshBasicMaterial ref={matRef} transparent toneMapped={false} />
       </mesh>
     </group>
   );
@@ -279,12 +328,12 @@ function LocationPinMarker({ position, phase = 0, color = '#2dd4bf', motionEnabl
     <group position={position}>
       {/* Pin stem & head */}
       <mesh position={[0, 0.14, 0]}>
-        <sphereGeometry args={[0.07, 14, 14]} />
-        <meshStandardMaterial color={color} emissive={color} emissiveIntensity={0.85} />
+        <sphereGeometry args={[0.07, 12, 12]} />
+        <meshBasicMaterial color={color} />
       </mesh>
       <mesh position={[0, 0.04, 0]} rotation={[Math.PI, 0, 0]}>
-        <coneGeometry args={[0.045, 0.12, 12]} />
-        <meshStandardMaterial color={color} emissive={color} emissiveIntensity={0.6} />
+        <coneGeometry args={[0.045, 0.12, 10]} />
+        <meshBasicMaterial color={color} />
       </mesh>
       {/* Base expanding pulse ring */}
       <mesh ref={pulseRef} rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.02, 0]}>
@@ -293,6 +342,50 @@ function LocationPinMarker({ position, phase = 0, color = '#2dd4bf', motionEnabl
       </mesh>
     </group>
   );
+}
+
+function PortalSparkles({ motionEnabled }) {
+  const pointsRef = useRef();
+  const geometry = useMemo(() => {
+    const count = 26;
+    const positions = new Float32Array(count * 3);
+    for (let i = 0; i < count; i += 1) {
+      const s1 = Math.sin((i + 1) * 12.9898) * 43758.5453;
+      const s2 = Math.sin((i + 1) * 78.233) * 19341.123;
+      const s3 = Math.sin((i + 1) * 39.425) * 28411.981;
+      positions[i * 3] = ((s1 - Math.floor(s1)) - 0.5) * 6.5;
+      positions[i * 3 + 1] = ((s2 - Math.floor(s2)) - 0.5) * 4.2;
+      positions[i * 3 + 2] = ((s3 - Math.floor(s3)) - 0.5) * 3.2;
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    return geo;
+  }, []);
+
+  useEffect(() => () => geometry.dispose(), [geometry]);
+
+  useFrame((_, delta) => {
+    if (pointsRef.current && motionEnabled) {
+      pointsRef.current.rotation.y += delta * 0.045;
+    }
+  });
+
+  return (
+    <points ref={pointsRef} geometry={geometry}>
+      <pointsMaterial color="#7ae4d1" size={0.055} transparent opacity={0.48} sizeAttenuation depthWrite={false} />
+    </points>
+  );
+}
+
+function PortalFirstFrameNotifier({ onReady }) {
+  const notifiedRef = useRef(false);
+  useFrame(() => {
+    if (!notifiedRef.current) {
+      notifiedRef.current = true;
+      onReady?.();
+    }
+  });
+  return null;
 }
 
 function PortalRig({ destinations, activeId, onHover, onSelect, motionEnabled }) {
@@ -315,7 +408,7 @@ function PortalRig({ destinations, activeId, onHover, onSelect, motionEnabled })
   }, []);
 
   const ringGeometry = useMemo(() => {
-    const geo = new THREE.TubeGeometry(orbitCurve, 128, 0.022, 12, true);
+    const geo = new THREE.TubeGeometry(orbitCurve, 72, 0.022, 8, true);
     // Vertex color gradient: luminous turquoise around left/front -> soft violet flare on right
     const pos = geo.attributes.position;
     const colors = [];
@@ -340,7 +433,7 @@ function PortalRig({ destinations, activeId, onHover, onSelect, motionEnabled })
   }, [orbitCurve]);
 
   const outerGlowGeometry = useMemo(
-    () => new THREE.TubeGeometry(orbitCurve, 128, 0.068, 12, true),
+    () => new THREE.TubeGeometry(orbitCurve, 72, 0.068, 8, true),
     [orbitCurve],
   );
 
@@ -414,10 +507,11 @@ function PortalRig({ destinations, activeId, onHover, onSelect, motionEnabled })
       </mesh>
 
       {/* Floating 3D Destination Cards emerging from depth */}
-      {destinations.map((dest) => (
+      {destinations.map((dest, index) => (
         <DestinationPortalCard
           key={dest.id}
           dest={dest}
+          index={index}
           isActive={activeId === dest.id}
           onHover={onHover}
           onSelect={onSelect}
@@ -434,30 +528,37 @@ function PortalRig({ destinations, activeId, onHover, onSelect, motionEnabled })
         <AircraftMesh scale={0.34} accentColor="#2dd4bf" />
       </group>
 
-      {/* Subtle controlled ambient sparkles */}
-      {motionEnabled && (
-        <Sparkles
-          count={26}
-          scale={[6.5, 4.2, 3.2]}
-          size={1.6}
-          speed={0.22}
-          opacity={0.45}
-          color="#7ae4d1"
-        />
-      )}
+      {/* Lightweight ambient particle field */}
+      {motionEnabled && <PortalSparkles motionEnabled={motionEnabled} />}
     </group>
   );
 }
 
-export default function HeroDestinationPortal({ onSelectDestination }) {
+function PortalCameraSync({ isMobile }) {
+  const { camera, invalidate } = useThree();
+  useEffect(() => {
+    camera.position.z = isMobile ? 6.9 : 5.7;
+    camera.updateProjectionMatrix();
+    invalidate();
+  }, [camera, invalidate, isMobile]);
+  return null;
+}
+
+function PortalFallbackBridge({ onReady }) {
+  useEffect(() => {
+    onReady?.();
+  }, [onReady]);
+  return null;
+}
+
+export default function HeroDestinationPortal({ onSelectDestination, onReady }) {
   const { motionEnabled } = useTheme();
   const stageRef = useRef(null);
+  const cleanupContextRef = useRef(null);
   const [inView, setInView] = useState(true);
   const [hoveredDest, setHoveredDest] = useState(null);
   const [selectedId, setSelectedId] = useState('india');
-  const [isMobile, setIsMobile] = useState(() =>
-    typeof window !== 'undefined' ? window.innerWidth < 680 : false,
-  );
+  const [isMobile, setIsMobile] = useState(false);
 
   useEffect(() => {
     const el = stageRef.current;
@@ -471,11 +572,12 @@ export default function HeroDestinationPortal({ onSelectDestination }) {
   }, []);
 
   useEffect(() => {
-    const onResize = () => setIsMobile(window.innerWidth < 680);
-    window.addEventListener('resize', onResize, { passive: true });
+    const syncViewport = () => setIsMobile(window.innerWidth < 680);
+    syncViewport();
+    window.addEventListener('resize', syncViewport, { passive: true });
     return () => {
-      window.removeEventListener('resize', onResize);
-      document.body.style.cursor = 'auto';
+      window.removeEventListener('resize', syncViewport);
+      cleanupContextRef.current?.();
     };
   }, []);
 
@@ -495,11 +597,17 @@ export default function HeroDestinationPortal({ onSelectDestination }) {
   };
 
   return (
-    <div ref={stageRef} className="ts-portal-stage ts-portal-floating" aria-label="Interactive 3D Destination Portal">
+    <div
+      ref={stageRef}
+      className="ts-portal-stage ts-portal-floating"
+      style={{ cursor: hoveredDest ? 'pointer' : 'default' }}
+      aria-label="Interactive 3D Destination Portal"
+    >
       <div className="ts-portal-canvas-wrap">
         <WebGLErrorBoundary
           fallback={
             <div className="ts-portal-fallback">
+              <PortalFallbackBridge onReady={onReady} />
               <div className="ts-portal-fallback-card">
                 <img src={PORTAL_DESTINATIONS[0].imageUrl} alt="India destination preview" />
                 <div>
@@ -511,16 +619,22 @@ export default function HeroDestinationPortal({ onSelectDestination }) {
           }
         >
           <Canvas
-            dpr={[1, 1.5]}
-            frameloop={inView ? 'always' : 'demand'}
+            dpr={isMobile ? [1, 1.25] : [1, 1.5]}
+            frameloop={inView && motionEnabled ? 'always' : 'demand'}
             style={{ width: '100%', height: '100%', display: 'block', background: 'transparent' }}
             camera={{ position: [0, 0.25, isMobile ? 6.9 : 5.7], fov: 44 }}
             gl={{ alpha: true, antialias: true, powerPreference: 'high-performance' }}
+            onCreated={({ gl }) => {
+              const canvas = gl.domElement;
+              const onContextLost = (e) => e.preventDefault();
+              canvas.addEventListener('webglcontextlost', onContextLost);
+              cleanupContextRef.current?.();
+              cleanupContextRef.current = () => canvas.removeEventListener('webglcontextlost', onContextLost);
+            }}
           >
-            <ambientLight intensity={1.1} />
-            <directionalLight position={[4, 6, 5]} intensity={1.8} color="#d8fff7" />
-            <pointLight position={[-4, -2, 3]} intensity={1.1} color="#2dd4bf" />
-            <pointLight position={[3.5, -1.5, 2]} intensity={0.9} color="#818cf8" />
+            <PortalCameraSync isMobile={isMobile} />
+            <ambientLight intensity={1.35} />
+            <directionalLight position={[4, 6, 5]} intensity={1.6} color="#d8fff7" />
 
             <PortalRig
               destinations={displayedDestinations}
@@ -529,6 +643,7 @@ export default function HeroDestinationPortal({ onSelectDestination }) {
               onSelect={handleSelect}
               motionEnabled={motionEnabled}
             />
+            <PortalFirstFrameNotifier onReady={onReady} />
           </Canvas>
         </WebGLErrorBoundary>
       </div>

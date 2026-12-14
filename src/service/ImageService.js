@@ -1,7 +1,7 @@
 const destinationCache = new Map();
 const placeCache = new Map();
 const claimedFilesByCity = new Map();
-const COMMONS_CACHE_PREFIX = 'tripsphere:commons-photo:v4:';
+const COMMONS_CACHE_PREFIX = 'tripsphere:commons-photo:v6:';
 const COMMONS_CACHE_TTL = 7 * 24 * 60 * 60 * 1000;
 const commonsQueue = [];
 let activeCommonsRequests = 0;
@@ -45,6 +45,7 @@ function readPersistentImage(key) {
     if (typeof window === 'undefined' || !window.localStorage) return undefined;
     const stored = JSON.parse(window.localStorage.getItem(`${COMMONS_CACHE_PREFIX}${key}`) || 'null');
     if (!stored || stored.expiresAt < Date.now()) return undefined;
+    if (/(\.svg\b|Ashtamangala)/i.test(stored.image?.url || '')) return undefined;
     return stored.image || null;
   } catch { return undefined; }
 }
@@ -122,7 +123,7 @@ function scoreCandidate(page, place, location, kind = 'attraction', coordinates 
   const titleNormalized = normalize(title);
   const wanted = tokens(corePlaceName(place, kind)).filter((word) => kind !== 'hotel' || !HOTEL_TYPE_WORDS.has(word));
   const locationTokens = destinationTokens(location);
-  if (!info?.thumburl || !license || !wanted.length || REJECT.test(`${title} ${description}`)) return null;
+  if (!info?.thumburl || /\/[^/]*\.svg\b/i.test(info.thumburl) || !license || !wanted.length || REJECT.test(`${title} ${description}`)) return null;
   if (!/^(image\/jpeg|image\/png|image\/webp)$/i.test(info.mime || '')) return null;
   if (Number(info.width || 0) < 480 || Number(info.height || 0) < 300) return null;
   if (!creator && !/public domain|cc0|creative commons zero/i.test(license.name)) return null;
@@ -316,7 +317,7 @@ async function webPlaceImageSearch({ place, location = '', kind = 'attraction', 
   }
   const task = (async () => {
     try {
-      const params = new URLSearchParams({ q: name, city, kind });
+      const params = new URLSearchParams({ q: name, city, kind, v: '2' });
       const response = await fetch(`/api/place-image?${params}`, {
         headers: { Accept: 'application/json' },
         signal: AbortSignal.timeout(7000),
@@ -372,10 +373,31 @@ export async function getDestinationImage(destination = '') {
   const task = (async () => {
     if (!term) return '';
     try {
+      const mwParams = new URLSearchParams({
+        action: 'query',
+        titles: term,
+        redirects: '1',
+        prop: 'pageimages',
+        piprop: 'thumbnail|original',
+        pithumbsize: '1080',
+        format: 'json',
+        origin: '*',
+      });
+      const mwRes = await fetch(`https://en.wikipedia.org/w/api.php?${mwParams}`, {
+        headers: { Accept: 'application/json' },
+        signal: AbortSignal.timeout(6000),
+      });
+      if (mwRes.ok) {
+        const mwData = await mwRes.json();
+        const page = Object.values(mwData?.query?.pages || {})[0];
+        const mwUrl = page?.thumbnail?.source || page?.original?.source || '';
+        if (mwUrl && !/(\.svg\b|\.(ico|gif)(\?|$))/i.test(mwUrl)) return mwUrl;
+      }
       const response = await fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(term.replaceAll(' ', '_'))}`, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(7000) });
       if (!response.ok) return '';
       const data = await response.json();
-      return normalize(data?.title) === normalize(term) ? data?.originalimage?.source || data?.thumbnail?.source || '' : '';
+      const sumUrl = normalize(data?.title) === normalize(term) ? data?.originalimage?.source || data?.thumbnail?.source || '' : '';
+      return sumUrl && !/(\.svg\b|\.(ico|gif)(\?|$))/i.test(sumUrl) ? sumUrl : '';
     } catch { return ''; }
   })();
   destinationCache.set(key, task);

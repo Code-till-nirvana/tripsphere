@@ -6,7 +6,9 @@ import {
   CalendarDays,
   CloudSun,
   Compass,
+  ExternalLink,
   Hospital,
+  Lock,
   MapPin,
   MessageSquare,
   PhoneCall,
@@ -14,13 +16,15 @@ import {
   ShieldAlert,
   ShoppingBag,
   Sparkles,
+  Unlock,
   Utensils,
 } from 'lucide-react';
 import { getDestinationImage } from '@/service/ImageService';
 import { getLiveEvents } from '@/service/TravelApi';
-import { generateWithGemini } from '@/service/AIModel';
 import { buildWeatherPackingList, resolveCountryFacts } from '@/service/TravelGuideData';
+import { answerGuideQuestion, buildDestinationGuideContent, prioritizeGuideEvents } from '@/service/CuratedGuideDetails';
 import { loadLeaflet } from '@/service/LeafletLoader';
+import { setupMapScrollGuard } from '@/service/LeafletInteractionLock';
 import { useLenis } from '@/context/LenisContextValue';
 
 const GUIDE_SECTIONS = [
@@ -31,36 +35,21 @@ const GUIDE_SECTIONS = [
   { id: 'tg-safety', label: 'Rules & Safety', Icon: ShieldAlert },
   { id: 'tg-emergency', label: 'Emergency Numbers', Icon: PhoneCall },
   { id: 'tg-essentials', label: 'Travel Essentials', Icon: CloudSun },
-  { id: 'tg-gems', label: 'Hidden Gems', Icon: Compass },
 ];
 
 const STARTER_QUESTIONS = [
-  'What food should I try here?',
-  'What are the local rules?',
-  'What should I pack?',
-  'Which places should I visit?',
-  'What festivals are happening during my trip?',
+  'What food & street eats should I try?',
+  'Which markets are best & what should I buy?',
+  'What festivals happen during my dates?',
+  'What are the local rules, laws & scams?',
+  'What languages & phrases help here?',
+  'What should I pack for this forecast?',
 ];
 
 function parseGeo(str) {
   if (!str) return null;
   const parts = String(str).split(',').map((s) => Number(s.trim()));
   return Number.isFinite(parts[0]) && Number.isFinite(parts[1]) ? parts : null;
-}
-
-function sanitizeAiGuide(raw) {
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
-  return {
-    intro: typeof raw.intro === 'string' ? raw.intro : '',
-    dishes: Array.isArray(raw.dishes) ? raw.dishes.filter((d) => d && d.name) : [],
-    streetFood: typeof raw.streetFood === 'string' ? raw.streetFood : '',
-    vegetarianNote: typeof raw.vegetarianNote === 'string' ? raw.vegetarianNote : '',
-    phrases: Array.isArray(raw.phrases) ? raw.phrases.filter((p) => p && p.phrase) : [],
-    customs: Array.isArray(raw.customs) ? raw.customs.filter((c) => typeof c === 'string') : [],
-    markets: Array.isArray(raw.markets) ? raw.markets.filter((m) => m && m.name) : [],
-    rules: Array.isArray(raw.rules) ? raw.rules.filter((r) => typeof r === 'string') : [],
-    hiddenGems: Array.isArray(raw.hiddenGems) ? raw.hiddenGems.filter((g) => g && g.name) : [],
-  };
 }
 
 function readBookmarks(tripId) {
@@ -80,27 +69,44 @@ export default function TravelGuide({ trip, weather = [] }) {
   const itinerary = useMemo(() => trip?.tripData?.itinerary || [], [trip?.tripData?.itinerary]);
   const destCoords = selection.location?.location;
 
+  const daysCount = Number(selection.noOfDays) || itinerary.length || 3;
+  const endDate = useMemo(() => {
+    if (selection.endDate) return String(selection.endDate).slice(0, 10);
+    if (!startDate) return '';
+    const d = new Date(`${startDate}T12:00:00`);
+    if (Number.isNaN(d.getTime())) return '';
+    d.setDate(d.getDate() + Math.max(1, daysCount) - 1);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }, [selection.endDate, startDate, daysCount]);
+
   const [heroPhoto, setHeroPhoto] = useState('');
-  const [aiGuide, setAiGuide] = useState(null);
-  const [aiLoading, setAiLoading] = useState(false);
   const [eventsData, setEventsData] = useState([]);
+  const [showAllEvents, setShowAllEvents] = useState(false);
+  const [eventsLoading, setEventsLoading] = useState(false);
   const [activeCategory, setActiveCategory] = useState('tg-food');
   const [mapFilter, setMapFilter] = useState('all');
+  const [mapUnlocked, setMapUnlocked] = useState(false);
   const [bookmarks, setBookmarks] = useState(() => readBookmarks(trip?.id));
   const [chatInput, setChatInput] = useState('');
-  const [chatBusy, setChatBusy] = useState(false);
   const [messages, setMessages] = useState([
     {
       role: 'assistant',
-      text: `Ask anything about ${city} — local cuisine, neighborhood customs, packing for the forecast, or scheduled stops.`,
-      tag: 'Concierge Ready',
+      text: `Welcome to the ${city} Travel Guide. Ask about local dishes, street food, markets, festivals during your dates, cultural etiquette, rules & safety, or packing.`,
+      tag: 'Curated & Trip Guide Ready',
     },
   ]);
 
   const mapContainerRef = useRef(null);
+  const mapWrapRef = useRef(null);
+  const mapGuardRef = useRef(null);
   const { scrollTo } = useLenis();
   const countryFacts = useMemo(() => resolveCountryFacts(destinationLabel), [destinationLabel]);
   const packingList = useMemo(() => buildWeatherPackingList(weather), [weather]);
+  const guide = useMemo(
+    () => buildDestinationGuideContent({ destinationLabel, city, countryFacts, itinerary }),
+    [destinationLabel, city, countryFacts, itinerary],
+  );
+  const prioritizedEvents = useMemo(() => prioritizeGuideEvents(eventsData), [eventsData]);
 
   const jumpToCategory = (id) => {
     setActiveCategory(id);
@@ -116,8 +122,8 @@ export default function TravelGuide({ trip, weather = [] }) {
     setMessages([
       {
         role: 'assistant',
-        text: `Ask anything about ${city} — local cuisine, neighborhood customs, packing for the forecast, or scheduled stops.`,
-        tag: 'Concierge Ready',
+        text: `Welcome to the ${city} Travel Guide. Ask about local dishes, street food, markets, festivals during your dates, cultural etiquette, rules & safety, or packing.`,
+        tag: 'Curated & Trip Guide Ready',
       },
     ]);
   }, [trip?.id, city]);
@@ -133,75 +139,27 @@ export default function TravelGuide({ trip, weather = [] }) {
   useEffect(() => {
     let active = true;
     setHeroPhoto('');
-    setAiGuide(null);
     setEventsData([]);
 
     getDestinationImage(destinationLabel).then((url) => {
       if (active && url) setHeroPhoto(url);
     });
 
-    const daysCount = Number(selection.noOfDays) || itinerary.length || 3;
-    const endDate = (() => {
-      if (!startDate) return '';
-      const d = new Date(`${startDate}T12:00:00`);
-      if (Number.isNaN(d.getTime())) return '';
-      d.setDate(d.getDate() + Math.max(1, daysCount) - 1);
-      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-    })();
-
     if (city) {
-      getLiveEvents({ city, startDate, endDate }).then((res) => {
-        if (active) setEventsData(Array.isArray(res?.events) ? res.events : []);
-      });
+      setEventsLoading(true);
+      getLiveEvents({ city, startDate, endDate })
+        .then((res) => {
+          if (active) setEventsData(Array.isArray(res?.events) ? res.events : []);
+        })
+        .finally(() => {
+          if (active) setEventsLoading(false);
+        });
     }
-
-    setAiLoading(true);
-    fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(city)}`)
-      .then((r) => (r.ok ? r.json() : null))
-      .then((wiki) => {
-        if (active && wiki?.extract) {
-          setAiGuide((prev) => ({
-            intro: prev?.intro || wiki.extract.split('. ').slice(0, 2).join('. ') + '.',
-            dishes: prev?.dishes || [],
-            streetFood: prev?.streetFood || '',
-            vegetarianNote: prev?.vegetarianNote || '',
-            phrases: prev?.phrases || [],
-            customs: prev?.customs || [],
-            markets: prev?.markets || [],
-            rules: prev?.rules || [],
-            hiddenGems: prev?.hiddenGems || [],
-          }));
-        }
-      })
-      .catch(() => {});
-
-    const guidePrompt = `Write an editorial travel guide JSON for ${destinationLabel} (travel starting ${startDate || 'soon'}). Return JSON only with keys:
-{
-  "intro": "2 vivid editorial sentences about the city's character",
-  "dishes": [{"name": "...", "note": "..."}],
-  "streetFood": "...",
-  "vegetarianNote": "...",
-  "phrases": [{"phrase": "...", "meaning": "..."}],
-  "customs": ["..."],
-  "markets": [{"name": "...", "specialty": "..."}],
-  "rules": ["..."],
-  "hiddenGems": [{"name": "...", "why": "..."}]
-}
-Keep everything concise, factual, and culturally accurate. Never invent phone numbers.`;
-
-    generateWithGemini(guidePrompt)
-      .then((res) => {
-        const clean = sanitizeAiGuide(res);
-        if (active && clean) setAiGuide(clean);
-      })
-      .finally(() => {
-        if (active) setAiLoading(false);
-      });
 
     return () => {
       active = false;
     };
-  }, [destinationLabel, city, startDate, selection.noOfDays, itinerary.length]);
+  }, [destinationLabel, city, startDate, endDate]);
 
   const mapPins = useMemo(() => {
     const pins = [];
@@ -233,7 +191,8 @@ Keep everything concise, factual, and culturally accurate. Never invent phone nu
 
   useEffect(() => {
     const el = mapContainerRef.current;
-    if (!el || !mapPins.length) return undefined;
+    const wrap = mapWrapRef.current;
+    if (!el || !wrap || !mapPins.length) return undefined;
     const filtered = mapFilter === 'all' ? mapPins : mapPins.filter((p) => p.category === mapFilter);
     const pointsToDraw = filtered.length ? filtered : mapPins;
 
@@ -243,7 +202,13 @@ Keep everything concise, factual, and culturally accurate. Never invent phone nu
       .then((L) => {
         if (!active || !mapContainerRef.current) return;
         const center = [pointsToDraw[0].lat, pointsToDraw[0].lng];
-        map = L.map(el, { scrollWheelZoom: false, attributionControl: true }).setView(center, 12);
+        map = L.map(el, {
+          scrollWheelZoom: false,
+          dragging: false,
+          touchZoom: false,
+          doubleClickZoom: false,
+          attributionControl: true,
+        }).setView(center, 12);
         L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
           maxZoom: 18,
           attribution: '© OpenStreetMap contributors',
@@ -257,18 +222,25 @@ Keep everything concise, factual, and culturally accurate. Never invent phone nu
             fillOpacity: 1,
           })
             .addTo(map)
-            .bindPopup(p.label)
+            .bindPopup(p.label),
         );
         if (markers.length > 1) {
           const group = L.featureGroup(markers);
           map.fitBounds(group.getBounds(), { padding: [28, 28] });
         }
+        mapGuardRef.current = setupMapScrollGuard(L, map, wrap, {
+          onLockChange: (unlocked) => {
+            if (active) setMapUnlocked(unlocked);
+          },
+        });
         window.setTimeout(() => map?.invalidateSize(), 0);
       })
       .catch(() => {});
 
     return () => {
       active = false;
+      mapGuardRef.current?.cleanup?.();
+      mapGuardRef.current = null;
       map?.remove();
     };
   }, [mapPins, mapFilter]);
@@ -277,52 +249,31 @@ Keep everything concise, factual, and culturally accurate. Never invent phone nu
     setBookmarks((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
   };
 
-  const askAssistant = async (questionText) => {
+  const askAssistant = (questionText) => {
     const q = String(questionText || chatInput).trim();
-    if (!q || chatBusy) return;
+    if (!q) return;
     setChatInput('');
-    setMessages((prev) => [...prev, { role: 'user', text: q }]);
-    setChatBusy(true);
-
-    const stopNames = itinerary
-      .flatMap((d) => (d.plan || []).map((p) => p.place))
-      .filter(Boolean)
-      .slice(0, 8);
-    const contextSummary = `Destination: ${destinationLabel}. Start date: ${startDate || 'unspecified'}. Planned stops: ${stopNames.join(', ') || 'none'}. Weather packing: ${packingList.join('; ')}. Events found: ${eventsData.slice(0, 4).map((e) => `${e.name} (${e.date})`).join(', ') || 'none returned'}. Emergency police/ambulance: ${countryFacts ? `${countryFacts.police} / ${countryFacts.ambulance}` : 'verify locally'}.`;
-
-    const aiReply = await generateWithGemini(
-      `Answer as a concise luxury travel guide for ${destinationLabel}. Context: ${contextSummary}. User question: "${q}". Return JSON only: {"answer": "..."}. Never invent unverified emergency numbers or ticket prices.`
-    ).catch(() => null);
-
-    let answerText = aiReply?.answer;
-    let sourceTag = 'AI Travel Guide Suggestion';
-
-    if (!answerText) {
-      sourceTag = 'Grounded Trip Context';
-      const lower = q.toLowerCase();
-      if (/pack|cloth|weather/.test(lower)) {
-        answerText = `Based on your ${city} forecast: ${packingList.join(' · ')}.`;
-      } else if (/rule|law|safe|emergen|hospital|police/.test(lower)) {
-        answerText = countryFacts
-          ? `Verified official emergency lines for ${countryFacts.countryName}: Police ${countryFacts.police}, Ambulance ${countryFacts.ambulance}, Fire ${countryFacts.fire}${countryFacts.touristHelpline ? `, Tourist helpline ${countryFacts.touristHelpline}` : ''}. Always confirm venue-specific dress/photo rules on-site.`
-          : `Always carry digital ID copies, verify local dress and photography signage at heritage or religious sites in ${city}, and confirm local emergency numbers upon arrival.`;
-      } else if (/festival|event|happening/.test(lower)) {
-        answerText = eventsData.length
-          ? `Verified happenings during your dates: ${eventsData.slice(0, 4).map((e) => `${e.name} (${e.date})`).join('; ')}.`
-          : `No live ticketed festival dates were returned for your exact ${startDate || 'selected'} window — check local municipal calendars on arrival.`;
-      } else if (/place|visit|itinerary|stop/.test(lower)) {
-        answerText = stopNames.length
-          ? `Your active ${city} itinerary highlights: ${stopNames.join(', ')}. Open Route View above to optimize travel hops.`
-          : `Explore ${city}'s historic core, neighborhood cafes, and parks in the Explore section above.`;
-      } else {
-        answerText = aiGuide?.dishes?.length
-          ? `For ${city}, look out for ${(aiGuide.dishes || []).map((d) => d.name).join(', ')}${aiGuide.vegetarianNote ? ` (${aiGuide.vegetarianNote})` : ''}. Check Explore → Food above for mapped local restaurants.`
-          : `Browse Explore → Food & Restaurants and Explore → Cafes above for mapped local eateries, regional kitchens, and tea/coffee spots around ${city}.`;
-      }
-    }
-
-    setMessages((prev) => [...prev, { role: 'assistant', text: answerText, tag: sourceTag }]);
-    setChatBusy(false);
+    const answerText = answerGuideQuestion({
+      question: q,
+      city,
+      destinationLabel,
+      startDate,
+      endDate,
+      guide,
+      eventsData,
+      countryFacts,
+      packingList,
+      itinerary,
+    });
+    setMessages((prev) => [
+      ...prev,
+      { role: 'user', text: q },
+      {
+        role: 'assistant',
+        text: answerText,
+        tag: guide.isCuratedCity ? `Curated ${city} Guide · Trip Data` : 'Trip Context Guide Assistant',
+      },
+    ]);
   };
 
   return (
@@ -332,10 +283,10 @@ Keep everything concise, factual, and culturally accurate. Never invent phone nu
           <div className="section-kicker">
             <BookOpen size={14} aria-hidden="true" /> FIRST-TIME VISITOR HANDBOOK
           </div>
-          <h2 id="ts-guide-heading">{city} Travel Guide &amp; Local Concierge</h2>
+          <h2 id="ts-guide-heading">{city} Travel Guide &amp; Local Assistant</h2>
           <span>
-            Practical first-timer essentials: arrival logistics, regional dining, local customs,
-            verified emergency dispatch numbers, and interactive district help.
+            Structured traveller handbook: authentic local cuisine, verified dated festivals, cultural
+            etiquette, specific shopping bazaars, laws vs safety customs, and offline assistant.
           </span>
         </div>
       </div>
@@ -348,14 +299,11 @@ Keep everything concise, factual, and culturally accurate. Never invent phone nu
             <BookOpen size={14} aria-hidden="true" /> DESTINATION BRIEFING
           </div>
           <h3>First-Time Guide to {city}</h3>
-          <p className="ts-guide-subtitle">
-            {aiGuide?.intro ||
-              `Cultural etiquette, regional cuisine, verified safety contacts, weather packing, and interactive district notes curated for your ${city} stay.`}
-          </p>
+          <p className="ts-guide-subtitle">{guide.intro}</p>
           <div className="ts-guide-hero-meta">
             {startDate && (
               <span>
-                <CalendarDays size={14} aria-hidden="true" /> Starting {startDate}
+                <CalendarDays size={14} aria-hidden="true" /> {startDate}{endDate && endDate !== startDate ? ` → ${endDate}` : ''}
               </span>
             )}
             {weather[0] && (
@@ -370,7 +318,7 @@ Keep everything concise, factual, and culturally accurate. Never invent phone nu
             )}
             <span className="ts-ai-attribution">
               <Sparkles size={13} aria-hidden="true" />{' '}
-              {aiLoading ? 'Preparing concierge notes…' : 'Live & curated destination concierge'}
+              {guide.isCuratedCity ? 'Verified Curated City Handbook · No API key needed' : 'Trip-Grounded Guide · No API key needed'}
             </span>
           </div>
         </div>
@@ -397,7 +345,7 @@ Keep everything concise, factual, and culturally accurate. Never invent phone nu
               <Utensils size={18} aria-hidden="true" />
               <div>
                 <h3>Food &amp; Local Cuisine</h3>
-                <small>Regional specialties, street eats &amp; vegetarian notes</small>
+                <small>Famous dishes, street foods, sweets, local drinks &amp; where to try them</small>
               </div>
               <button
                 type="button"
@@ -412,26 +360,74 @@ Keep everything concise, factual, and culturally accurate. Never invent phone nu
               </button>
             </summary>
             <div className="ts-guide-body">
-              {aiGuide?.dishes?.length ? (
-                <div className="ts-guide-pills-grid">
-                  {aiGuide.dishes.map((d) => (
-                    <div className="ts-guide-subcard" key={d.name}>
-                      <b>{d.name}</b>
-                      <p>{d.note}</p>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <p>
-                  Explore regional specialties near {city} inside <b>Explore → Food</b> and{' '}
-                  <b>Explore → Cafes</b> above, mapped directly from live venue listings.
-                </p>
+              <h4 className="ts-guide-subheading">Famous Local Dishes</h4>
+              <div className="ts-guide-pills-grid">
+                {guide.food.famousDishes.map((d) => (
+                  <div className="ts-guide-subcard" key={d.name}>
+                    <b>{d.name}</b>
+                    <p>{d.note}</p>
+                  </div>
+                ))}
+              </div>
+
+              {guide.food.streetFood?.length > 0 && (
+                <>
+                  <h4 className="ts-guide-subheading">Popular Street Food</h4>
+                  <ul className="ts-guide-list">
+                    {guide.food.streetFood.map((item) => (
+                      <li key={item.name}><strong>{item.name}:</strong> {item.note}</li>
+                    ))}
+                  </ul>
+                </>
               )}
-              {aiGuide?.streetFood && <p><strong>Street food:</strong> {aiGuide.streetFood}</p>}
-              {aiGuide?.vegetarianNote && <p><strong>Vegetarian options:</strong> {aiGuide.vegetarianNote}</p>}
-              <span className="ts-source-note">
-                {aiGuide ? 'AI-generated culinary overview · confirm hours locally' : 'Venue locations sourced via Explore map'}
-              </span>
+
+              {guide.food.regionalSpecialties?.length > 0 && (
+                <>
+                  <h4 className="ts-guide-subheading">Regional Specialties</h4>
+                  <ul className="ts-guide-list">
+                    {guide.food.regionalSpecialties.map((item) => (
+                      <li key={item}>{item}</li>
+                    ))}
+                  </ul>
+                </>
+              )}
+
+              {guide.food.sweetsAndSnacks?.length > 0 && (
+                <>
+                  <h4 className="ts-guide-subheading">Traditional Sweets &amp; Snacks</h4>
+                  <ul className="ts-guide-list">
+                    {guide.food.sweetsAndSnacks.map((item) => (
+                      <li key={item.name}><strong>{item.name}:</strong> {item.note}</li>
+                    ))}
+                  </ul>
+                </>
+              )}
+
+              {guide.food.drinks?.length > 0 && (
+                <>
+                  <h4 className="ts-guide-subheading">Local Drinks</h4>
+                  <ul className="ts-guide-list">
+                    {guide.food.drinks.map((drink) => (
+                      <li key={drink}>{drink}</li>
+                    ))}
+                  </ul>
+                </>
+              )}
+
+              {guide.food.verifiedPlaces?.length > 0 && (
+                <>
+                  <h4 className="ts-guide-subheading">Recommended Places &amp; Food Markets</h4>
+                  <div className="ts-guide-pills-grid">
+                    {guide.food.verifiedPlaces.map((spot) => (
+                      <div className="ts-guide-subcard" key={spot.place}>
+                        <b>{spot.place}</b>
+                        <small className="ts-guide-submeta">{spot.area}</small>
+                        <p>{spot.tryFor}</p>
+                      </div>
+                    ))}
+                  </div>
+                </>
+              )}
             </div>
           </details>
 
@@ -440,7 +436,10 @@ Keep everything concise, factual, and culturally accurate. Never invent phone nu
               <CalendarDays size={18} aria-hidden="true" />
               <div>
                 <h3>Festivals &amp; Events</h3>
-                <small>Verified public holidays &amp; cultural happenings for your dates</small>
+                <small>
+                  Verified dates, fairs &amp; national/regional observances ({startDate || 'trip start'}
+                  {endDate && endDate !== startDate ? ` – ${endDate}` : ''})
+                </small>
               </div>
               <button
                 type="button"
@@ -455,17 +454,44 @@ Keep everything concise, factual, and culturally accurate. Never invent phone nu
               </button>
             </summary>
             <div className="ts-guide-body">
-              {eventsData.length ? (
-                <ul className="ts-guide-list">
-                  {eventsData.slice(0, 6).map((ev) => (
-                    <li key={ev.id}>
-                      <b>{ev.name}</b> — <span>{ev.date}{ev.time ? ` · ${ev.time}` : ''} ({ev.source})</span>
-                    </li>
+              {eventsLoading ? (
+                <p>Checking verified 2026–2027 festival calendars and live event listings for your dates…</p>
+              ) : prioritizedEvents.length ? (
+                <div className="ts-guide-events-stack">
+                  {(showAllEvents ? prioritizedEvents : prioritizedEvents.slice(0, 8)).map((ev) => (
+                    <article className="ts-guide-event-card" key={ev.id}>
+                      <div className="ts-guide-event-head">
+                        <b>{ev.name}</b>
+                        <span className="ts-guide-event-pill">{ev.duration || `${ev.date}${ev.time ? ` · ${ev.time}` : ''}`}</span>
+                      </div>
+                      {ev.venue && <small className="ts-guide-submeta"><MapPin size={12} aria-hidden="true" /> {ev.venue}</small>}
+                      {ev.description && <p>{ev.description}</p>}
+                      {ev.whyVisit && <p><strong>Why visit:</strong> {ev.whyVisit}</p>}
+                      <div className="ts-guide-event-foot">
+                        <span>Source: {ev.source}</span>
+                        {ev.url && (
+                          <a href={ev.url} target="_blank" rel="noopener noreferrer">
+                            Verify event source <ExternalLink size={12} aria-hidden="true" />
+                          </a>
+                        )}
+                      </div>
+                    </article>
                   ))}
-                </ul>
+                  {prioritizedEvents.length > 8 && (
+                    <button
+                      type="button"
+                      className="ts-pill-action"
+                      onClick={() => setShowAllEvents((prev) => !prev)}
+                    >
+                      {showAllEvents
+                        ? 'Show top 8 highlights'
+                        : `Show all ${prioritizedEvents.length} verified events & expos`}
+                    </button>
+                  )}
+                </div>
               ) : (
                 <p>
-                  No verified ticketed events or national observances overlapped your exact {startDate || 'trip'} window in {city}. Check the Live Events section above to run a manual search.
+                  No verified festivals, public holidays, or ticketed listings were confirmed between {startDate || 'your start date'} and {endDate || 'trip end'} in {city}. TripSphere only lists events with confirmed dates from official calendars or active ticketed providers.
                 </p>
               )}
             </div>
@@ -475,8 +501,8 @@ Keep everything concise, factual, and culturally accurate. Never invent phone nu
             <summary>
               <BookOpen size={18} aria-hidden="true" />
               <div>
-                <h3>Culture, Language &amp; Traditions</h3>
-                <small>Local phrases, customs, dress &amp; heritage manners</small>
+                <h3>Culture, Traditions &amp; Language</h3>
+                <small>Spoken languages, phrases, greetings, religious dress &amp; dining etiquette</small>
               </div>
               <button
                 type="button"
@@ -491,37 +517,67 @@ Keep everything concise, factual, and culturally accurate. Never invent phone nu
               </button>
             </summary>
             <div className="ts-guide-body">
-              {countryFacts && (
-                <p><strong>Primary spoken languages:</strong> {countryFacts.language}</p>
+              <h4 className="ts-guide-subheading">Common Languages</h4>
+              <ul className="ts-guide-list">
+                {guide.culture.languages.map((lang) => (
+                  <li key={lang}>{lang}</li>
+                ))}
+              </ul>
+
+              {guide.culture.phrases?.length > 0 && (
+                <>
+                  <h4 className="ts-guide-subheading">Useful Everyday Phrases</h4>
+                  <div className="ts-guide-pills-grid">
+                    {guide.culture.phrases.map((p) => (
+                      <div className="ts-guide-subcard" key={p.phrase}>
+                        <b>{p.phrase}</b>
+                        {p.pronunciation && <small className="ts-guide-submeta">{p.pronunciation}</small>}
+                        <p>{p.meaning}</p>
+                      </div>
+                    ))}
+                  </div>
+                </>
               )}
-              {aiGuide?.phrases?.length ? (
-                <div className="ts-guide-pills-grid">
-                  {aiGuide.phrases.map((p) => (
-                    <div className="ts-guide-subcard" key={p.phrase}>
-                      <b>{p.phrase}</b>
-                      <p>{p.meaning}</p>
-                    </div>
-                  ))}
-                </div>
-              ) : null}
-              {aiGuide?.customs?.length ? (
-                <ul className="ts-guide-list">
-                  {aiGuide.customs.map((c, i) => <li key={i}>{c}</li>)}
-                </ul>
-              ) : (
-                <p>
-                  Respect quiet zones inside shrines, temples, and residential quarters, remove footwear where posted, and carry modest shoulder coverage for religious interiors.
-                </p>
-              )}
+
+              <h4 className="ts-guide-subheading">Traditions &amp; Local Customs</h4>
+              <ul className="ts-guide-list">
+                {guide.culture.traditionsAndCustoms.map((item) => (
+                  <li key={item}>{item}</li>
+                ))}
+              </ul>
+
+              <h4 className="ts-guide-subheading">Greetings &amp; Social Manners</h4>
+              <ul className="ts-guide-list">
+                {guide.culture.greetingsAndManners.map((item) => (
+                  <li key={item}>{item}</li>
+                ))}
+              </ul>
+
+              <h4 className="ts-guide-subheading">Dress Expectations at Religious Sites</h4>
+              <ul className="ts-guide-list">
+                {guide.culture.dressExpectations.map((item) => (
+                  <li key={item}>{item}</li>
+                ))}
+              </ul>
+
+              <h4 className="ts-guide-subheading">Dining Etiquette &amp; Before Arriving</h4>
+              <ul className="ts-guide-list">
+                {guide.culture.diningEtiquette.map((item) => (
+                  <li key={item}>{item}</li>
+                ))}
+                {guide.culture.preArrivalTips.map((item) => (
+                  <li key={item}>{item}</li>
+                ))}
+              </ul>
             </div>
           </details>
 
-          <details id="tg-shopping" className="ts-guide-card">
+          <details id="tg-shopping" className="ts-guide-card" open>
             <summary>
               <ShoppingBag size={18} aria-hidden="true" />
               <div>
                 <h3>Shopping &amp; Local Markets</h3>
-                <small>Markets, regional crafts &amp; souvenirs</small>
+                <small>Verified bazaars, exact locations, specialties &amp; practical buying tips</small>
               </div>
               <button
                 type="button"
@@ -536,29 +592,29 @@ Keep everything concise, factual, and culturally accurate. Never invent phone nu
               </button>
             </summary>
             <div className="ts-guide-body">
-              {aiGuide?.markets?.length ? (
-                <div className="ts-guide-pills-grid">
-                  {aiGuide.markets.map((m) => (
-                    <div className="ts-guide-subcard" key={m.name}>
+              <div className="ts-guide-events-stack">
+                {guide.markets.map((m) => (
+                  <article className="ts-guide-event-card" key={m.name}>
+                    <div className="ts-guide-event-head">
                       <b>{m.name}</b>
-                      <p>{m.specialty}</p>
+                      <span className="ts-guide-event-pill">{m.location}</span>
                     </div>
-                  ))}
-                </div>
-              ) : (
-                <p>
-                  Use <b>Explore → Shopping</b> above for nearby verified bazaars and shopping streets in {city}. Carry small denominations for neighborhood artisan stalls.
-                </p>
-              )}
+                    <p><strong>Famous for:</strong> {m.famousFor}</p>
+                    <p><strong>What to buy:</strong> {m.whatToBuy}</p>
+                    <p><strong>Best to look for:</strong> {m.bestLookFor}</p>
+                    <p><strong>Practical advice:</strong> {m.advice}</p>
+                  </article>
+                ))}
+              </div>
             </div>
           </details>
 
-          <details id="tg-safety" className="ts-guide-card">
+          <details id="tg-safety" className="ts-guide-card" open>
             <summary>
               <ShieldAlert size={18} aria-hidden="true" />
               <div>
-                <h3>Local Rules &amp; Safety</h3>
-                <small>Photography signage, dress codes &amp; legal precautions</small>
+                <h3>Rules, Laws &amp; Safety</h3>
+                <small>Official regulations clearly separated from local customs &amp; scam precautions</small>
               </div>
               <button
                 type="button"
@@ -573,18 +629,32 @@ Keep everything concise, factual, and culturally accurate. Never invent phone nu
               </button>
             </summary>
             <div className="ts-guide-body">
-              {aiGuide?.rules?.length ? (
-                <ul className="ts-guide-list">
-                  {aiGuide.rules.map((r, i) => <li key={i}>{r}</li>)}
-                </ul>
-              ) : (
-                <ul className="ts-guide-list">
-                  <li>Obey on-site no-flash and restricted photography notices at museums and active places of worship.</li>
-                  <li>Verify local drone, transit-card, and customs restrictions through official government portals before departure.</li>
-                  <li>Keep offline copies of passport, hotel confirmation, and insurance in TripSphere Offline PDF.</li>
-                </ul>
-              )}
-              <span className="ts-source-note">Always verify local statutes and restricted-zone rules with official notices.</span>
+              <h4 className="ts-guide-subheading">Official Laws &amp; Enforced Regulations</h4>
+              <ul className="ts-guide-list">
+                {guide.safety.officialLaws.map((r) => <li key={r}>{r}</li>)}
+              </ul>
+
+              <h4 className="ts-guide-subheading">Religious &amp; Monument Site Rules</h4>
+              <ul className="ts-guide-list">
+                {guide.safety.siteRules.map((r) => <li key={r}>{r}</li>)}
+              </ul>
+
+              <h4 className="ts-guide-subheading">Safety Precautions &amp; Scam Awareness</h4>
+              <ul className="ts-guide-list">
+                {guide.safety.safetyPrecautions.map((r) => <li key={r}>{r}</li>)}
+              </ul>
+
+              <h4 className="ts-guide-subheading">What to Carry</h4>
+              <ul className="ts-guide-list">
+                {guide.safety.carryItems.map((r) => <li key={r}>{r}</li>)}
+              </ul>
+
+              <h4 className="ts-guide-subheading">What to Avoid</h4>
+              <ul className="ts-guide-list">
+                {guide.safety.avoid.map((r) => <li key={r}>{r}</li>)}
+              </ul>
+
+              <span className="ts-source-note">Official statutes apply as enforced locally; always obey posted signage at monuments and transit hubs.</span>
             </div>
           </details>
 
@@ -637,7 +707,7 @@ Keep everything concise, factual, and culturally accurate. Never invent phone nu
               <CloudSun size={18} aria-hidden="true" />
               <div>
                 <h3>First-Time Arrival &amp; Travel Essentials</h3>
-                <small>Airport transit, SIM/eSIM, currency, power &amp; forecast packing</small>
+                <small>Transit card, SIM/eSIM, currency, power &amp; forecast packing</small>
               </div>
               <button
                 type="button"
@@ -653,53 +723,16 @@ Keep everything concise, factual, and culturally accurate. Never invent phone nu
             </summary>
             <div className="ts-guide-body">
               <ul className="ts-guide-list">
-                <li><b>Arrival &amp; Transit Card:</b> Pick up a reloadable metro/transit smartcard or prebook official airport express transfer inside the arrivals hall before boarding ride-hails.</li>
-                <li><b>SIM &amp; Connectivity:</b> Activate a regional eSIM or airport counter data SIM on landing so offline maps, rail timetables, and emergency dialing stay active.</li>
+                <li><b>Arrival &amp; Transit Card:</b> Pick up a reloadable metro/transit smartcard or use official counter taxis rather than unmetered solicitors outside arrivals.</li>
+                <li><b>SIM &amp; Connectivity:</b> Ensure active local mobile data/UPI or offline maps downloaded before leaving the airport or railway station.</li>
                 {packingList.map((item, i) => <li key={i}>{item}</li>)}
                 {countryFacts && (
                   <>
-                    <li><b>Currency &amp; Payments:</b> {countryFacts.currency} — notify your bank for international cards and carry modest cash for small stalls and transit kiosks.</li>
+                    <li><b>Currency &amp; Payments:</b> {countryFacts.currency} — carry modest small bills alongside digital payments for market stalls and entry gates.</li>
                     <li><b>Power &amp; Plugs:</b> {countryFacts.plug} — pack a universal surge-protected adapter if travelling internationally.</li>
                   </>
                 )}
               </ul>
-            </div>
-          </details>
-
-          <details id="tg-gems" className="ts-guide-card">
-            <summary>
-              <Compass size={18} aria-hidden="true" />
-              <div>
-                <h3>Hidden Gems &amp; Experiences</h3>
-                <small>Quiet viewpoints, local walks &amp; golden-hour stops</small>
-              </div>
-              <button
-                type="button"
-                className={`ts-bookmark-btn${bookmarks.includes('tg-gems') ? ' saved' : ''}`}
-                aria-label="Bookmark Hidden Gems"
-                onClick={(e) => {
-                  e.preventDefault();
-                  toggleBookmark('tg-gems');
-                }}
-              >
-                <Bookmark size={15} fill={bookmarks.includes('tg-gems') ? 'currentColor' : 'none'} />
-              </button>
-            </summary>
-            <div className="ts-guide-body">
-              {aiGuide?.hiddenGems?.length ? (
-                <div className="ts-guide-pills-grid">
-                  {aiGuide.hiddenGems.map((g) => (
-                    <div className="ts-guide-subcard" key={g.name}>
-                      <b>{g.name}</b>
-                      <p>{g.why}</p>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <p>
-                  Pair early morning walks around residential historic quarters with local parks in <b>Explore → Parks</b> for unhurried views away from peak crowds.
-                </p>
-              )}
             </div>
           </details>
         </div>
@@ -726,7 +759,29 @@ Keep everything concise, factual, and culturally accurate. Never invent phone nu
               </div>
             </div>
             {mapPins.length ? (
-              <div ref={mapContainerRef} className="ts-guide-leaflet" />
+              <div ref={mapWrapRef} className="ts-map-guard-wrap">
+                <div ref={mapContainerRef} className="ts-guide-leaflet" />
+                {!mapUnlocked ? (
+                  <button
+                    type="button"
+                    className="ts-map-lock-shield"
+                    onClick={() => mapGuardRef.current?.unlock?.()}
+                    aria-label="Unlock district map to zoom and pan"
+                  >
+                    <span className="ts-map-lock-badge">
+                      <Unlock size={12} aria-hidden="true" /> Click map to zoom &amp; drag
+                    </span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className="ts-map-unlock-bar"
+                    onClick={() => mapGuardRef.current?.lock?.()}
+                  >
+                    <Lock size={12} aria-hidden="true" /> Lock map to scroll page
+                  </button>
+                )}
+              </div>
             ) : (
               <div className="ts-guide-map-empty">
                 <MapPin size={18} aria-hidden="true" />
@@ -739,8 +794,8 @@ Keep everything concise, factual, and culturally accurate. Never invent phone nu
             <div className="ts-guide-chat-head">
               <MessageSquare size={17} aria-hidden="true" />
               <div>
-                <h4>Ask {city} Guide</h4>
-                <small>Grounded in itinerary, forecast &amp; verified facts</small>
+                <h4>{city} Destination Assistant</h4>
+                <small>Curated guide data · live events &amp; itinerary (no API key required)</small>
               </div>
             </div>
 
@@ -759,7 +814,6 @@ Keep everything concise, factual, and culturally accurate. Never invent phone nu
                   <p>{m.text}</p>
                 </div>
               ))}
-              {chatBusy && <div className="ts-guide-msg is-assistant"><p>Checking destination notes…</p></div>}
             </div>
 
             <form
@@ -773,10 +827,10 @@ Keep everything concise, factual, and culturally accurate. Never invent phone nu
                 type="text"
                 value={chatInput}
                 onChange={(e) => setChatInput(e.target.value)}
-                placeholder={`Ask anything about ${city}…`}
-                aria-label={`Ask travel guide question about ${city}`}
+                placeholder={`Ask about ${city} food, markets, festivals, rules…`}
+                aria-label={`Ask destination guide question about ${city}`}
               />
-              <button type="submit" disabled={chatBusy || !chatInput.trim()} aria-label="Send question">
+              <button type="submit" disabled={!chatInput.trim()} aria-label="Send question">
                 <Send size={15} aria-hidden="true" />
               </button>
             </form>

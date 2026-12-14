@@ -1,8 +1,9 @@
 /* eslint-disable react/prop-types */
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Compass, Map, Navigation } from 'lucide-react';
+import { Compass, Lock, Map, Navigation, Unlock } from 'lucide-react';
 import { loadLeaflet } from '@/service/LeafletLoader';
+import { setupMapScrollGuard } from '@/service/LeafletInteractionLock';
 import { getRouteTelemetry } from './tripCommandUtils';
 
 const parseCoord = (v) => (v != null && v !== '' && Number.isFinite(Number(v)) ? Number(v) : NaN);
@@ -15,8 +16,11 @@ const popupTextNode = (prefix, text) => {
 
 export default function TripRouteMapCard({ trip }) {
   const mapHostRef = useRef(null);
+  const mapWrapRef = useRef(null);
+  const mapGuardRef = useRef(null);
   const mapInstanceRef = useRef(null);
   const [mapReady, setMapReady] = useState(false);
+  const [mapUnlocked, setMapUnlocked] = useState(false);
 
   const route = getRouteTelemetry(trip);
   const originLat = parseCoord(route.originCoords?.lat);
@@ -47,6 +51,10 @@ export default function TripRouteMapCard({ trip }) {
           zoom: 5,
           zoomControl: true,
           attributionControl: false,
+          scrollWheelZoom: false,
+          dragging: false,
+          touchZoom: false,
+          doubleClickZoom: false,
         });
         mapInstanceRef.current = map;
 
@@ -103,6 +111,13 @@ export default function TripRouteMapCard({ trip }) {
           map.setView(center, 9);
         }
 
+        mapGuardRef.current = mapWrapRef.current
+          ? setupMapScrollGuard(L, map, mapWrapRef.current, {
+              onLockChange: (unlocked) => {
+                if (!cancelled) setMapUnlocked(unlocked);
+              },
+            })
+          : null;
         setMapReady(true);
       })
       .catch(() => {
@@ -111,6 +126,8 @@ export default function TripRouteMapCard({ trip }) {
 
     return () => {
       cancelled = true;
+      mapGuardRef.current?.cleanup?.();
+      mapGuardRef.current = null;
       if (mapInstanceRef.current) {
         mapInstanceRef.current.remove();
         mapInstanceRef.current = null;
@@ -132,8 +149,29 @@ export default function TripRouteMapCard({ trip }) {
         )}
       </div>
 
-      <div className="ts-route-map-canvas-wrap">
+      <div ref={mapWrapRef} className="ts-route-map-canvas-wrap ts-map-guard-wrap">
         <div ref={mapHostRef} className="ts-route-map-canvas" />
+        {mapReady &&
+          (!mapUnlocked ? (
+            <button
+              type="button"
+              className="ts-map-lock-shield"
+              onClick={() => mapGuardRef.current?.unlock?.()}
+              aria-label="Unlock route corridor map to zoom and drag"
+            >
+              <span className="ts-map-lock-badge">
+                <Unlock size={12} aria-hidden="true" /> Click map to zoom &amp; drag
+              </span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="ts-map-unlock-bar"
+              onClick={() => mapGuardRef.current?.lock?.()}
+            >
+              <Lock size={12} aria-hidden="true" /> Lock map · Return to page scroll
+            </button>
+          ))}
         {!mapReady && (
           <div className="ts-route-map-fallback">
             <Compass size={26} />

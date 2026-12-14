@@ -1,5 +1,6 @@
 /* eslint-disable react/prop-types */
-import { useEffect, useState } from 'react';
+import '@/styles/home-below-fold.css';
+import { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import { ArrowUpRight, ChevronLeft, ChevronRight, Clock, Compass } from 'lucide-react';
 import { useTheme } from '@/context/ThemeContext';
@@ -99,7 +100,7 @@ const CURATED_ROUTES = [
     duration: '5–8 days',
     highlight: 'Glaciers & Road',
     image:
-      'https://images.unsplash.com/photo-1504829857797-ddff29c27927?auto=format&fit=crop&w=1000&q=80',
+      'https://images.unsplash.com/photo-1504829857797-ddff29c27927?auto=format&fit=crop&fm=webp&w=640&q=75',
   },
   {
     city: 'Leh',
@@ -111,7 +112,7 @@ const CURATED_ROUTES = [
     duration: '6–8 days',
     highlight: 'Himalayan Passes',
     image:
-      'https://images.unsplash.com/photo-1581793745862-99fde7fa73d2?auto=format&fit=crop&w=1000&q=80',
+      'https://images.unsplash.com/photo-1581793745862-99fde7fa73d2?auto=format&fit=crop&fm=webp&w=640&q=75',
   },
   {
     city: 'Banff',
@@ -123,7 +124,7 @@ const CURATED_ROUTES = [
     duration: '5–7 days',
     highlight: 'Peaks & Trails',
     image:
-      'https://images.unsplash.com/photo-1503614472-8c93d56e92ce?auto=format&fit=crop&w=1000&q=80',
+      'https://images.unsplash.com/photo-1503614472-8c93d56e92ce?auto=format&fit=crop&fm=webp&w=640&q=75',
   },
 ];
 
@@ -136,16 +137,32 @@ function circularOffset(index, active, total) {
 
 export default function AnimatedDestinationSlider({ onSelect }) {
   const { motionEnabled } = useTheme();
+  const sectionRef = useRef(null);
   const [active, setActive] = useState(0);
   const [paused, setPaused] = useState(false);
+  const [inView, setInView] = useState(false);
 
   useEffect(() => {
-    if (!motionEnabled || paused) return undefined;
+    const el = sectionRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') {
+      setInView(true);
+      return undefined;
+    }
+    const obs = new IntersectionObserver(
+      ([entry]) => setInView(entry.isIntersecting),
+      { rootMargin: '120px' },
+    );
+    obs.observe(el);
+    return () => obs.disconnect();
+  }, []);
+
+  useEffect(() => {
+    if (!motionEnabled || paused || !inView) return undefined;
     const id = window.setInterval(() => {
       setActive((prev) => (prev + 1) % CURATED_ROUTES.length);
     }, 3600);
     return () => window.clearInterval(id);
-  }, [motionEnabled, paused]);
+  }, [motionEnabled, paused, inView]);
 
   const step = (delta) => {
     setActive((prev) => (prev + delta + CURATED_ROUTES.length) % CURATED_ROUTES.length);
@@ -153,6 +170,7 @@ export default function AnimatedDestinationSlider({ onSelect }) {
 
   return (
     <section
+      ref={sectionRef}
       className="ts-destinations-section"
       id="destinations"
       onMouseEnter={() => setPaused(true)}

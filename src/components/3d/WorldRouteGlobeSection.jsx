@@ -1,4 +1,5 @@
 /* eslint-disable react/prop-types, react/no-unknown-property */
+import '@/styles/home-below-fold.css';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { Html, OrbitControls } from '@react-three/drei';

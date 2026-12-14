@@ -30,10 +30,17 @@ function readReducedMotion() {
 
 function applyThemeAttributes(theme) {
   const root = document.documentElement;
-  root.setAttribute('data-theme', theme);
-  root.classList.toggle('dark', theme === 'dark');
+  if (root.getAttribute('data-theme') !== theme) {
+    root.setAttribute('data-theme', theme);
+  }
+  const wantDark = theme === 'dark';
+  if (root.classList.contains('dark') !== wantDark) {
+    root.classList.toggle('dark', wantDark);
+  }
   try {
-    localStorage.setItem(STORAGE_KEY, theme);
+    if (localStorage.getItem(STORAGE_KEY) !== theme) {
+      localStorage.setItem(STORAGE_KEY, theme);
+    }
   } catch {
     // ignore
   }
@@ -50,7 +57,10 @@ export function ThemeProvider({ children }) {
   }, [theme]);
 
   useEffect(() => {
-    document.documentElement.setAttribute('data-motion', motionEnabled ? 'on' : 'off');
+    const target = motionEnabled ? 'on' : 'off';
+    if (document.documentElement.getAttribute('data-motion') !== target) {
+      document.documentElement.setAttribute('data-motion', target);
+    }
   }, [motionEnabled]);
 
   useEffect(() => {

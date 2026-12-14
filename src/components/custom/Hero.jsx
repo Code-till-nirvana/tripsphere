@@ -1,8 +1,23 @@
-import { Suspense, lazy, useEffect, useRef, useState } from 'react';
+import { Component, Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowRight, CalendarDays, Compass, Globe2, MapPin } from 'lucide-react';
 import KineticWordWipe from '@/components/motion/KineticWordWipe';
 import Footer from '@/view-trip/components/Footer';
+
+class HeroPortalBoundary extends Component {
+  constructor(props) {
+    super(props);
+    this.state = { hasError: false };
+  }
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+  render() {
+    // eslint-disable-next-line react/prop-types
+    const { children } = this.props;
+    return this.state.hasError ? null : children;
+  }
+}
 
 const HeroDestinationPortal = lazy(() => import('@/components/3d/HeroDestinationPortal'));
 const WorldRouteGlobeSection = lazy(() => import('@/components/3d/WorldRouteGlobeSection'));
@@ -15,61 +30,98 @@ const HERO_PREVIEW_SRC =
 export default function Hero() {
   const navigate = useNavigate();
   const rootRef = useRef(null);
+  const portalMountRef = useRef(null);
   const globeGateRef = useRef(null);
   const sliderGateRef = useRef(null);
   const featureGateRef = useRef(null);
   const [mountPortal, setMountPortal] = useState(false);
+  const [portalReady, setPortalReady] = useState(false);
   const [mountGlobe, setMountGlobe] = useState(false);
   const [mountSlider, setMountSlider] = useState(false);
   const [mountFeatures, setMountFeatures] = useState(false);
 
   // Defer WebGL 3D Hero portal mount after first paint (immediately on first interaction on compact screens)
   useEffect(() => {
-    const isCompact = typeof window !== 'undefined' && window.innerWidth < 768;
+    let cancelled = false;
     let done = false;
+    let idleId = null;
     let timerId = null;
+    const windowEvents = ['scroll', 'keydown'];
+    const portalEvents = ['pointerdown', 'touchstart'];
+    const portalEl = portalMountRef.current;
+
+    const cleanup = () => {
+      windowEvents.forEach((ev) => window.removeEventListener(ev, onInteract));
+      if (portalEl) {
+        portalEvents.forEach((ev) => portalEl.removeEventListener(ev, onInteract));
+      }
+      if (idleId !== null && typeof window.cancelIdleCallback === 'function') {
+        window.cancelIdleCallback(idleId);
+      }
+      if (timerId !== null) {
+        window.clearTimeout(timerId);
+      }
+    };
 
     const activate = () => {
-      if (done) return;
+      if (done || cancelled) return;
       done = true;
+      cleanup();
       setMountPortal(true);
     };
 
-    if (isCompact) {
-      const events = ['pointerdown', 'touchstart', 'scroll', 'keydown'];
-      const onInteract = () => {
-        events.forEach((ev) => window.removeEventListener(ev, onInteract));
-        activate();
-      };
-      events.forEach((ev) => window.addEventListener(ev, onInteract, { passive: true, once: true }));
-      timerId = window.setTimeout(activate, 7500);
-      return () => {
-        window.clearTimeout(timerId);
-        events.forEach((ev) => window.removeEventListener(ev, onInteract));
-      };
+    function onInteract() {
+      activate();
     }
 
-    if (typeof window !== 'undefined' && typeof window.requestIdleCallback === 'function') {
-      const id = window.requestIdleCallback(activate, { timeout: 350 });
-      return () => window.cancelIdleCallback(id);
+    windowEvents.forEach((ev) => window.addEventListener(ev, onInteract, { passive: true, once: true }));
+    if (portalEl) {
+      portalEvents.forEach((ev) => portalEl.addEventListener(ev, onInteract, { passive: true, once: true }));
     }
-    timerId = window.setTimeout(activate, 80);
-    return () => window.clearTimeout(timerId);
+
+    // Defer media-query check out of initial commit/paint to avoid forced layout
+    if (typeof window.requestIdleCallback === 'function') {
+      idleId = window.requestIdleCallback(() => {
+        if (cancelled || done) return;
+        const isCompact = window.matchMedia?.('(max-width: 767px)').matches;
+        if (!isCompact) activate();
+      }, { timeout: 260 });
+    } else {
+      timerId = window.setTimeout(() => {
+        if (cancelled || done) return;
+        const isCompact = window.matchMedia?.('(max-width: 767px)').matches;
+        if (!isCompact) activate();
+      }, 160);
+    }
+
+    return () => {
+      cancelled = true;
+      cleanup();
+    };
   }, []);
 
-  // Gate below-the-fold heavy sections behind IntersectionObserver
+  // Gate below-the-fold heavy sections behind IntersectionObserver + hash navigation
   useEffect(() => {
+    const syncHashGates = () => {
+      const hash = window.location.hash;
+      if (hash === '#world-route-globe') setMountGlobe(true);
+      if (hash === '#destinations') setMountSlider(true);
+      if (hash === '#features' || hash === '#reviews') setMountFeatures(true);
+    };
+    syncHashGates();
+    window.addEventListener('hashchange', syncHashGates);
+
     if (typeof IntersectionObserver === 'undefined') {
       setMountGlobe(true);
       setMountSlider(true);
       setMountFeatures(true);
-      return undefined;
+      return () => window.removeEventListener('hashchange', syncHashGates);
     }
 
     const obs = new IntersectionObserver(
       (entries) => {
         entries.forEach((entry) => {
-          if (!entry.isIntersecting) return;
+          if (!entry.isIntersecting && entry.boundingClientRect.top >= window.innerHeight) return;
           if (entry.target === globeGateRef.current) setMountGlobe(true);
           if (entry.target === sliderGateRef.current) setMountSlider(true);
           if (entry.target === featureGateRef.current) setMountFeatures(true);
@@ -82,7 +134,10 @@ export default function Hero() {
     if (globeGateRef.current) obs.observe(globeGateRef.current);
     if (sliderGateRef.current) obs.observe(sliderGateRef.current);
     if (featureGateRef.current) obs.observe(featureGateRef.current);
-    return () => obs.disconnect();
+    return () => {
+      window.removeEventListener('hashchange', syncHashGates);
+      obs.disconnect();
+    };
   }, []);
 
   const handlePlanFromGlobe = ({ origin, destination }) => {
@@ -170,22 +225,34 @@ export default function Hero() {
           </div>
 
           <div className="ts-hero-globe-col">
-            {mountPortal ? (
-              <Suspense fallback={<div className="ts-portal-stage ts-portal-floating" />}>
-                <HeroDestinationPortal onSelectDestination={handleSelectCard} />
-              </Suspense>
-            ) : (
-              <div className="ts-portal-stage ts-portal-floating ts-portal-lcp-preview">
+            <div ref={portalMountRef} className="ts-portal-mount">
+              <div
+                className={`ts-portal-stage ts-portal-floating ts-portal-lcp-preview${portalReady ? ' is-ready' : ''}`}
+                aria-hidden={portalReady}
+              >
                 <img
                   src={HERO_PREVIEW_SRC}
                   alt="India featured destination portal preview"
                   width={420}
                   height={460}
+                  crossOrigin="anonymous"
                   fetchPriority="high"
                   decoding="async"
                 />
               </div>
-            )}
+              {mountPortal && (
+                <div className={`ts-portal-canvas-layer${portalReady ? ' is-ready' : ''}`}>
+                  <HeroPortalBoundary>
+                    <Suspense fallback={null}>
+                      <HeroDestinationPortal
+                        onSelectDestination={handleSelectCard}
+                        onReady={() => setPortalReady(true)}
+                      />
+                    </Suspense>
+                  </HeroPortalBoundary>
+                </div>
+              )}
+            </div>
           </div>
         </div>
       </section>

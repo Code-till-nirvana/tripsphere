@@ -1,3 +1,4 @@
+import '@/styles/home-below-fold.css';
 import { useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import gsap from 'gsap';

@@ -1,5 +1,5 @@
 /* eslint-disable react/prop-types */
-import { Component, useEffect } from 'react';
+import { Component, useEffect, useRef } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import Header from './Header.jsx';
 import { useLenis } from '@/context/LenisContextValue';
@@ -44,8 +44,11 @@ class AppErrorBoundary extends Component {
 function RouteScrollSync() {
   const { pathname } = useLocation();
   const { lenis } = useLenis();
+  const lastPathRef = useRef(pathname);
 
   useEffect(() => {
+    if (lastPathRef.current === pathname) return;
+    lastPathRef.current = pathname;
     if (lenis) {
       lenis.scrollTo(0, { immediate: true });
     } else {

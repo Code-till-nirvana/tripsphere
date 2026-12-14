@@ -19,14 +19,13 @@ function readStoredUser() {
 }
 
 function Header() {
-  const [user, setUser] = useState(null);
+  const [user, setUser] = useState(readStoredUser);
   const [open, setOpen] = useState(false);
   const { theme, toggleTheme } = useTheme();
   const navigate = useNavigate();
 
   useEffect(() => {
     const sync = () => setUser(readStoredUser());
-    sync();
     window.addEventListener('storage', sync);
     return () => window.removeEventListener('storage', sync);
   }, []);

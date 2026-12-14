@@ -243,7 +243,7 @@ export default async function handler(req, res) {
         'Accept-Language': 'en-IN,en;q=0.9',
         Accept: 'text/html,application/xhtml+xml',
       },
-      signal: AbortSignal.timeout(14000),
+      signal: AbortSignal.timeout(8500),
     });
     if (!response.ok) throw new Error(`Google Flights returned HTTP ${response.status}`);
     const html = await response.text();
@@ -265,7 +265,7 @@ export default async function handler(req, res) {
     }
 
     if (flights.length) {
-      res.setHeader('Cache-Control', 'public, max-age=180, s-maxage=900, stale-while-revalidate=1800');
+      res.setHeader?.('Cache-Control', 'public, max-age=180, s-maxage=900, stale-while-revalidate=1800');
     }
     return res.status(200).json({
       available: flights.length > 0,

@@ -60,7 +60,12 @@ export default function FeaturedTripHero({
   const [now, setNow] = useState(() => new Date());
 
   useEffect(() => {
-    setPhoto(fallbackImageFor(destinationLabel));
+    const presetHit = CITY_CURATED_FALLBACKS.find(([rx]) => rx.test(destinationLabel));
+    if (presetHit) {
+      setPhoto(presetHit[1]);
+      return undefined;
+    }
+    setPhoto('/trip-fallback.svg');
     let active = true;
     (async () => {
       const img = await getDestinationImage(destinationLabel);

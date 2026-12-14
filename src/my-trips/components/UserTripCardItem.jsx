@@ -55,7 +55,12 @@ export default function UserTripCardItem({
   const [photo, setPhoto] = useState(() => fallbackForDestination(destination));
 
   useEffect(() => {
-    setPhoto(fallbackForDestination(destination));
+    const presetHit = CITY_CURATED_FALLBACKS.find(([rx]) => rx.test(destination || ''));
+    if (presetHit) {
+      setPhoto(presetHit[1]);
+      return undefined;
+    }
+    setPhoto('/trip-fallback.svg');
     let active = true;
     (async () => {
       const img = await getDestinationImage(destination);

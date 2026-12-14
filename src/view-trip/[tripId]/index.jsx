@@ -1,3 +1,5 @@
+import '@/styles/app-routes.css';
+import '@/styles/rebuild-routes.css';
 import { useCallback, useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { toast } from 'sonner';

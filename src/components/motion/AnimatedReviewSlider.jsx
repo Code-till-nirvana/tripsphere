@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import '@/styles/home-below-fold.css';
+import { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import { BadgeCheck, ChevronLeft, ChevronRight, Quote, Star } from 'lucide-react';
 import { useTheme } from '@/context/ThemeContext';
@@ -92,16 +93,32 @@ function circularOffset(index, active, total) {
 
 export default function AnimatedReviewSlider() {
   const { motionEnabled } = useTheme();
+  const sectionRef = useRef(null);
   const [active, setActive] = useState(0);
   const [paused, setPaused] = useState(false);
+  const [inView, setInView] = useState(false);
 
   useEffect(() => {
-    if (!motionEnabled || paused) return undefined;
+    const el = sectionRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') {
+      setInView(true);
+      return undefined;
+    }
+    const obs = new IntersectionObserver(
+      ([entry]) => setInView(entry.isIntersecting),
+      { rootMargin: '120px' },
+    );
+    obs.observe(el);
+    return () => obs.disconnect();
+  }, []);
+
+  useEffect(() => {
+    if (!motionEnabled || paused || !inView) return undefined;
     const id = window.setInterval(() => {
       setActive((prev) => (prev + 1) % REVIEWS.length);
     }, 3400);
     return () => window.clearInterval(id);
-  }, [motionEnabled, paused]);
+  }, [motionEnabled, paused, inView]);
 
   const step = (delta) => {
     setActive((prev) => (prev + delta + REVIEWS.length) % REVIEWS.length);
@@ -109,6 +126,7 @@ export default function AnimatedReviewSlider() {
 
   return (
     <section
+      ref={sectionRef}
       className="ts-reviews-section ts-svgator-section"
       id="reviews"
       onMouseEnter={() => setPaused(true)}

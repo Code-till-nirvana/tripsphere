@@ -1,3 +1,5 @@
+import '@/styles/app-routes.css';
+import '@/styles/rebuild-routes.css';
 import { Input } from '@/components/ui/input';
 import { SelectTravelList } from '@/constants/options';
 import { useEffect, useMemo, useRef, useState } from 'react';

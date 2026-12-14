@@ -1,8 +1,9 @@
 /* eslint-disable react/prop-types */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ExternalLink, MapPin, Navigation, Route } from 'lucide-react';
+import { ExternalLink, Lock, MapPin, Navigation, Route, Unlock } from 'lucide-react';
 import { optimizeDayPlan, estimateDayDistance, parseCoords } from '@/service/TripPlanning';
 import { updateTrip } from '@/service/TripStore';
+import { setupMapScrollGuard } from '@/service/LeafletInteractionLock';
 import { toast } from 'sonner';
 
 function loadLeaflet() {
@@ -56,7 +57,10 @@ export default function MapView({ trip, onTripChange }) {
   const itinerary = trip?.tripData?.itinerary || [];
   const [dayIndex, setDayIndex] = useState(0);
   const [routeMetrics, setRouteMetrics] = useState(null);
+  const [mapUnlocked, setMapUnlocked] = useState(false);
   const mapEl = useRef(null);
+  const mapWrapRef = useRef(null);
+  const mapGuardRef = useRef(null);
   const day = itinerary[dayIndex] || itinerary[0];
   const places = useMemo(() => day?.plan || [], [day]);
   const mapped = useMemo(() => places.map((p) => ({ ...p, coords: parseCoords(p.geo_coordinates) })), [places]);
@@ -79,7 +83,14 @@ export default function MapView({ trip, onTripChange }) {
     loadLeaflet()
       .then(async (L) => {
         if (!active || !mapEl.current) return;
-        map = L.map(mapEl.current, { scrollWheelZoom: false, zoomControl: true, attributionControl: true });
+        map = L.map(mapEl.current, {
+          scrollWheelZoom: false,
+          dragging: false,
+          touchZoom: false,
+          doubleClickZoom: false,
+          zoomControl: true,
+          attributionControl: true,
+        });
         L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
           maxZoom: 18,
           attribution: '© OpenStreetMap contributors',
@@ -143,6 +154,13 @@ export default function MapView({ trip, onTripChange }) {
         } else if (latLngs.length > 1) {
           map.fitBounds(L.latLngBounds(latLngs), { padding: [38, 38] });
         }
+        mapGuardRef.current = mapWrapRef.current
+          ? setupMapScrollGuard(L, map, mapWrapRef.current, {
+              onLockChange: (unlocked) => {
+                if (active) setMapUnlocked(unlocked);
+              },
+            })
+          : null;
         window.setTimeout(() => map?.invalidateSize(), 50);
       })
       .catch(() => {
@@ -151,6 +169,8 @@ export default function MapView({ trip, onTripChange }) {
 
     return () => {
       active = false;
+      mapGuardRef.current?.cleanup?.();
+      mapGuardRef.current = null;
       map?.remove();
     };
   }, [points]);
@@ -222,8 +242,28 @@ export default function MapView({ trip, onTripChange }) {
       {mapped.length ? (
         <div className="map-panel">
           {hasCoordinates && (
-            <div className="itinerary-leaflet-wrap">
+            <div ref={mapWrapRef} className="itinerary-leaflet-wrap ts-map-guard-wrap">
               <div ref={mapEl} className="itinerary-leaflet-map" role="img" aria-label={`Interactive route map for ${mapped.length} stops`} />
+              {!mapUnlocked ? (
+                <button
+                  type="button"
+                  className="ts-map-lock-shield"
+                  onClick={() => mapGuardRef.current?.unlock?.()}
+                  aria-label="Unlock day route map to zoom and pan"
+                >
+                  <span className="ts-map-lock-badge">
+                    <Unlock size={12} aria-hidden="true" /> Click map to zoom &amp; drag
+                  </span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="ts-map-unlock-bar"
+                  onClick={() => mapGuardRef.current?.lock?.()}
+                >
+                  <Lock size={12} aria-hidden="true" /> Lock map · Return to page scroll
+                </button>
+              )}
             </div>
           )}
           <div className="map-stop-list">

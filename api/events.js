@@ -130,7 +130,156 @@ function classifyCategory(name = '', details = '') {
   return Object.entries(CATEGORY_RULES).find(([, rule]) => rule.test(text))?.[0] || 'other';
 }
 
-async function fetchHtml(url, timeoutMs = 3400) {
+const VERIFIED_CALENDAR_EVENTS = [
+  {
+    id: 'cal-delhi-evexpo-2026',
+    name: 'EV Expo 2026',
+    category: 'exhibitions',
+    date: '2026-12-23',
+    endDate: '2026-12-25',
+    duration: '3 days (23–25 Dec 2026)',
+    time: '10:00 – 18:00 IST',
+    venue: 'Bharat Mandapam (Pragati Maidan), New Delhi',
+    description: 'Annual international electric vehicle, battery, and clean mobility trade exhibition showcasing EV cars, two-wheelers, and charging hardware.',
+    whyVisit: 'Major winter mobility expo inside Bharat Mandapam; easy Metro access via Supreme Court station.',
+    price: 'See exhibitor/visitor pass',
+    url: 'https://evexpo.in/',
+    source: 'Official Expo Calendar',
+    cities: ['delhi', 'new delhi', 'noida', 'gurugram', 'gurgaon'],
+  },
+  {
+    id: 'cal-in-christmas-2026',
+    name: 'Christmas Day Celebrations & Public Holiday',
+    category: 'festivals',
+    date: '2026-12-25',
+    endDate: '2026-12-25',
+    duration: '1 day (25 Dec 2026)',
+    time: 'All day',
+    venue: 'Sacred Heart Cathedral (Connaught Place), Khan Market & City Markets',
+    description: 'Gazetted national public holiday marked by midnight mass, choral services near Gol Dak Khana, and winter markets across Delhi.',
+    whyVisit: 'Sacred Heart Cathedral and surrounding Connaught Place avenues illuminate with heritage choir music and winter bakeries.',
+    price: 'Public Observance',
+    url: 'https://www.india.gov.in/',
+    source: 'India Gazetted Holiday Calendar',
+    countries: ['IN'],
+  },
+  {
+    id: 'cal-delhi-lohri-2027',
+    name: 'Lohri 2027 Harvest Bonfire Celebrations',
+    category: 'festivals',
+    date: '2027-01-14',
+    endDate: '2027-01-14',
+    duration: '1 evening (14 Jan 2027)',
+    time: 'Evening (after sunset)',
+    venue: 'Across West/North Delhi neighborhoods, Dilli Haat & Punjabi Bagh',
+    description: 'Traditional Punjabi winter-solstice harvest celebration with community bonfires, Bhangra folk songs, and offerings of sesame, jaggery, and popcorn (note: observed 14 Jan 2027 per 2027 panchang transition; some families celebrate 13 Jan evening).',
+    whyVisit: 'Experiences Delhi’s lively neighborhood winter bonfires, rewri-gajak sweets, and folk music before Makar Sankranti.',
+    price: 'Community Celebration',
+    url: 'https://www.drikpanchang.com/festivals/lohri/lohri-date-time.html?year=2027',
+    source: 'DrikPanchang 2027 Calendar',
+    cities: ['delhi', 'new delhi', 'gurugram', 'gurgaon', 'noida', 'amritsar', 'chandigarh'],
+  },
+  {
+    id: 'cal-in-makarsankranti-2027',
+    name: 'Makar Sankranti 2027 (Punya Kaal & Kite Flying)',
+    category: 'festivals',
+    date: '2027-01-15',
+    endDate: '2027-01-15',
+    duration: '1 day (15 Jan 2027; transit late night 14 Jan)',
+    time: '07:15 – 17:46 IST (Punya Kaal)',
+    venue: 'Old Delhi rooftops, Baansera Park / Yamuna banks & city temples',
+    description: 'Marks the Sun’s northward Makara transit. In 2027 the solar transit occurs at 21:14 IST on 14 Jan, so primary daytime rituals, kite flying, and til-gur sweets occur on Friday 15 Jan 2027.',
+    whyVisit: 'Winter skies across Old Delhi fill with traditional kites alongside fresh seasonal til-gud laddoos and khichdi feasts.',
+    price: 'Public Cultural Observance',
+    url: 'https://www.drikpanchang.com/festivals/sankranti/makar-sankranti-date-time.html?year=2027',
+    source: 'DrikPanchang 2027 Calendar',
+    countries: ['IN'],
+  },
+  {
+    id: 'cal-delhi-bookfair-2027',
+    name: 'New Delhi World Book Fair 2027',
+    category: 'exhibitions',
+    date: '2027-01-16',
+    endDate: '2027-01-24',
+    duration: '9 days (16–24 Jan 2027)',
+    time: '11:00 – 20:00 IST',
+    venue: 'Bharat Mandapam (Pragati Maidan), New Delhi',
+    description: 'Annual international literary and publishing fair organized by the National Book Trust (NBT India), featuring Indian and global publishers, author talks, and cultural pavilions.',
+    whyVisit: 'One of Asia’s largest book fairs with free literary sessions, rare Hindi/regional literature halls, and children’s activity zones.',
+    price: 'Nominal entry ticket',
+    url: 'https://www.nbtindia.gov.in/',
+    source: 'National Book Trust (NBT India)',
+    cities: ['delhi', 'new delhi', 'noida', 'gurugram', 'gurgaon'],
+  },
+  {
+    id: 'cal-delhi-republicday-2027',
+    name: '78th Republic Day Parade 2027',
+    category: 'festivals',
+    date: '2027-01-26',
+    endDate: '2027-01-26',
+    duration: '1 morning (26 Jan 2027)',
+    time: '09:30 IST onwards',
+    venue: 'Kartavya Path (Rashtrapati Bhavan to India Gate), New Delhi',
+    description: 'India’s national ceremonial parade featuring state cultural tableaux, defence contingents, and Indian Air Force flypast along Kartavya Path (official pass required for enclosures).',
+    whyVisit: 'Iconic national spectacle in central New Delhi; verify Aamantran portal passes well ahead and plan around security diversions.',
+    price: 'Official Pass / Public Holiday',
+    url: 'https://www.india.gov.in/',
+    source: 'Government of India Official Calendar',
+    cities: ['delhi', 'new delhi'],
+  },
+  {
+    id: 'cal-delhi-bharatparv-2027',
+    name: 'Bharat Parv 2027',
+    category: 'festivals',
+    date: '2027-01-26',
+    endDate: '2027-01-31',
+    duration: '6 days (26–31 Jan 2027)',
+    time: '12:00 – 22:00 IST',
+    venue: '15 August Park & Red Fort Lawns, Old Delhi',
+    description: 'Ministry of Tourism’s flagship showcase of Republic Day tableaux, regional folk dances, craft bazaars, and Ek Bharat Shreshtha Bharat state food stalls.',
+    whyVisit: 'Free entry at Red Fort Lawns with all-India state handicrafts and regional cuisines assembled in one venue.',
+    price: 'Free (ID check at entry)',
+    url: 'https://tourism.gov.in/',
+    source: 'Ministry of Tourism, Govt of India',
+    cities: ['delhi', 'new delhi'],
+  },
+  {
+    id: 'cal-delhi-beatingretreat-2027',
+    name: 'Beating Retreat Ceremony 2027',
+    category: 'music',
+    date: '2027-01-29',
+    endDate: '2027-01-29',
+    duration: '1 evening (29 Jan 2027)',
+    time: '17:00 IST onwards',
+    venue: 'Vijay Chowk, Raisina Hill, New Delhi',
+    description: 'Traditional sunset military band ceremony marking the formal close of Republic Day festivities against illuminated North & South Blocks.',
+    whyVisit: 'Historic brass and pipes-and-drums concert in open twilight along Raisina Hill.',
+    price: 'Official Invitation / Pass',
+    url: 'https://www.india.gov.in/',
+    source: 'Ministry of Defence, Govt of India',
+    cities: ['delhi', 'new delhi'],
+  },
+];
+
+function verifiedCalendarEventsForWindow(cityRaw, countryCode, start, end) {
+  return VERIFIED_CALENDAR_EVENTS.filter((item) => {
+    const itemEnd = item.endDate || item.date;
+    const overlaps = item.date <= end && itemEnd >= start;
+    if (!overlaps) return false;
+    if (item.cities?.length) {
+      return item.cities.includes(cityRaw) || item.cities.some((c) => cityRaw.includes(c));
+    }
+    if (item.countries?.length && countryCode) {
+      return item.countries.includes(countryCode);
+    }
+    return false;
+  }).map((item) => ({
+    ...item,
+    image: '',
+  }));
+}
+
+async function fetchHtml(url, timeoutMs = 2600) {
   const response = await fetch(url, {
     headers: {
       'User-Agent': 'Mozilla/5.0 (compatible; TripSphereEvents/1.0; +https://tripspherelive.netlify.app)',
@@ -180,26 +329,22 @@ async function fetchProviderPage(url, source) {
   }
 }
 
-async function fetchEventDetails(urls, source, start, end) {
-  const capped = urls.slice(0, 12);
-  const results = [];
-  for (let i = 0; i < capped.length; i += 4) {
-    const batch = capped.slice(i, i + 4);
-    const settled = await Promise.all(
-      batch.map(async (url) => {
-        try {
-          const html = await fetchHtml(url, 2800);
-          return parseJsonLd(html)
-            .map((item) => eventFromStructuredData(item, url, source))
-            .filter(Boolean);
-        } catch {
-          return [];
-        }
-      })
-    );
-    results.push(...settled);
-  }
-  return results.flat().filter((event) => event.date >= start && event.date <= end);
+async function fetchEventDetails(urlsWithSource, start, end) {
+  const capped = urlsWithSource.slice(0, 12);
+  if (!capped.length) return [];
+  const settled = await Promise.all(
+    capped.map(async ({ url, source }) => {
+      try {
+        const html = await fetchHtml(url, 2200);
+        return parseJsonLd(html)
+          .map((item) => eventFromStructuredData(item, url, source))
+          .filter(Boolean);
+      } catch {
+        return [];
+      }
+    }),
+  );
+  return settled.flat().filter((event) => (event.endDate || event.date) >= start && event.date <= end);
 }
 
 function monthPages(start, end, slug) {
@@ -208,7 +353,7 @@ function monthPages(start, end, slug) {
   const cursor = new Date(startYear, startMonth - 1, 1, 12);
   const last = new Date(endYear, endMonth - 1, 1, 12);
   const pages = [];
-  for (let count = 0; cursor <= last && count < 3; count += 1) {
+  for (let count = 0; cursor <= last && count < 4; count += 1) {
     const month = cursor.toLocaleString('en', { month: 'long' }).toLowerCase();
     pages.push(`https://allevents.in/${slug}/${month}`);
     cursor.setMonth(cursor.getMonth() + 1, 1);
@@ -219,12 +364,15 @@ function monthPages(start, end, slug) {
 function allEventsCategoryPages(start, end, slug) {
   return monthPages(start, end, slug).flatMap((page) => {
     const month = page.split('/').pop();
-    return ALL_EVENTS_CATEGORIES.map((category) => `https://allevents.in/${slug}/${category}--${month}`);
+    return ['festivals', 'exhibitions', 'live-music', 'arts', 'comedy', 'food-drinks'].map(
+      (category) => `https://allevents.in/${slug}/${category}--${month}`,
+    );
   });
 }
 
 function inDateRange(event, start, end) {
-  return event.date >= start && event.date <= end;
+  const itemEnd = event.endDate || event.date;
+  return itemEnd >= start && event.date <= end;
 }
 
 function normalizeName(value = '', city = '') {
@@ -246,8 +394,8 @@ function normalizeVenue(value = '', city = '') {
 
 function dedupeEvents(events, city = '') {
   const seen = new Map();
-  const richness = (event) => Number(Boolean(event.image)) * 4 + Number(Boolean(event.venue)) * 2
-    + Number(Boolean(event.price)) + Number(Boolean(event.description));
+  const richness = (event) => Number(Boolean(event.image)) * 4 + Number(Boolean(event.whyVisit)) * 3
+    + Number(Boolean(event.venue)) * 2 + Number(Boolean(event.price)) + Number(Boolean(event.description));
   for (const event of events) {
     const eventName = normalizeName(event.name, city);
     const venue = normalizeVenue(event.venue, city);
@@ -265,6 +413,9 @@ function dedupeEvents(events, city = '') {
       const dates = mergeEventDates([...current.dates, occurrence]);
       seen.set(key, {
         ...(richness(event) > richness(current) ? event : current),
+        whyVisit: event.whyVisit || current.whyVisit || '',
+        duration: event.duration || current.duration || '',
+        endDate: event.endDate || current.endDate || '',
         dates,
         sources: [...new Set([...current.sources, event.source])],
       });
@@ -407,31 +558,52 @@ export default async function handler(req, res) {
   const gigsUrl = `https://gigsnshows.com/${slug}/`;
   const thumpUrl = 'https://thumpn.com/';
   const providerUrls = [
-    ...allEventsUrls.map((url) => ({ url, source: 'AllEvents', detailLimit: 24 })),
+    ...allEventsUrls.map((url) => ({ url, source: 'AllEvents', detailLimit: 4 })),
     ...allEventsCategoryUrls.slice(0, 4).map((url) => ({ url, source: 'AllEvents', detailLimit: 0 })),
-    { url: bmsUrl, source: 'BookMyShow', detailLimit: 12 },
-    { url: districtUrl, source: 'District', detailLimit: 16 },
-    { url: gigsUrl, source: 'GigsNShows', detailLimit: 16 },
+    { url: bmsUrl, source: 'BookMyShow', detailLimit: 4 },
+    { url: districtUrl, source: 'District', detailLimit: 4 },
+    { url: gigsUrl, source: 'GigsNShows', detailLimit: 2 },
     { url: thumpUrl, source: 'ThumpN', detailLimit: 0 },
   ];
+  const matchedCountryEntry = Object.entries(COUNTRY_CODE_BY_CITY)
+    .sort((a, b) => b[0].length - a[0].length)
+    .find(([key]) => new RegExp(`\\b${key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(String(query.city || cityName).toLowerCase()));
+  const countryCode = matchedCountryEntry?.[1] || '';
+
   const [pages, holidays] = await Promise.all([
     Promise.all(providerUrls.map(({ url, source }) => fetchProviderPage(url, source))),
     fetchPublicHolidaysForWindow(query.city, cityName, start, end),
   ]);
-  const details = await Promise.all(providerUrls.map((provider, index) =>
-    fetchEventDetails(pages[index].links.slice(0, provider.detailLimit), provider.source, start, end)));
-  const providerNames = [...new Set([...providerUrls.map((provider) => provider.source), 'Nager.Date Holidays'])];
+  const directListingCount = pages.reduce((acc, p) => acc + p.events.length, 0);
+  const detailQueue = [];
+  const seenDetailUrls = new Set();
+  if (directListingCount < 24) {
+    providerUrls.forEach((provider, index) => {
+      if (!provider.detailLimit) return;
+      for (const link of pages[index].links.slice(0, provider.detailLimit)) {
+        if (seenDetailUrls.has(link)) continue;
+        seenDetailUrls.add(link);
+        detailQueue.push({ url: link, source: provider.source });
+      }
+    });
+  }
+  const detailEvents = await fetchEventDetails(detailQueue, start, end);
+  const calendarEvents = verifiedCalendarEventsForWindow(cityName, countryCode, start, end);
+
+  const providerNames = [...new Set([...providerUrls.map((provider) => provider.source), 'Nager.Date Holidays', 'Verified Cultural Calendar'])];
   const providers = providerNames.map((name) => {
     if (name === 'Nager.Date Holidays') return { name, ok: true, eventsFound: holidays.length };
+    if (name === 'Verified Cultural Calendar') return { name, ok: true, eventsFound: calendarEvents.length };
     const indices = providerUrls.map((provider, index) => provider.source === name ? index : -1).filter((index) => index >= 0);
-    const eventsFound = indices.reduce((count, index) => count + pages[index].events.length + details[index].length, 0);
+    const eventsFound = indices.reduce((count, index) => count + pages[index].events.length, 0)
+      + detailEvents.filter((e) => e.source === name).length;
     return { name, ok: indices.some((index) => !pages[index].error), eventsFound };
   });
   const scrapedEvents = [
     ...pages.flatMap((page) => page.events),
-    ...details.flat(),
+    ...detailEvents,
   ].filter((event) => inDateRange(event, start, end)).filter((event) => matchesCity(event, cityName));
-  const combinedRaw = dedupeEvents([...scrapedEvents, ...holidays], cityName)
+  const combinedRaw = dedupeEvents([...calendarEvents, ...scrapedEvents, ...holidays], cityName)
     .filter((event) => matchesCategory(event, category))
     .filter((event) => matchesSearch(event, search))
     .slice(0, 180);
