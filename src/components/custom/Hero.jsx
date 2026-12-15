@@ -79,23 +79,28 @@ export default function Hero() {
       portalEvents.forEach((ev) => portalEl.addEventListener(ev, onInteract, { passive: true, once: true }));
     }
 
-    // Defer media-query check out of initial commit/paint to avoid forced layout
-    if (typeof window.requestIdleCallback === 'function') {
+    // Mount right after first frame on desktop (avoid delaying portal); keep mobile deferred until idle/interaction
+    if (typeof window.requestAnimationFrame === 'function' && !window.matchMedia?.('(max-width: 767px)').matches) {
+      idleId = window.requestAnimationFrame(() => activate());
+    } else if (typeof window.requestIdleCallback === 'function') {
       idleId = window.requestIdleCallback(() => {
         if (cancelled || done) return;
         const isCompact = window.matchMedia?.('(max-width: 767px)').matches;
         if (!isCompact) activate();
-      }, { timeout: 260 });
+      }, { timeout: 220 });
     } else {
       timerId = window.setTimeout(() => {
         if (cancelled || done) return;
         const isCompact = window.matchMedia?.('(max-width: 767px)').matches;
         if (!isCompact) activate();
-      }, 160);
+      }, 120);
     }
 
     return () => {
       cancelled = true;
+      if (idleId !== null && typeof window.cancelAnimationFrame === 'function') {
+        window.cancelAnimationFrame(idleId);
+      }
       cleanup();
     };
   }, []);

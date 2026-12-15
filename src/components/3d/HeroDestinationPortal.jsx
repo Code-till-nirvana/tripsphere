@@ -15,7 +15,7 @@ const PORTAL_DESTINATIONS = [
     country: 'India',
     lat: 28.6139,
     lng: 77.209,
-    imageUrl: 'https://images.unsplash.com/photo-1587474260584-136574528ed5?auto=format&fit=crop&fm=webp&w=420&q=74',
+    imageUrl: 'https://images.unsplash.com/photo-1587474260584-136574528ed5?auto=format&fit=crop&fm=webp&w=300&q=70',
     palette: ['#0f3d34', '#22b89f'],
     position: [0.0, 0.25, 0.95],
     rotation: [0.02, 0.0, 0.0],
@@ -32,7 +32,7 @@ const PORTAL_DESTINATIONS = [
     country: 'Japan',
     lat: 35.6762,
     lng: 139.6503,
-    imageUrl: 'https://images.unsplash.com/photo-1540959733332-eab4deabeeaf?auto=format&fit=crop&fm=webp&w=420&q=74',
+    imageUrl: 'https://images.unsplash.com/photo-1540959733332-eab4deabeeaf?auto=format&fit=crop&fm=webp&w=300&q=70',
     palette: ['#132742', '#38bdf8'],
     position: [-2.15, 0.68, -0.35],
     rotation: [0.04, 0.34, -0.04],
@@ -48,7 +48,7 @@ const PORTAL_DESTINATIONS = [
     country: 'France',
     lat: 48.8566,
     lng: 2.3522,
-    imageUrl: 'https://images.unsplash.com/photo-1502602898657-3e91760cbb34?auto=format&fit=crop&fm=webp&w=420&q=74',
+    imageUrl: 'https://images.unsplash.com/photo-1502602898657-3e91760cbb34?auto=format&fit=crop&fm=webp&w=300&q=70',
     palette: ['#1e1b4b', '#818cf8'],
     position: [2.15, 0.64, -0.3],
     rotation: [0.04, -0.34, 0.04],
@@ -64,7 +64,7 @@ const PORTAL_DESTINATIONS = [
     country: 'Russia',
     lat: 55.7558,
     lng: 37.6173,
-    imageUrl: 'https://images.unsplash.com/photo-1513326738677-b964603b136d?auto=format&fit=crop&fm=webp&w=420&q=74',
+    imageUrl: 'https://images.unsplash.com/photo-1513326738677-b964603b136d?auto=format&fit=crop&fm=webp&w=300&q=70',
     palette: ['#15303f', '#2dd4bf'],
     position: [-1.45, -0.92, -0.95],
     rotation: [-0.04, 0.22, -0.02],
@@ -80,7 +80,7 @@ const PORTAL_DESTINATIONS = [
     country: 'Switzerland',
     lat: 46.0207,
     lng: 7.7491,
-    imageUrl: 'https://images.unsplash.com/photo-1531366936337-7c912a4589a7?auto=format&fit=crop&fm=webp&w=420&q=74',
+    imageUrl: 'https://images.unsplash.com/photo-1531366936337-7c912a4589a7?auto=format&fit=crop&fm=webp&w=300&q=70',
     palette: ['#10312b', '#34d399'],
     position: [1.48, -0.88, -0.92],
     rotation: [-0.04, -0.22, 0.02],
@@ -104,8 +104,8 @@ function traceRoundedRect(ctx, x, y, w, h, r) {
 }
 
 function drawPortalCardCanvas(dest, loadedImg = null, existingCanvas = null) {
-  const w = 300;
-  const h = 388;
+  const w = 240;
+  const h = 310;
   const canvas = existingCanvas || document.createElement('canvas');
   if (canvas.width !== w) canvas.width = w;
   if (canvas.height !== h) canvas.height = h;
@@ -114,7 +114,7 @@ function drawPortalCardCanvas(dest, loadedImg = null, existingCanvas = null) {
   ctx.clearRect(0, 0, w, h);
 
   // Rounded clip path
-  const r = 25;
+  const r = 20;
   traceRoundedRect(ctx, 0, 0, w, h, r);
   ctx.clip();
 
@@ -125,9 +125,11 @@ function drawPortalCardCanvas(dest, loadedImg = null, existingCanvas = null) {
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, w, h);
 
-  if (loadedImg && loadedImg.naturalWidth > 0) {
+  if (loadedImg && (loadedImg.naturalWidth > 0 || loadedImg.width > 0)) {
     // Cover crop
-    const imgRatio = loadedImg.naturalWidth / loadedImg.naturalHeight;
+    const srcW = loadedImg.naturalWidth || loadedImg.width;
+    const srcH = loadedImg.naturalHeight || loadedImg.height;
+    const imgRatio = srcW / srcH;
     const targetRatio = w / h;
     let dw = w;
     let dh = h;
@@ -143,7 +145,7 @@ function drawPortalCardCanvas(dest, loadedImg = null, existingCanvas = null) {
     ctx.drawImage(loadedImg, dx, dy, dw, dh);
   } else {
     // Rich editorial atmospheric fallback illustration while photo loads
-    const orb = ctx.createRadialGradient(w * 0.5, h * 0.35, 16, w * 0.5, h * 0.35, 220);
+    const orb = ctx.createRadialGradient(w * 0.5, h * 0.35, 12, w * 0.5, h * 0.35, 175);
     orb.addColorStop(0, dest.palette[1]);
     orb.addColorStop(1, 'rgba(6, 19, 17, 0)');
     ctx.globalAlpha = 0.45;
@@ -162,35 +164,34 @@ function drawPortalCardCanvas(dest, loadedImg = null, existingCanvas = null) {
 
   // Destination title (serif editorial)
   ctx.fillStyle = '#f8faf9';
-  ctx.font = '700 32px "Playfair Display", Georgia, serif';
-  ctx.fillText(dest.name, 20, h - 52);
+  ctx.font = '700 26px "Playfair Display", Georgia, serif';
+  ctx.fillText(dest.name, 16, h - 42);
 
   // Subtitle
   ctx.fillStyle = '#a7d7cd';
-  ctx.font = '500 14px "Plus Jakarta Sans", Inter, sans-serif';
-  ctx.fillText(dest.subtitle, 20, h - 27);
+  ctx.font = '500 12px "Plus Jakarta Sans", Inter, sans-serif';
+  ctx.fillText(dest.subtitle, 16, h - 21);
 
   // Crisp luminous border frame
   ctx.strokeStyle = dest.featured ? 'rgba(45, 212, 191, 0.65)' : 'rgba(122, 228, 209, 0.32)';
-  ctx.lineWidth = 2.5;
-  traceRoundedRect(ctx, 1.5, 1.5, w - 3, h - 3, r);
+  ctx.lineWidth = 2;
+  traceRoundedRect(ctx, 1, 1, w - 2, h - 2, r);
   ctx.stroke();
   ctx.restore();
 
   return canvas;
 }
 
-function DestinationPortalCard({ dest, index = 0, isActive, onHover, onSelect, motionEnabled }) {
+function DestinationPortalCard({ dest, index = 0, isActive, onHoverChange, onSelect, motionEnabled }) {
   const groupRef = useRef();
   const matRef = useRef();
+  const hoveredRef = useRef(false);
   const { invalidate } = useThree();
-  const [hovered, setHovered] = useState(false);
 
   useEffect(() => {
     let mounted = true;
-    let timerId = null;
     let rafId = null;
-    let loadedImage = null;
+    let loadedBitmap = null;
     const mat = matRef.current;
 
     const canvas = drawPortalCardCanvas(dest, null);
@@ -209,31 +210,32 @@ function DestinationPortalCard({ dest, index = 0, isActive, onHover, onSelect, m
 
     const redrawCard = () => {
       if (!mounted) return;
-      drawPortalCardCanvas(dest, loadedImage, canvas);
+      drawPortalCardCanvas(dest, loadedBitmap, canvas);
       tex.needsUpdate = true;
       invalidate();
     };
 
     const waitForFonts = document.fonts?.ready
-      ? Promise.race([document.fonts.ready, new Promise((r) => window.setTimeout(r, 900))])
+      ? Promise.race([document.fonts.ready, new Promise((r) => window.setTimeout(r, 450))])
       : Promise.resolve();
 
     const img = new Image();
     img.crossOrigin = 'anonymous';
     img.decoding = 'async';
-    img.onload = () => {
+    img.onload = async () => {
       if (!mounted) return;
-      loadedImage = img;
-      waitForFonts.then(() => {
-        if (!mounted) return;
-        timerId = window.setTimeout(() => {
-          if (!mounted) return;
-          rafId = window.requestAnimationFrame(redrawCard);
-        }, index * 32);
-      });
+      try {
+        loadedBitmap = typeof window.createImageBitmap === 'function' ? await window.createImageBitmap(img) : img;
+      } catch {
+        loadedBitmap = img;
+      }
+      if (!mounted) return;
+      await waitForFonts;
+      if (!mounted) return;
+      rafId = window.requestAnimationFrame(redrawCard);
     };
     img.onerror = () => {
-      loadedImage = null;
+      loadedBitmap = null;
       waitForFonts.then(() => {
         if (!mounted) return;
         rafId = window.requestAnimationFrame(redrawCard);
@@ -245,8 +247,8 @@ function DestinationPortalCard({ dest, index = 0, isActive, onHover, onSelect, m
       mounted = false;
       img.onload = null;
       img.onerror = null;
-      if (timerId !== null) window.clearTimeout(timerId);
       if (rafId !== null) window.cancelAnimationFrame(rafId);
+      if (loadedBitmap && typeof loadedBitmap.close === 'function') loadedBitmap.close();
       if (mat && mat.map === tex) {
         mat.map = null;
       }
@@ -257,18 +259,21 @@ function DestinationPortalCard({ dest, index = 0, isActive, onHover, onSelect, m
   useFrame((state, delta) => {
     const g = groupRef.current;
     if (!g) return;
+    const dt = Math.min(delta, 0.05);
+    const active = hoveredRef.current || isActive;
     const t = state.clock.elapsedTime;
-    const targetScale = (hovered || isActive ? 1.12 : 1.0) * dest.scale;
+    const targetScale = (active ? 1.12 : 1.0) * dest.scale;
     const bob = motionEnabled ? Math.sin(t * 1.15 + dest.phase) * 0.08 : 0;
     const sway = motionEnabled ? Math.cos(t * 0.75 + dest.phase) * 0.04 : 0;
-    const targetZ = dest.position[2] + (hovered || isActive ? 0.32 : 0);
+    const targetZ = dest.position[2] + (active ? 0.32 : 0);
 
-    g.position.x = THREE.MathUtils.lerp(g.position.x, dest.position[0], 1 - Math.exp(-delta * 6));
-    g.position.y = THREE.MathUtils.lerp(g.position.y, dest.position[1] + bob, 1 - Math.exp(-delta * 6));
-    g.position.z = THREE.MathUtils.lerp(g.position.z, targetZ, 1 - Math.exp(-delta * 6));
+    const kPos = 1 - Math.exp(-dt * 6);
+    g.position.x = THREE.MathUtils.lerp(g.position.x, dest.position[0], kPos);
+    g.position.y = THREE.MathUtils.lerp(g.position.y, dest.position[1] + bob, kPos);
+    g.position.z = THREE.MathUtils.lerp(g.position.z, targetZ, kPos);
 
-    g.rotation.y = THREE.MathUtils.lerp(g.rotation.y, dest.rotation[1] + sway, 1 - Math.exp(-delta * 5));
-    const s = THREE.MathUtils.lerp(g.scale.x, targetScale, 1 - Math.exp(-delta * 8));
+    g.rotation.y = THREE.MathUtils.lerp(g.rotation.y, dest.rotation[1] + sway, 1 - Math.exp(-dt * 5));
+    const s = THREE.MathUtils.lerp(g.scale.x, targetScale, 1 - Math.exp(-dt * 8));
     g.scale.set(s, s, s);
   });
 
@@ -280,13 +285,13 @@ function DestinationPortalCard({ dest, index = 0, isActive, onHover, onSelect, m
       scale={dest.scale}
       onPointerOver={(e) => {
         e.stopPropagation();
-        setHovered(true);
-        onHover(dest);
+        hoveredRef.current = true;
+        onHoverChange?.(true);
         invalidate();
       }}
       onPointerOut={() => {
-        setHovered(false);
-        onHover(null);
+        hoveredRef.current = false;
+        onHoverChange?.(false);
         invalidate();
       }}
       onClick={(e) => {
@@ -298,9 +303,9 @@ function DestinationPortalCard({ dest, index = 0, isActive, onHover, onSelect, m
       <mesh position={[0, 0, -0.04]}>
         <planeGeometry args={[1.38, 1.76]} />
         <meshBasicMaterial
-          color={hovered || isActive ? '#2dd4bf' : '#14b8a6'}
+          color={isActive ? '#2dd4bf' : '#14b8a6'}
           transparent
-          opacity={hovered || isActive ? 0.22 : 0.09}
+          opacity={isActive ? 0.22 : 0.09}
         />
       </mesh>
 
@@ -388,7 +393,9 @@ function PortalFirstFrameNotifier({ onReady }) {
   return null;
 }
 
-function PortalRig({ destinations, activeId, onHover, onSelect, motionEnabled }) {
+const ORBIT_SAMPLE_COUNT = 96;
+
+function PortalRig({ destinations, activeId, onHoverChange, onSelect, motionEnabled }) {
   const rigRef = useRef();
   const planeRef = useRef();
   const lightPulseRef = useRef();
@@ -396,7 +403,7 @@ function PortalRig({ destinations, activeId, onHover, onSelect, motionEnabled })
   // Tilted elliptical orbit curve inspired by the TripSphere portal light ring
   const orbitCurve = useMemo(() => {
     const pts = [];
-    const segments = 64;
+    const segments = 56;
     for (let i = 0; i < segments; i += 1) {
       const a = (i / segments) * Math.PI * 2;
       const x = Math.cos(a) * 3.15;
@@ -406,6 +413,34 @@ function PortalRig({ destinations, activeId, onHover, onSelect, motionEnabled })
     }
     return new THREE.CatmullRomCurve3(pts, true);
   }, []);
+
+  // Precomputed LUT avoids arc-length binary searches 3x per animation frame
+  const orbitLut = useMemo(() => {
+    const data = new Float32Array(ORBIT_SAMPLE_COUNT * 3);
+    const v = new THREE.Vector3();
+    for (let i = 0; i < ORBIT_SAMPLE_COUNT; i += 1) {
+      orbitCurve.getPointAt(i / ORBIT_SAMPLE_COUNT, v);
+      data[i * 3] = v.x;
+      data[i * 3 + 1] = v.y;
+      data[i * 3 + 2] = v.z;
+    }
+    return data;
+  }, [orbitCurve]);
+
+  const sampleOrbit = (u, out) => {
+    const wrapped = ((u % 1) + 1) % 1;
+    const fIdx = wrapped * ORBIT_SAMPLE_COUNT;
+    const i0 = Math.floor(fIdx) % ORBIT_SAMPLE_COUNT;
+    const i1 = (i0 + 1) % ORBIT_SAMPLE_COUNT;
+    const frac = fIdx - Math.floor(fIdx);
+    const b0 = i0 * 3;
+    const b1 = i1 * 3;
+    out.set(
+      orbitLut[b0] + (orbitLut[b1] - orbitLut[b0]) * frac,
+      orbitLut[b0 + 1] + (orbitLut[b1 + 1] - orbitLut[b0 + 1]) * frac,
+      orbitLut[b0 + 2] + (orbitLut[b1 + 2] - orbitLut[b0 + 2]) * frac,
+    );
+  };
 
   const ringGeometry = useMemo(() => {
     const geo = new THREE.TubeGeometry(orbitCurve, 72, 0.022, 8, true);
@@ -453,27 +488,28 @@ function PortalRig({ destinations, activeId, onHover, onSelect, motionEnabled })
   const tmpNext = useMemo(() => new THREE.Vector3(), []);
 
   useFrame((state, delta) => {
+    const dt = Math.min(delta, 0.05);
     // Pointer parallax
     if (rigRef.current) {
       const px = motionEnabled ? state.pointer.x * 0.14 : 0;
       const py = motionEnabled ? state.pointer.y * 0.09 : 0;
-      rigRef.current.rotation.y = THREE.MathUtils.lerp(rigRef.current.rotation.y, px, 1 - Math.exp(-delta * 4));
-      rigRef.current.rotation.x = THREE.MathUtils.lerp(rigRef.current.rotation.x, -py + 0.08, 1 - Math.exp(-delta * 4));
+      const k = 1 - Math.exp(-dt * 4);
+      rigRef.current.rotation.y = THREE.MathUtils.lerp(rigRef.current.rotation.y, px, k);
+      rigRef.current.rotation.x = THREE.MathUtils.lerp(rigRef.current.rotation.x, -py + 0.08, k);
     }
 
     const elapsed = motionEnabled ? state.clock.elapsedTime : 2.2;
 
-    // Luminous orb tracing outer ring
+    // Luminous orb tracing outer ring via O(1) LUT
     if (lightPulseRef.current) {
-      const u = (elapsed * 0.08) % 1;
-      orbitCurve.getPointAt(u, lightPulseRef.current.position);
+      sampleOrbit(elapsed * 0.08, lightPulseRef.current.position);
     }
 
     // Orbiting 3D Passenger Aircraft
     if (planeRef.current) {
-      const u = (elapsed * 0.065 + 0.48) % 1;
-      orbitCurve.getPointAt(u, tmpPos);
-      orbitCurve.getPointAt((u + 0.015) % 1, tmpNext);
+      const u = elapsed * 0.065 + 0.48;
+      sampleOrbit(u, tmpPos);
+      sampleOrbit(u + 0.015, tmpNext);
 
       planeRef.current.position.copy(tmpPos);
       planeRef.current.position.y += 0.14;
@@ -502,7 +538,7 @@ function PortalRig({ destinations, activeId, onHover, onSelect, motionEnabled })
 
       {/* Sweeping light pulse node */}
       <mesh ref={lightPulseRef}>
-        <sphereGeometry args={[0.085, 16, 16]} />
+        <sphereGeometry args={[0.085, 12, 12]} />
         <meshBasicMaterial color="#a78bfa" />
       </mesh>
 
@@ -513,7 +549,7 @@ function PortalRig({ destinations, activeId, onHover, onSelect, motionEnabled })
           dest={dest}
           index={index}
           isActive={activeId === dest.id}
-          onHover={onHover}
+          onHoverChange={onHoverChange}
           onSelect={onSelect}
           motionEnabled={motionEnabled}
         />
@@ -525,7 +561,7 @@ function PortalRig({ destinations, activeId, onHover, onSelect, motionEnabled })
 
       {/* Live 3D Passenger Aircraft */}
       <group ref={planeRef}>
-        <AircraftMesh scale={0.34} accentColor="#2dd4bf" />
+        <AircraftMesh scale={0.34} accentColor="#2dd4bf" lightweight />
       </group>
 
       {/* Lightweight ambient particle field */}
@@ -556,9 +592,14 @@ export default function HeroDestinationPortal({ onSelectDestination, onReady }) 
   const stageRef = useRef(null);
   const cleanupContextRef = useRef(null);
   const [inView, setInView] = useState(true);
-  const [hoveredDest, setHoveredDest] = useState(null);
   const [selectedId, setSelectedId] = useState('india');
   const [isMobile, setIsMobile] = useState(false);
+
+  const handleHoverChange = (isHovered) => {
+    if (stageRef.current) {
+      stageRef.current.style.cursor = isHovered ? 'pointer' : 'default';
+    }
+  };
 
   useEffect(() => {
     const el = stageRef.current;
@@ -586,9 +627,6 @@ export default function HeroDestinationPortal({ onSelectDestination, onReady }) 
     [isMobile],
   );
 
-  const activeDest =
-    hoveredDest || PORTAL_DESTINATIONS.find((d) => d.id === selectedId) || PORTAL_DESTINATIONS[0];
-
   const handleSelect = (dest) => {
     setSelectedId(dest.id);
     if (onSelectDestination) {
@@ -600,7 +638,7 @@ export default function HeroDestinationPortal({ onSelectDestination, onReady }) 
     <div
       ref={stageRef}
       className="ts-portal-stage ts-portal-floating"
-      style={{ cursor: hoveredDest ? 'pointer' : 'default' }}
+      style={{ cursor: 'default' }}
       aria-label="Interactive 3D Destination Portal"
     >
       <div className="ts-portal-canvas-wrap">
@@ -619,11 +657,11 @@ export default function HeroDestinationPortal({ onSelectDestination, onReady }) 
           }
         >
           <Canvas
-            dpr={isMobile ? [1, 1.25] : [1, 1.5]}
+            dpr={isMobile ? [1, 1.15] : [1, 1.25]}
             frameloop={inView && motionEnabled ? 'always' : 'demand'}
             style={{ width: '100%', height: '100%', display: 'block', background: 'transparent' }}
             camera={{ position: [0, 0.25, isMobile ? 6.9 : 5.7], fov: 44 }}
-            gl={{ alpha: true, antialias: true, powerPreference: 'high-performance' }}
+            gl={{ alpha: true, antialias: true, powerPreference: 'high-performance', stencil: false }}
             onCreated={({ gl }) => {
               const canvas = gl.domElement;
               const onContextLost = (e) => e.preventDefault();
@@ -638,8 +676,8 @@ export default function HeroDestinationPortal({ onSelectDestination, onReady }) 
 
             <PortalRig
               destinations={displayedDestinations}
-              activeId={activeDest?.id}
-              onHover={setHoveredDest}
+              activeId={selectedId}
+              onHoverChange={handleHoverChange}
               onSelect={handleSelect}
               motionEnabled={motionEnabled}
             />

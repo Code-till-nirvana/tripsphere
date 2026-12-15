@@ -398,7 +398,9 @@ details.live-rail-panel:not([open])>.live-rail-content{display:none}
 .place-image-frame{position:relative;min-width:0}
 .place-image-frame .place-image-link{position:relative}
 .place-image-attribution{position:absolute;left:7px;right:7px;bottom:7px;z-index:2;display:flex;justify-content:flex-start;pointer-events:none}
-.place-image-attribution a{max-width:calc(100% - 66px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:4px 6px;border-radius:6px;background:rgba(16,35,31,.78);color:#fff;font-size:9px;text-decoration:none;pointer-events:auto}
+.place-image-attribution a,.place-image-attribution span{max-width:calc(100% - 66px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:4px 6px;border-radius:6px;background:rgba(16,35,31,.78);color:#fff;font-size:9px;text-decoration:none;display:inline-flex;align-items:center;gap:4px}
+.place-image-attribution a{pointer-events:auto}
+.place-image-attribution.is-illustrative span{max-width:calc(100% - 66px);background:rgba(13,43,38,.86);border:1px solid rgba(45,212,191,.35);color:#d7f5ef}
 .hotel-card{position:relative}
 .hotel-card .place-image-attribution{bottom:auto;top:138px}
 .view-shell .discovery-photo-credit{right:auto;left:7px;bottom:7px;max-width:calc(100% - 14px)}

@@ -1,7 +1,8 @@
 /* eslint-disable react/prop-types */
 import { useEffect, useState } from 'react';
-import { Clock3, ExternalLink, MapPin, Star, Globe, Compass } from 'lucide-react';
+import { Clock3, ExternalLink, MapPin, Star, Globe, Sparkles } from 'lucide-react';
 import { getPlaceImageWithNearbyRecord } from '@/service/ImageService';
+import { selectIllustrativeVisual } from '@/service/IllustrativeFallback';
 
 function storedImage(imageUrl, attribution) {
   if (imageUrl && attribution?.sourceUrl && attribution?.license?.name) {
@@ -43,6 +44,12 @@ export default function PlaceCardItem({ place, destination, imageRequestId = '' 
   const activeCandidate = photo?.candidates?.[candidateIdx];
   const imgSrc = activeCandidate?.url || (candidateIdx === 0 ? photo?.url : '');
   const imgSourceUrl = activeCandidate?.sourceUrl || photo?.sourceUrl;
+  const illustrative = selectIllustrativeVisual({
+    name: placeName,
+    category: placeCategory,
+    details: placeDetails,
+    kind: 'attraction',
+  });
   const handleImgError = () => {
     if (photo?.candidates && candidateIdx + 1 < photo.candidates.length) {
       setCandidateIdx((idx) => idx + 1);
@@ -56,10 +63,14 @@ export default function PlaceCardItem({ place, destination, imageRequestId = '' 
     <div className="place-image-frame"><a href={url} target="_blank" rel="noreferrer" className="place-image-link">
       {imgSrc
         ? <img src={imgSrc} onError={handleImgError} alt={`${place?.place || 'Place'} photo`} width={480} height={320} loading="lazy" decoding="async" />
-        : <span className="place-photo-fallback"><Compass size={24} /><small>Photo unavailable</small></span>}
+        : <img src={illustrative.src} alt={`Illustrative AI artwork for ${place?.place || 'attraction'}`} width={480} height={320} loading="lazy" decoding="async" />}
       <span className="image-link-badge"><MapPin size={11} /> Maps</span>
     </a>
-    {imgSrc && <div className="place-image-attribution"><a href={imgSourceUrl} target="_blank" rel="noreferrer">Photo: {photo.creator || 'Wikimedia Commons'} · {photo.license?.name || 'Source'}</a></div>}</div>
+    {imgSrc ? (
+      <div className="place-image-attribution"><a href={imgSourceUrl} target="_blank" rel="noreferrer">Photo: {photo.creator || 'Wikimedia Commons'} · {photo.license?.name || 'Source'}</a></div>
+    ) : (
+      <div className="place-image-attribution is-illustrative"><span><Sparkles size={10} aria-hidden="true" /> {illustrative.label}</span></div>
+    )}</div>
     <div className="place-card-body"><span className="place-category">{place?.category || 'Experience'}</span><h3>{place?.place}</h3><p>{place?.details}</p><div className="place-meta"><span><Clock3 size={12} /> {place?.travel_time || 'Nearby'}</span><span><Star size={12} /> {place?.rating || '—'}</span></div><div className="place-bottom"><a href={url} target="_blank" rel="noreferrer"><MapPin size={13} /> Open map</a>{place?.website ? <a href={place.website} target="_blank" rel="noreferrer"><Globe size={13} /> Website</a> : <ExternalLink size={14} />}</div></div>
   </article>;
 }

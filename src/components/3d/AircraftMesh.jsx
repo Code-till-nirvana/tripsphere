@@ -1,3 +1,4 @@
+/* eslint-disable react/prop-types, react/no-unknown-property */
 import { Component, useEffect, useMemo } from 'react';
 import * as THREE from 'three';
 
@@ -31,7 +32,9 @@ export default function AircraftMesh({
   accentColor = '#2dd4bf',
   bodyColor = '#f4f7f6',
   bellyColor = '#0f2924',
+  lightweight = false,
 }) {
+  const seg = lightweight ? 10 : 18;
   const wingGeo = useMemo(() => {
     const shape = new THREE.Shape();
     shape.moveTo(0.05, 0.24);
@@ -45,17 +48,17 @@ export default function AircraftMesh({
 
     const geo = new THREE.ExtrudeGeometry(shape, {
       depth: 0.035,
-      bevelEnabled: true,
+      bevelEnabled: !lightweight,
       bevelSize: 0.008,
       bevelThickness: 0.008,
-      bevelSegments: 2,
+      bevelSegments: lightweight ? 0 : 2,
     });
     // Shape is XY; rotate +90deg around X so +Y maps to +Z (root forward)
     // and negative-Y wingtips sweep backward toward -Z to meet winglets at z=-0.4.
     geo.rotateX(Math.PI / 2);
     geo.translate(0, 0.035, 0);
     return geo;
-  }, []);
+  }, [lightweight]);
 
   const tailPlaneGeo = useMemo(() => {
     const shape = new THREE.Shape();
@@ -70,15 +73,15 @@ export default function AircraftMesh({
 
     const geo = new THREE.ExtrudeGeometry(shape, {
       depth: 0.024,
-      bevelEnabled: true,
+      bevelEnabled: !lightweight,
       bevelSize: 0.006,
       bevelThickness: 0.006,
-      bevelSegments: 1,
+      bevelSegments: lightweight ? 0 : 1,
     });
     geo.rotateX(Math.PI / 2);
     geo.translate(0, 0.024, 0);
     return geo;
-  }, []);
+  }, [lightweight]);
 
   const finGeo = useMemo(() => {
     const shape = new THREE.Shape();
@@ -90,16 +93,16 @@ export default function AircraftMesh({
 
     const geo = new THREE.ExtrudeGeometry(shape, {
       depth: 0.026,
-      bevelEnabled: true,
+      bevelEnabled: !lightweight,
       bevelSize: 0.005,
       bevelThickness: 0.005,
-      bevelSegments: 1,
+      bevelSegments: lightweight ? 0 : 1,
     });
     // Rotate so triangle lies in YZ plane: local X maps along Z (+back = -Z), Y stays +Y
     geo.rotateY(-Math.PI / 2);
     geo.translate(0.013, 0.04, 0);
     return geo;
-  }, []);
+  }, [lightweight]);
 
   useEffect(() => {
     return () => {
@@ -112,14 +115,14 @@ export default function AircraftMesh({
   return (
     <group scale={scale}>
       {/* Main cylindrical fuselage along Z */}
-      <mesh rotation={[Math.PI / 2, 0, 0]} castShadow>
-        <cylinderGeometry args={[0.11, 0.095, 1.38, 18]} />
+      <mesh rotation={[Math.PI / 2, 0, 0]} castShadow={!lightweight}>
+        <cylinderGeometry args={[0.11, 0.095, 1.38, seg]} />
         <meshStandardMaterial color={bodyColor} metalness={0.35} roughness={0.28} />
       </mesh>
 
       {/* Nose cone (+Z apex) */}
       <mesh position={[0, -0.004, 0.85]} rotation={[Math.PI / 2, 0, 0]}>
-        <coneGeometry args={[0.11, 0.34, 18]} />
+        <coneGeometry args={[0.11, 0.34, seg]} />
         <meshStandardMaterial color={bodyColor} metalness={0.38} roughness={0.25} />
       </mesh>
 
@@ -137,13 +140,13 @@ export default function AircraftMesh({
 
       {/* Tail cone (-Z apex) */}
       <mesh position={[0, 0.01, -0.83]} rotation={[-Math.PI / 2, 0, 0]}>
-        <coneGeometry args={[0.095, 0.3, 16]} />
+        <coneGeometry args={[0.095, 0.3, seg]} />
         <meshStandardMaterial color={bellyColor} metalness={0.4} roughness={0.3} />
       </mesh>
 
       {/* Emerald livery stripe along fuselage */}
       <mesh position={[0, -0.035, 0]} rotation={[Math.PI / 2, 0, 0]}>
-        <cylinderGeometry args={[0.113, 0.098, 1.24, 16]} />
+        <cylinderGeometry args={[0.113, 0.098, 1.24, seg]} />
         <meshStandardMaterial
           color={accentColor}
           emissive={accentColor}
@@ -154,7 +157,7 @@ export default function AircraftMesh({
       </mesh>
 
       {/* Swept main wings */}
-      <mesh geometry={wingGeo} position={[0, -0.02, 0.1]} castShadow>
+      <mesh geometry={wingGeo} position={[0, -0.02, 0.1]} castShadow={!lightweight}>
         <meshStandardMaterial color="#e5efec" metalness={0.42} roughness={0.28} />
       </mesh>
 

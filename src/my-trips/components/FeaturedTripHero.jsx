@@ -8,7 +8,6 @@ import {
   ChevronLeft,
   ChevronRight,
   CloudSun,
-  Compass,
   PlaneTakeoff,
   TicketCheck,
   Users,
@@ -19,7 +18,6 @@ import {
   PROGRESS_STAGES,
   computeProgressStage,
   formatTripDateRange,
-  getCountdownParts,
   getRouteTelemetry,
   getTripBounds,
   getTripStatus,
@@ -57,7 +55,6 @@ export default function FeaturedTripHero({
   const destinationLabel = trip?.userSelection?.location?.label || 'Saved Destination';
   const [photo, setPhoto] = useState(() => fallbackImageFor(destinationLabel));
   const [weather, setWeather] = useState(null);
-  const [now, setNow] = useState(() => new Date());
 
   useEffect(() => {
     const presetHit = CITY_CURATED_FALLBACKS.find(([rx]) => rx.test(destinationLabel));
@@ -95,20 +92,13 @@ export default function FeaturedTripHero({
     };
   }, [destinationLabel]);
 
-  const status = getTripStatus(trip, now);
-
-  useEffect(() => {
-    if (status !== 'upcoming') return undefined;
-    const id = setInterval(() => setNow(new Date()), 1000);
-    return () => clearInterval(id);
-  }, [status]);
+  const status = getTripStatus(trip);
 
   if (!trip) return null;
 
-  const { start, days } = getTripBounds(trip);
+  const { days } = getTripBounds(trip);
   const route = getRouteTelemetry(trip);
-  const countdown = start && status === 'upcoming' ? getCountdownParts(start, now) : null;
-  const activeStage = computeProgressStage(trip, now);
+  const activeStage = computeProgressStage(trip);
   const travelers = trip?.userSelection?.traveler || 'Travelers';
   const stayCount = Array.isArray(trip?.tripData?.hotels) ? trip.tripData.hotels.length : 0;
   const activityCount = (trip?.tripData?.itinerary || []).reduce(
@@ -192,39 +182,6 @@ export default function FeaturedTripHero({
             <span aria-hidden="true">·</span>
             <span>{days} {days === 1 ? 'Day' : 'Days'}</span>
           </p>
-
-          {/* Live Countdown Timer (or status summary) */}
-          {countdown ? (
-            <div className="ts-cmd-countdown" role="timer" aria-label="Time until departure">
-              <div className="ts-cmd-count-box">
-                <strong className="tabular-nums">{countdown.days}</strong>
-                <span>Days</span>
-              </div>
-              <div className="ts-cmd-count-box">
-                <strong className="tabular-nums">{countdown.hours}</strong>
-                <span>Hours</span>
-              </div>
-              <div className="ts-cmd-count-box">
-                <strong className="tabular-nums">{countdown.minutes}</strong>
-                <span>Minutes</span>
-              </div>
-              <div className="ts-cmd-count-box">
-                <strong className="tabular-nums">{countdown.seconds}</strong>
-                <span>Seconds</span>
-              </div>
-            </div>
-          ) : (
-            <div className="ts-cmd-countdown-alt">
-              <Compass size={16} aria-hidden="true" />
-              <span>
-                {status === 'ongoing'
-                  ? 'Journey active now — inspect today’s itinerary stops and live weather.'
-                  : status === 'completed'
-                    ? 'Journey archived — reopen highlights, stays, and saved travel notes anytime.'
-                    : 'Set travel dates in planner to activate live departure countdown.'}
-              </span>
-            </div>
-          )}
 
           {/* B. Interactive Trip Progress Tracker: Plan -> Book -> Prepare -> Travel -> Complete */}
           <div className="ts-cmd-stepper" aria-label="Trip progress stages">

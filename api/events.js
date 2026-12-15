@@ -12,10 +12,6 @@ const CATEGORY_RULES = {
   theatre: /\b(theatre|theater|stage play|drama|musical|performance|play)\b/i,
   arts: /\b(art|arts|culture|craft|painting|photography|gallery|museum)\b/i,
 };
-const ALL_EVENTS_CATEGORIES = [
-  'comedy', 'live-music', 'theatre', 'sports', 'exhibitions', 'festivals',
-  'dance', 'workshops', 'food-drinks', 'business', 'kids', 'art', 'open-mic',
-];
 
 const CITY_ALIASES = {
   delhi: 'new-delhi', 'new delhi': 'new-delhi', bengaluru: 'bangalore', gurugram: 'gurgaon',
@@ -46,6 +42,98 @@ function decodeHtml(value = '') {
       return Number.isInteger(n) && n >= 0 && n <= 0x10ffff ? String.fromCodePoint(n) : '';
     })
     .replace(/\s+/g, ' ').trim();
+}
+
+const TRACKER_OR_ICON_RE =
+  /(facebook\.com\/tr|doubleclick|google-analytics|googletagmanager|icons8|favicon|logo|avatar|placeholder|contact-us|email-|map\.png|whatsapp|pixel|1x1|IP_banner|india\.gov\.in\/.*\bbanner\b|\.(svg|ico|gif)(\?|$))/i;
+const BANNER_CACHE = new Map();
+const BANNER_CACHE_TTL_MS = 12 * 60 * 60 * 1000;
+
+function extractMetaOrBannerImage(html = '', baseUrl = '') {
+  if (!html) return '';
+  const metaPatterns = [
+    /<meta[^>]+property=["']og:image(?::secure_url)?["'][^>]+content=["']([^"']+)["']/i,
+    /<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:image(?::secure_url)?["']/i,
+    /<meta[^>]+name=["']twitter:image(?::src)?["'][^>]+content=["']([^"']+)["']/i,
+    /<meta[^>]+content=["']([^"']+)["'][^>]+name=["']twitter:image(?::src)?["']/i,
+  ];
+  for (const rx of metaPatterns) {
+    const m = html.match(rx);
+    if (m?.[1]) {
+      const resolved = absoluteUrl(m[1].replace(/&amp;/g, '&'), baseUrl);
+      if (resolved && !TRACKER_OR_ICON_RE.test(resolved)) return resolved;
+    }
+  }
+  const imgCandidates = [];
+  const imgRegex = /<img\b[^>]*\bsrc=["']([^"']+)["'][^>]*>/gi;
+  let imgMatch;
+  while ((imgMatch = imgRegex.exec(html)) && imgCandidates.length < 25) {
+    const rawSrc = imgMatch[1].replace(/&amp;/g, '&').trim();
+    const resolved = absoluteUrl(rawSrc, baseUrl);
+    if (!resolved || !/^https?:\/\//i.test(resolved) || TRACKER_OR_ICON_RE.test(resolved)) continue;
+    if (/\.(jpe?g|png|webp)(\?|$)/i.test(resolved)) {
+      const score = (/banner|hero|slider|poster|uploads\/202|featured/i.test(resolved) ? 2 : 0)
+        + (/website|event|fair|expo|cover/i.test(resolved) ? 1 : 0);
+      imgCandidates.push({ url: resolved, score });
+    }
+  }
+  imgCandidates.sort((a, b) => b.score - a.score);
+  return imgCandidates[0]?.url || '';
+}
+
+async function resolveCommonsEventPhoto(query = '') {
+  const cleanQ = String(query || '').trim();
+  if (!cleanQ) return '';
+  try {
+    const wpParams = new URLSearchParams({
+      action: 'query',
+      generator: 'search',
+      gsrsearch: cleanQ,
+      gsrlimit: '4',
+      prop: 'pageimages',
+      piprop: 'thumbnail|original',
+      pithumbsize: '900',
+      format: 'json',
+      origin: '*',
+    });
+    const wpRes = await fetch(`https://en.wikipedia.org/w/api.php?${wpParams}`, {
+      headers: { 'User-Agent': 'TripSphereEvents/1.0 (https://tripspherelive.netlify.app)' },
+      signal: AbortSignal.timeout(2200),
+    });
+    if (wpRes.ok) {
+      const data = await wpRes.json();
+      const pages = Object.values(data?.query?.pages || {}).sort((a, b) => (a.index || 0) - (b.index || 0));
+      for (const page of pages) {
+        const src = page?.thumbnail?.source || page?.original?.source || '';
+        if (src && !/(\.svg\b|\.(ico|gif)(\?|$))/i.test(src)) return src;
+      }
+    }
+  } catch {
+    // fallback empty
+  }
+  return '';
+}
+
+async function resolveEventBanner(event) {
+  if (event.image) return event.image;
+  const cacheKey = event.url || event.photoQuery || event.name;
+  const cached = BANNER_CACHE.get(cacheKey);
+  if (cached && Date.now() - cached.fetchedAt < BANNER_CACHE_TTL_MS) return cached.url;
+
+  let resolvedUrl = '';
+  if (event.url && !/google\.com\/search/i.test(event.url)) {
+    try {
+      const html = await fetchHtml(event.url, 2300);
+      resolvedUrl = extractMetaOrBannerImage(html, event.url);
+    } catch {
+      // site blocked or timed out; try Commons photo if available
+    }
+  }
+  if (!resolvedUrl && event.photoQuery) {
+    resolvedUrl = await resolveCommonsEventPhoto(event.photoQuery);
+  }
+  BANNER_CACHE.set(cacheKey, { url: resolvedUrl, fetchedAt: Date.now() });
+  return resolvedUrl;
 }
 
 function parseJsonLd(html) {
@@ -176,6 +264,7 @@ const VERIFIED_CALENDAR_EVENTS = [
     whyVisit: 'Experiences Delhi’s lively neighborhood winter bonfires, rewri-gajak sweets, and folk music before Makar Sankranti.',
     price: 'Community Celebration',
     url: 'https://www.drikpanchang.com/festivals/lohri/lohri-date-time.html?year=2027',
+    photoQuery: 'Lohri bonfire festival Punjab',
     source: 'DrikPanchang 2027 Calendar',
     cities: ['delhi', 'new delhi', 'gurugram', 'gurgaon', 'noida', 'amritsar', 'chandigarh'],
   },
@@ -192,6 +281,7 @@ const VERIFIED_CALENDAR_EVENTS = [
     whyVisit: 'Winter skies across Old Delhi fill with traditional kites alongside fresh seasonal til-gud laddoos and khichdi feasts.',
     price: 'Public Cultural Observance',
     url: 'https://www.drikpanchang.com/festivals/sankranti/makar-sankranti-date-time.html?year=2027',
+    photoQuery: 'Makar Sankranti kite flying India',
     source: 'DrikPanchang 2027 Calendar',
     countries: ['IN'],
   },
@@ -208,6 +298,7 @@ const VERIFIED_CALENDAR_EVENTS = [
     whyVisit: 'One of Asia’s largest book fairs with free literary sessions, rare Hindi/regional literature halls, and children’s activity zones.',
     price: 'Nominal entry ticket',
     url: 'https://www.nbtindia.gov.in/',
+    photoQuery: 'New Delhi World Book Fair Pragati Maidan',
     source: 'National Book Trust (NBT India)',
     cities: ['delhi', 'new delhi', 'noida', 'gurugram', 'gurgaon'],
   },
@@ -224,6 +315,7 @@ const VERIFIED_CALENDAR_EVENTS = [
     whyVisit: 'Iconic national spectacle in central New Delhi; verify Aamantran portal passes well ahead and plan around security diversions.',
     price: 'Official Pass / Public Holiday',
     url: 'https://www.india.gov.in/',
+    photoQuery: 'Republic Day parade Rajpath New Delhi',
     source: 'Government of India Official Calendar',
     cities: ['delhi', 'new delhi'],
   },
@@ -240,6 +332,7 @@ const VERIFIED_CALENDAR_EVENTS = [
     whyVisit: 'Free entry at Red Fort Lawns with all-India state handicrafts and regional cuisines assembled in one venue.',
     price: 'Free (ID check at entry)',
     url: 'https://tourism.gov.in/',
+    photoQuery: 'Red Fort Delhi',
     source: 'Ministry of Tourism, Govt of India',
     cities: ['delhi', 'new delhi'],
   },
@@ -256,13 +349,76 @@ const VERIFIED_CALENDAR_EVENTS = [
     whyVisit: 'Historic brass and pipes-and-drums concert in open twilight along Raisina Hill.',
     price: 'Official Invitation / Pass',
     url: 'https://www.india.gov.in/',
+    photoQuery: 'Beating Retreat ceremony Vijay Chowk New Delhi',
     source: 'Ministry of Defence, Govt of India',
     cities: ['delhi', 'new delhi'],
   },
 ];
 
 function verifiedCalendarEventsForWindow(cityRaw, countryCode, start, end) {
-  return VERIFIED_CALENDAR_EVENTS.filter((item) => {
+  const startYear = Number(start.slice(0, 4)) || new Date().getFullYear();
+  const endYear = Number(end.slice(0, 4)) || startYear;
+  const dynamicAnnual = [];
+  for (let yr = startYear; yr <= endYear; yr += 1) {
+    if (yr !== 2026) {
+      dynamicAnnual.push({
+        id: `cal-in-christmas-${yr}`,
+        name: 'Christmas Day Celebrations & Public Holiday',
+        category: 'festivals',
+        date: `${yr}-12-25`,
+        endDate: `${yr}-12-25`,
+        duration: `1 day (25 Dec ${yr})`,
+        time: 'All day',
+        venue: 'Sacred Heart Cathedral, City Markets & Civic Centres',
+        description: 'Gazetted public holiday marked by choral services, winter markets, and festive lighting across major cities.',
+        whyVisit: 'Evening illuminations, seasonal bakeries, and heritage cathedral choral performances.',
+        price: 'Public Observance',
+        url: 'https://www.india.gov.in/',
+        photoQuery: 'Sacred Heart Cathedral New Delhi',
+        source: 'India Gazetted Holiday Calendar',
+        countries: ['IN'],
+      });
+    }
+    if (yr > 2027) {
+      dynamicAnnual.push(
+        {
+          id: `cal-delhi-republicday-${yr}`,
+          name: `${yr - 1949}th Republic Day Parade ${yr}`,
+          category: 'festivals',
+          date: `${yr}-01-26`,
+          endDate: `${yr}-01-26`,
+          duration: `1 morning (26 Jan ${yr})`,
+          time: '09:30 IST onwards',
+          venue: 'Kartavya Path (Rashtrapati Bhavan to India Gate), New Delhi',
+          description: 'India’s national ceremonial parade featuring state cultural tableaux, defence contingents, and Air Force flypast.',
+          whyVisit: 'Annual Republic Day spectacle along Kartavya Path.',
+          price: 'Official Pass / Public Holiday',
+          url: 'https://www.india.gov.in/',
+          photoQuery: 'Republic Day parade Rajpath New Delhi',
+          source: 'Government of India Official Calendar',
+          cities: ['delhi', 'new delhi'],
+        },
+        {
+          id: `cal-delhi-beatingretreat-${yr}`,
+          name: `Beating Retreat Ceremony ${yr}`,
+          category: 'music',
+          date: `${yr}-01-29`,
+          endDate: `${yr}-01-29`,
+          duration: `1 evening (29 Jan ${yr})`,
+          time: '17:00 IST onwards',
+          venue: 'Vijay Chowk, Raisina Hill, New Delhi',
+          description: 'Traditional sunset military band ceremony marking the close of Republic Day festivities.',
+          whyVisit: 'Historic military brass and pipes-and-drums concert in twilight along Raisina Hill.',
+          price: 'Official Invitation / Pass',
+          url: 'https://www.india.gov.in/',
+          photoQuery: 'Beating Retreat ceremony Vijay Chowk New Delhi',
+          source: 'Ministry of Defence, Govt of India',
+          cities: ['delhi', 'new delhi'],
+        },
+      );
+    }
+  }
+  return [...VERIFIED_CALENDAR_EVENTS, ...dynamicAnnual].filter((item) => {
     const itemEnd = item.endDate || item.date;
     const overlaps = item.date <= end && itemEnd >= start;
     if (!overlaps) return false;
@@ -321,7 +477,11 @@ function eventDetailLinks(html, source, baseUrl, limit = 10) {
 async function fetchProviderPage(url, source) {
   try {
     const html = await fetchHtml(url);
-    const direct = parseJsonLd(html).map((item) => eventFromStructuredData(item, url, source)).filter(Boolean);
+    const fallbackBanner = extractMetaOrBannerImage(html, url);
+    const direct = parseJsonLd(html)
+      .map((item) => eventFromStructuredData(item, url, source))
+      .filter(Boolean)
+      .map((ev) => (ev.image ? ev : { ...ev, image: fallbackBanner }));
     const links = eventDetailLinks(html, source, url, source === 'AllEvents' ? 42 : source === 'District' ? 36 : source === 'GigsNShows' ? 48 : 18);
     return { events: direct, links };
   } catch (error) {
@@ -336,9 +496,11 @@ async function fetchEventDetails(urlsWithSource, start, end) {
     capped.map(async ({ url, source }) => {
       try {
         const html = await fetchHtml(url, 2200);
+        const pageBanner = extractMetaOrBannerImage(html, url);
         return parseJsonLd(html)
           .map((item) => eventFromStructuredData(item, url, source))
-          .filter(Boolean);
+          .filter(Boolean)
+          .map((ev) => (ev.image ? ev : { ...ev, image: pageBanner }));
       } catch {
         return [];
       }
@@ -607,6 +769,16 @@ export default async function handler(req, res) {
     .filter((event) => matchesCategory(event, category))
     .filter((event) => matchesSearch(event, search))
     .slice(0, 180);
+
+  // Enrich top visible events missing images from official pages or Wikimedia Commons (cap at 10)
+  const missingBannerEvents = combinedRaw.filter((ev) => !ev.image).slice(0, 10);
+  if (missingBannerEvents.length) {
+    const resolvedBanners = await Promise.all(missingBannerEvents.map((ev) => resolveEventBanner(ev)));
+    missingBannerEvents.forEach((ev, idx) => {
+      if (resolvedBanners[idx]) ev.image = resolvedBanners[idx];
+    });
+  }
+
   return res.status(200).json({
     live: combinedRaw.length > 0,
     events: combinedRaw,

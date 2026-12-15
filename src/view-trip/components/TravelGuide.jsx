@@ -1,5 +1,5 @@
 /* eslint-disable react/prop-types */
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Bookmark,
   BookOpen,
@@ -8,23 +8,17 @@ import {
   Compass,
   ExternalLink,
   Hospital,
-  Lock,
   MapPin,
-  MessageSquare,
   PhoneCall,
-  Send,
   ShieldAlert,
   ShoppingBag,
   Sparkles,
-  Unlock,
   Utensils,
 } from 'lucide-react';
 import { getDestinationImage } from '@/service/ImageService';
 import { getLiveEvents } from '@/service/TravelApi';
 import { buildWeatherPackingList, resolveCountryFacts } from '@/service/TravelGuideData';
-import { answerGuideQuestion, buildDestinationGuideContent, prioritizeGuideEvents } from '@/service/CuratedGuideDetails';
-import { loadLeaflet } from '@/service/LeafletLoader';
-import { setupMapScrollGuard } from '@/service/LeafletInteractionLock';
+import { buildDestinationGuideContent, prioritizeGuideEvents } from '@/service/CuratedGuideDetails';
 import { useLenis } from '@/context/LenisContextValue';
 
 const GUIDE_SECTIONS = [
@@ -36,21 +30,6 @@ const GUIDE_SECTIONS = [
   { id: 'tg-emergency', label: 'Emergency Numbers', Icon: PhoneCall },
   { id: 'tg-essentials', label: 'Travel Essentials', Icon: CloudSun },
 ];
-
-const STARTER_QUESTIONS = [
-  'What food & street eats should I try?',
-  'Which markets are best & what should I buy?',
-  'What festivals happen during my dates?',
-  'What are the local rules, laws & scams?',
-  'What languages & phrases help here?',
-  'What should I pack for this forecast?',
-];
-
-function parseGeo(str) {
-  if (!str) return null;
-  const parts = String(str).split(',').map((s) => Number(s.trim()));
-  return Number.isFinite(parts[0]) && Number.isFinite(parts[1]) ? parts : null;
-}
 
 function readBookmarks(tripId) {
   try {
@@ -67,7 +46,6 @@ export default function TravelGuide({ trip, weather = [] }) {
   const city = selection.location?.city || destinationLabel.split(',')[0].trim();
   const startDate = selection.startDate || '';
   const itinerary = useMemo(() => trip?.tripData?.itinerary || [], [trip?.tripData?.itinerary]);
-  const destCoords = selection.location?.location;
 
   const daysCount = Number(selection.noOfDays) || itinerary.length || 3;
   const endDate = useMemo(() => {
@@ -84,21 +62,8 @@ export default function TravelGuide({ trip, weather = [] }) {
   const [showAllEvents, setShowAllEvents] = useState(false);
   const [eventsLoading, setEventsLoading] = useState(false);
   const [activeCategory, setActiveCategory] = useState('tg-food');
-  const [mapFilter, setMapFilter] = useState('all');
-  const [mapUnlocked, setMapUnlocked] = useState(false);
   const [bookmarks, setBookmarks] = useState(() => readBookmarks(trip?.id));
-  const [chatInput, setChatInput] = useState('');
-  const [messages, setMessages] = useState([
-    {
-      role: 'assistant',
-      text: `Welcome to the ${city} Travel Guide. Ask about local dishes, street food, markets, festivals during your dates, cultural etiquette, rules & safety, or packing.`,
-      tag: 'Curated & Trip Guide Ready',
-    },
-  ]);
 
-  const mapContainerRef = useRef(null);
-  const mapWrapRef = useRef(null);
-  const mapGuardRef = useRef(null);
   const { scrollTo } = useLenis();
   const countryFacts = useMemo(() => resolveCountryFacts(destinationLabel), [destinationLabel]);
   const packingList = useMemo(() => buildWeatherPackingList(weather), [weather]);
@@ -119,14 +84,7 @@ export default function TravelGuide({ trip, weather = [] }) {
 
   useEffect(() => {
     setBookmarks(readBookmarks(trip?.id));
-    setMessages([
-      {
-        role: 'assistant',
-        text: `Welcome to the ${city} Travel Guide. Ask about local dishes, street food, markets, festivals during your dates, cultural etiquette, rules & safety, or packing.`,
-        tag: 'Curated & Trip Guide Ready',
-      },
-    ]);
-  }, [trip?.id, city]);
+  }, [trip?.id]);
 
   useEffect(() => {
     try {
@@ -161,119 +119,8 @@ export default function TravelGuide({ trip, weather = [] }) {
     };
   }, [destinationLabel, city, startDate, endDate]);
 
-  const mapPins = useMemo(() => {
-    const pins = [];
-    itinerary.forEach((day, idx) => {
-      (day?.plan || []).forEach((stop) => {
-        const coords = parseGeo(stop.geo_coordinates);
-        if (coords) {
-          pins.push({
-            name: stop.place,
-            category: /food|cafe|restaurant|market/i.test(stop.category) ? 'food' : 'culture',
-            label: `Day ${idx + 1} · ${stop.place}`,
-            lat: coords[0],
-            lng: coords[1],
-          });
-        }
-      });
-    });
-    if (destCoords?.lat && destCoords?.lng && !pins.length) {
-      pins.push({
-        name: city,
-        category: 'culture',
-        label: `${city} center`,
-        lat: Number(destCoords.lat),
-        lng: Number(destCoords.lng),
-      });
-    }
-    return pins;
-  }, [itinerary, destCoords, city]);
-
-  useEffect(() => {
-    const el = mapContainerRef.current;
-    const wrap = mapWrapRef.current;
-    if (!el || !wrap || !mapPins.length) return undefined;
-    const filtered = mapFilter === 'all' ? mapPins : mapPins.filter((p) => p.category === mapFilter);
-    const pointsToDraw = filtered.length ? filtered : mapPins;
-
-    let active = true;
-    let map;
-    loadLeaflet()
-      .then((L) => {
-        if (!active || !mapContainerRef.current) return;
-        const center = [pointsToDraw[0].lat, pointsToDraw[0].lng];
-        map = L.map(el, {
-          scrollWheelZoom: false,
-          dragging: false,
-          touchZoom: false,
-          doubleClickZoom: false,
-          attributionControl: true,
-        }).setView(center, 12);
-        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-          maxZoom: 18,
-          attribution: '© OpenStreetMap contributors',
-        }).addTo(map);
-        const markers = pointsToDraw.map((p) =>
-          L.circleMarker([p.lat, p.lng], {
-            radius: 7,
-            color: '#fff',
-            weight: 2.5,
-            fillColor: p.category === 'food' ? '#c27d2b' : '#0b7a69',
-            fillOpacity: 1,
-          })
-            .addTo(map)
-            .bindPopup(p.label),
-        );
-        if (markers.length > 1) {
-          const group = L.featureGroup(markers);
-          map.fitBounds(group.getBounds(), { padding: [28, 28] });
-        }
-        mapGuardRef.current = setupMapScrollGuard(L, map, wrap, {
-          onLockChange: (unlocked) => {
-            if (active) setMapUnlocked(unlocked);
-          },
-        });
-        window.setTimeout(() => map?.invalidateSize(), 0);
-      })
-      .catch(() => {});
-
-    return () => {
-      active = false;
-      mapGuardRef.current?.cleanup?.();
-      mapGuardRef.current = null;
-      map?.remove();
-    };
-  }, [mapPins, mapFilter]);
-
   const toggleBookmark = (id) => {
     setBookmarks((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
-  };
-
-  const askAssistant = (questionText) => {
-    const q = String(questionText || chatInput).trim();
-    if (!q) return;
-    setChatInput('');
-    const answerText = answerGuideQuestion({
-      question: q,
-      city,
-      destinationLabel,
-      startDate,
-      endDate,
-      guide,
-      eventsData,
-      countryFacts,
-      packingList,
-      itinerary,
-    });
-    setMessages((prev) => [
-      ...prev,
-      { role: 'user', text: q },
-      {
-        role: 'assistant',
-        text: answerText,
-        tag: guide.isCuratedCity ? `Curated ${city} Guide · Trip Data` : 'Trip Context Guide Assistant',
-      },
-    ]);
   };
 
   return (
@@ -283,10 +130,10 @@ export default function TravelGuide({ trip, weather = [] }) {
           <div className="section-kicker">
             <BookOpen size={14} aria-hidden="true" /> FIRST-TIME VISITOR HANDBOOK
           </div>
-          <h2 id="ts-guide-heading">{city} Travel Guide &amp; Local Assistant</h2>
+          <h2 id="ts-guide-heading">{city} Travel Guide</h2>
           <span>
             Structured traveller handbook: authentic local cuisine, verified dated festivals, cultural
-            etiquette, specific shopping bazaars, laws vs safety customs, and offline assistant.
+            etiquette, specific shopping bazaars, and laws vs safety customs.
           </span>
         </div>
       </div>
@@ -736,106 +583,6 @@ export default function TravelGuide({ trip, weather = [] }) {
             </div>
           </details>
         </div>
-
-        <aside className="ts-guide-sidebar">
-          <div className="ts-guide-map-card">
-            <div className="ts-guide-map-head">
-              <div>
-                <small>DISTRICT PINBOARD</small>
-                <h4>{city} Interactive Map</h4>
-              </div>
-              <div className="ts-guide-map-filters">
-                {['all', 'culture', 'food'].map((f) => (
-                  <button
-                    key={f}
-                    type="button"
-                    aria-pressed={mapFilter === f}
-                    className={mapFilter === f ? 'active' : ''}
-                    onClick={() => setMapFilter(f)}
-                  >
-                    {f === 'all' ? 'All' : f === 'culture' ? 'Sights' : 'Food'}
-                  </button>
-                ))}
-              </div>
-            </div>
-            {mapPins.length ? (
-              <div ref={mapWrapRef} className="ts-map-guard-wrap">
-                <div ref={mapContainerRef} className="ts-guide-leaflet" />
-                {!mapUnlocked ? (
-                  <button
-                    type="button"
-                    className="ts-map-lock-shield"
-                    onClick={() => mapGuardRef.current?.unlock?.()}
-                    aria-label="Unlock district map to zoom and pan"
-                  >
-                    <span className="ts-map-lock-badge">
-                      <Unlock size={12} aria-hidden="true" /> Click map to zoom &amp; drag
-                    </span>
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    className="ts-map-unlock-bar"
-                    onClick={() => mapGuardRef.current?.lock?.()}
-                  >
-                    <Lock size={12} aria-hidden="true" /> Lock map to scroll page
-                  </button>
-                )}
-              </div>
-            ) : (
-              <div className="ts-guide-map-empty">
-                <MapPin size={18} aria-hidden="true" />
-                <span>Coordinates unavailable for district pinboard.</span>
-              </div>
-            )}
-          </div>
-
-          <div className="ts-guide-chat-card">
-            <div className="ts-guide-chat-head">
-              <MessageSquare size={17} aria-hidden="true" />
-              <div>
-                <h4>{city} Destination Assistant</h4>
-                <small>Curated guide data · live events &amp; itinerary (no API key required)</small>
-              </div>
-            </div>
-
-            <div className="ts-guide-starters">
-              {STARTER_QUESTIONS.map((q) => (
-                <button key={q} type="button" onClick={() => askAssistant(q)}>
-                  {q}
-                </button>
-              ))}
-            </div>
-
-            <div className="ts-guide-messages" role="log" aria-live="polite" data-lenis-prevent>
-              {messages.map((m, idx) => (
-                <div key={idx} className={`ts-guide-msg is-${m.role}`}>
-                  {m.tag && <small>{m.tag}</small>}
-                  <p>{m.text}</p>
-                </div>
-              ))}
-            </div>
-
-            <form
-              className="ts-guide-chat-form"
-              onSubmit={(e) => {
-                e.preventDefault();
-                askAssistant(chatInput);
-              }}
-            >
-              <input
-                type="text"
-                value={chatInput}
-                onChange={(e) => setChatInput(e.target.value)}
-                placeholder={`Ask about ${city} food, markets, festivals, rules…`}
-                aria-label={`Ask destination guide question about ${city}`}
-              />
-              <button type="submit" disabled={!chatInput.trim()} aria-label="Send question">
-                <Send size={15} aria-hidden="true" />
-              </button>
-            </form>
-          </div>
-        </aside>
       </div>
     </section>
   );

@@ -6,6 +6,7 @@ import {
   Trophy, Utensils, MapPin,
 } from 'lucide-react';
 import { getLiveEvents } from '@/service/TravelApi';
+import { selectIllustrativeVisual } from '@/service/IllustrativeFallback';
 import './LiveEvents.css';
 
 const CATEGORIES = [
@@ -59,13 +60,39 @@ function formatEventDates(event) {
 function EventCard({ event }) {
   const [imageFailed, setImageFailed] = useState(false);
   const category = CATEGORIES.find((item) => item.id === event.category)?.label || event.category || 'Local event';
+  const illustrative = selectIllustrativeVisual({
+    name: event.name,
+    category: event.category,
+    details: event.description,
+    kind: 'event',
+  });
+  const hasRealImage = Boolean(event.image) && !imageFailed;
   return (
     <article className="event-card live-event-card">
       <div className="live-event-image-wrap">
-        {event.image && !imageFailed
-          ? <img src={event.image} alt={`${event.name} event banner`} loading="lazy" onError={() => setImageFailed(true)} />
-          : <div className="live-event-image-fallback" aria-label="Event image unavailable"><CalendarDays size={26} /><span>Event image unavailable</span></div>}
-        <span className="live-event-source">{event.source}</span>
+        {hasRealImage ? (
+          <img
+            src={event.image}
+            alt={`${event.name} event banner`}
+            width={480}
+            height={300}
+            loading="lazy"
+            decoding="async"
+            onError={() => setImageFailed(true)}
+          />
+        ) : (
+          <img
+            src={illustrative.src}
+            alt={`Illustrative AI artwork representing ${event.name}`}
+            width={480}
+            height={300}
+            loading="lazy"
+            decoding="async"
+          />
+        )}
+        <span className="live-event-source">
+          {hasRealImage ? event.source : `AI Illustration · ${event.source}`}
+        </span>
       </div>
       <div className="event-body">
         <span className="event-category">{category}</span>

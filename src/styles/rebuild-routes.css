@@ -498,7 +498,7 @@
 
 .ts-guide-layout {
   display: grid;
-  grid-template-columns: minmax(0, 1.35fr) minmax(320px, 0.9fr);
+  grid-template-columns: minmax(0, 1fr);
   gap: 20px;
   align-items: start;
 }
@@ -2589,6 +2589,17 @@
 
 .ts-cmd-search input::placeholder {
   color: var(--ts-ink-muted);
+}
+
+.ts-cmd-search-clear {
+  border: none;
+  background: transparent;
+  color: var(--ts-ink-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px;
+  cursor: pointer;
 }
 
 .ts-cmd-view-toggle {

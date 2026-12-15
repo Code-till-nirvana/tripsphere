@@ -1,8 +1,9 @@
 /* eslint-disable react/prop-types */
 import { useEffect, useState } from 'react';
-import { CalendarDays, ExternalLink, MapPin, Star, Users, X } from 'lucide-react';
+import { CalendarDays, ExternalLink, MapPin, Sparkles, Star, Users, X } from 'lucide-react';
 import { getPlaceImageWithNearbyRecord } from '@/service/ImageService';
 import { buildHotelProviderLinks } from '@/service/HotelLinks';
+import { selectIllustrativeVisual } from '@/service/IllustrativeFallback';
 
 export default function HotelCardItem({ hotel, destination, trip }) {
   const [photo, setPhoto] = useState(null);
@@ -78,6 +79,12 @@ export default function HotelCardItem({ hotel, destination, trip }) {
   const activeCandidate = photo?.candidates?.[candidateIdx];
   const imgSrc = activeCandidate?.url || (candidateIdx === 0 ? photo?.url : '');
   const imgSourceUrl = activeCandidate?.sourceUrl || photo?.sourceUrl;
+  const illustrative = selectIllustrativeVisual({
+    name: hotelName,
+    category: 'hotel',
+    details: hotelAddress,
+    kind: 'hotel',
+  });
   const handleImgError = () => {
     if (photo?.candidates && candidateIdx + 1 < photo.candidates.length) {
       setCandidateIdx((i) => i + 1);
@@ -110,17 +117,25 @@ export default function HotelCardItem({ hotel, destination, trip }) {
               onError={handleImgError}
             />
           ) : (
-            <div className="hotel-photo-fallback">
-              <MapPin size={24} aria-hidden="true" />
-              <span>Hotel photo unavailable</span>
-            </div>
+            <img
+              src={illustrative.src}
+              alt={`Illustrative AI artwork representing ${hotel?.name || 'hotel'}`}
+              width={480}
+              height={320}
+              loading="lazy"
+              decoding="async"
+            />
           )}
         </a>
-        {imgSrc && (
+        {imgSrc ? (
           <div className="place-image-attribution">
             <a href={imgSourceUrl} target="_blank" rel="noreferrer">
               Photo: {photo.creator || 'Wikimedia Commons'} · {photo.license?.name || 'Source'}
             </a>
+          </div>
+        ) : (
+          <div className="place-image-attribution is-illustrative">
+            <span><Sparkles size={10} aria-hidden="true" /> {illustrative.label}</span>
           </div>
         )}
         <div className="hotel-card-body">

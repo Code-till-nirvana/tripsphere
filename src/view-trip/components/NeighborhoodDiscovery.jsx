@@ -4,6 +4,7 @@ import { Compass, ExternalLink, MapPin, Search, Utensils, Coffee, ShoppingBag, T
 import { discoverPlaces, isSafeTouristPlace } from '@/service/PlacesService';
 import { getPlaceImageWithNearbyRecord } from '@/service/ImageService';
 import { getCuratedExploreList } from '@/service/CuratedDestinationGuide';
+import { selectIllustrativeVisual } from '@/service/IllustrativeFallback';
 
 const CATEGORIES = [
   { label: 'Attractions', query: 'attractions', icon: Landmark },
@@ -21,13 +22,14 @@ function coords(value) {
   return value.lat !== undefined ? { lat: Number(value.lat), lng: Number(value.lng) } : null;
 }
 
-function DiscoveryPhoto({ photo, name }) {
+function DiscoveryPhoto({ photo, name, category = '', address = '' }) {
   const [candidateIdx, setCandidateIdx] = useState(0);
   const [failed, setFailed] = useState(false);
   useEffect(() => { setFailed(false); setCandidateIdx(0); }, [photo?.url]);
   const activeCandidate = photo?.candidates?.[candidateIdx];
   const imgSrc = activeCandidate?.url || (candidateIdx === 0 ? photo?.url : '');
   const imgSourceUrl = activeCandidate?.sourceUrl || photo?.sourceUrl;
+  const illustrative = selectIllustrativeVisual({ name, category, details: address, kind: 'attraction' });
   const handleErr = () => {
     if (photo?.candidates && candidateIdx + 1 < photo.candidates.length) {
       setCandidateIdx((i) => i + 1);
@@ -35,7 +37,12 @@ function DiscoveryPhoto({ photo, name }) {
       setFailed(true);
     }
   };
-  if (!imgSrc || failed) return <div className="discovery-photo"><Compass size={25} /><span>Photo unavailable</span></div>;
+  if (!imgSrc || failed) {
+    return <div className="discovery-photo-wrap">
+      <img src={illustrative.src} alt={`Illustrative AI artwork representing ${name}`} loading="lazy" decoding="async" />
+      <span className="discovery-photo-credit is-illustrative">{illustrative.label}</span>
+    </div>;
+  }
   return <div className="discovery-photo-wrap">
     <img src={imgSrc} alt={`${name} photo`} loading="lazy" onError={handleErr} />
     <a className="discovery-photo-credit" href={imgSourceUrl} target="_blank" rel="noreferrer">{photo.nearby ? `Nearby photo: ${photo.title}` : 'Photo'} · {photo.creator || 'Wikimedia Commons'} · {photo.license?.name || 'Source'}</a>
@@ -115,7 +122,7 @@ export default function NeighborhoodDiscovery({ trip }) {
     <div className="discovery-results-grid">
       {loading ? [1, 2, 3, 4].map((item) => <div className="discovery-card skeleton-card" key={item}><div /><div className="event-body"><div className="skeleton-line short" /><div className="skeleton-line" /></div></div>)
         : places.length ? places.map((place, index) => <article className="discovery-card" key={place.id || index}>
-          <DiscoveryPhoto photo={place.photo} name={place.name} />
+          <DiscoveryPhoto photo={place.photo} name={place.name} category={place.category} address={place.address} />
           <div className="discovery-body"><div className="discovery-number">{index + 1}</div><div><h3>{place.name}</h3><p>{place.address || city}</p><div className="discovery-meta">{place.rating ? `★ ${place.rating}` : 'Verified map place'} · {place.category}</div><a href={place.uri} target="_blank" rel="noreferrer" className="small-btn">Open in Maps <ExternalLink size={12} /></a></div></div>
         </article>)
         : <div className="discovery-empty"><Search size={20} /><div><b>No matching places found.</b><p>Try another category or open the destination in Maps for more places.</p></div></div>}

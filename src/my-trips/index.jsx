@@ -73,30 +73,51 @@ export default function MyTrips() {
       const status = getTripStatus(t);
       if (activeFilter !== 'all' && status !== activeFilter) return false;
       if (!q) return true;
-      const dest = (t?.userSelection?.location?.label || '').toLowerCase();
-      const origin = (t?.userSelection?.origin?.label || '').toLowerCase();
-      return dest.includes(q) || origin.includes(q);
+      const originObj = t?.userSelection?.origin;
+      const destObj = t?.userSelection?.location;
+      const haystack = [
+        typeof destObj === 'string' ? destObj : destObj?.label,
+        destObj?.city,
+        destObj?.admin1,
+        destObj?.country,
+        typeof originObj === 'string' ? originObj : originObj?.label,
+        originObj?.city,
+        originObj?.admin1,
+        originObj?.country,
+        t?.tripData?.destination,
+        t?.tripData?.origin,
+        t?.userSelection?.traveler,
+        t?.userSelection?.startDate,
+        t?.userSelection?.endDate,
+      ]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase();
+      return haystack.includes(q);
     });
   }, [userTrips, activeFilter, searchQuery]);
 
-  const featuredIndex = useMemo(() => {
-    if (!userTrips.length) return 0;
-    const idx = userTrips.findIndex((t) => t.id === featuredId);
-    return idx >= 0 ? idx : 0;
-  }, [userTrips, featuredId]);
+  const hasSearchOrFilter = Boolean(searchQuery.trim()) || activeFilter !== 'all';
+  const heroPool = hasSearchOrFilter ? filteredTrips : userTrips;
 
-  const featuredTrip = userTrips[featuredIndex] || null;
+  const featuredIndex = useMemo(() => {
+    if (!heroPool.length) return 0;
+    const idx = heroPool.findIndex((t) => t.id === featuredId);
+    return idx >= 0 ? idx : 0;
+  }, [heroPool, featuredId]);
+
+  const featuredTrip = heroPool[featuredIndex] || null;
 
   const handlePrevFeatured = () => {
-    if (userTrips.length < 2) return;
-    const nextIdx = (featuredIndex - 1 + userTrips.length) % userTrips.length;
-    setFeaturedId(userTrips[nextIdx].id);
+    if (heroPool.length < 2) return;
+    const nextIdx = (featuredIndex - 1 + heroPool.length) % heroPool.length;
+    setFeaturedId(heroPool[nextIdx].id);
   };
 
   const handleNextFeatured = () => {
-    if (userTrips.length < 2) return;
-    const nextIdx = (featuredIndex + 1) % userTrips.length;
-    setFeaturedId(userTrips[nextIdx].id);
+    if (heroPool.length < 2) return;
+    const nextIdx = (featuredIndex + 1) % heroPool.length;
+    setFeaturedId(heroPool[nextIdx].id);
   };
 
   const handleUpdateStage = (tripId, stageIdx) => {
@@ -170,6 +191,16 @@ export default function MyTrips() {
                 placeholder="Search destination or origin..."
                 aria-label="Search saved trips"
               />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery('')}
+                  aria-label="Clear search"
+                  className="ts-cmd-search-clear"
+                >
+                  <X size={14} aria-hidden="true" />
+                </button>
+              )}
             </div>
 
             <div className="ts-cmd-view-toggle" role="group" aria-label="View layout">
@@ -231,65 +262,69 @@ export default function MyTrips() {
         {userTrips.length ? (
           <>
             {/* A + B. Featured Trip Card & Interactive Progress Tracker */}
-            <FeaturedTripHero
-              trip={featuredTrip}
-              totalTrips={userTrips.length}
-              currentIndex={featuredIndex}
-              onPrev={handlePrevFeatured}
-              onNext={handleNextFeatured}
-              onUpdateStage={handleUpdateStage}
-              onOpenTool={setActiveTool}
-            />
+            {featuredTrip && (
+              <>
+                <FeaturedTripHero
+                  trip={featuredTrip}
+                  totalTrips={heroPool.length}
+                  currentIndex={featuredIndex}
+                  onPrev={handlePrevFeatured}
+                  onNext={handleNextFeatured}
+                  onUpdateStage={handleUpdateStage}
+                  onOpenTool={setActiveTool}
+                />
 
-            {/* C. Quick Actions Bar */}
-            <section className="ts-cmd-quick-bar" aria-label="Trip quick actions">
-              <Link to={`/view-trip/${featuredTrip?.id}`} className="ts-cmd-quick-action">
-                <MapPin size={16} aria-hidden="true" />
-                <div>
-                  <strong>View Itinerary</strong>
-                  <span>Day-by-day route &amp; activities</span>
-                </div>
-              </Link>
-              <button
-                type="button"
-                className="ts-cmd-quick-action"
-                onClick={() => setActiveTool('bookings')}
-              >
-                <TicketCheck size={16} aria-hidden="true" />
-                <div>
-                  <strong>My Bookings</strong>
-                  <span>Transport PNR &amp; hotel vouchers</span>
-                </div>
-              </button>
-              <button
-                type="button"
-                className="ts-cmd-quick-action"
-                onClick={() => setActiveTool('documents')}
-              >
-                <FileText size={16} aria-hidden="true" />
-                <div>
-                  <strong>Travel Documents</strong>
-                  <span>IDs, passes &amp; offline checklist</span>
-                </div>
-              </button>
-              <button
-                type="button"
-                className="ts-cmd-quick-action"
-                onClick={() => setActiveTool('alerts')}
-              >
-                <Bell size={16} aria-hidden="true" />
-                <div>
-                  <strong>Trip Alerts</strong>
-                  <span>Weather &amp; departure reminders</span>
-                </div>
-              </button>
-            </section>
+                {/* C. Quick Actions Bar */}
+                <section className="ts-cmd-quick-bar" aria-label="Trip quick actions">
+                  <Link to={`/view-trip/${featuredTrip?.id}`} className="ts-cmd-quick-action">
+                    <MapPin size={16} aria-hidden="true" />
+                    <div>
+                      <strong>View Itinerary</strong>
+                      <span>Day-by-day route &amp; activities</span>
+                    </div>
+                  </Link>
+                  <button
+                    type="button"
+                    className="ts-cmd-quick-action"
+                    onClick={() => setActiveTool('bookings')}
+                  >
+                    <TicketCheck size={16} aria-hidden="true" />
+                    <div>
+                      <strong>My Bookings</strong>
+                      <span>Transport PNR &amp; hotel vouchers</span>
+                    </div>
+                  </button>
+                  <button
+                    type="button"
+                    className="ts-cmd-quick-action"
+                    onClick={() => setActiveTool('documents')}
+                  >
+                    <FileText size={16} aria-hidden="true" />
+                    <div>
+                      <strong>Travel Documents</strong>
+                      <span>IDs, passes &amp; offline checklist</span>
+                    </div>
+                  </button>
+                  <button
+                    type="button"
+                    className="ts-cmd-quick-action"
+                    onClick={() => setActiveTool('alerts')}
+                  >
+                    <Bell size={16} aria-hidden="true" />
+                    <div>
+                      <strong>Trip Alerts</strong>
+                      <span>Weather &amp; departure reminders</span>
+                    </div>
+                  </button>
+                </section>
 
-            {/* D + E. Two-Column Interactive Workspace: Calendar & Route Map */}
-            <section className="ts-cmd-two-col">
-              <TripCalendarWidget trips={userTrips} featuredTrip={featuredTrip} />
-              <TripRouteMapCard trip={featuredTrip} />
-            </section>
+                {/* D + E. Two-Column Interactive Workspace: Calendar & Route Map */}
+                <section className="ts-cmd-two-col">
+                  <TripCalendarWidget trips={userTrips} featuredTrip={featuredTrip} />
+                  <TripRouteMapCard trip={featuredTrip} />
+                </section>
+              </>
+            )}
 
             {/* F. All Trips Collection with Filter Tabs */}
             <section className="ts-cmd-collection" aria-label="Saved trips collection">
@@ -349,7 +384,7 @@ export default function MyTrips() {
             </div>
             <h2>Your Travel Command Centre is ready</h2>
             <p>
-              Plan your first trip to unlock live departure countdowns, calendar scheduling,
+              Plan your first trip to unlock calendar scheduling,
               booking tracking, and interactive route maps.
             </p>
             <button

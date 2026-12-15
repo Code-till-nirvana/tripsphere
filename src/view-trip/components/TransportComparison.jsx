@@ -298,7 +298,7 @@ function TrainResult({ train, travellers, selected, selectedClass, onSelect, onS
   </article>;
 }
 
-function FlightResult({ flight, travellers, selected, onSelect, mmtUrl, googleUrl }) {
+function FlightResult({ flight, travellers, selected, onSelect, mmtUrl, cleartripUrl, googleUrl }) {
   const stopsLabel = flight.stops == null
     ? 'Stops not returned'
     : flight.stops === 0
@@ -306,12 +306,16 @@ function FlightResult({ flight, travellers, selected, onSelect, mmtUrl, googleUr
       : `${flight.stops} stop${flight.stops === 1 ? '' : 's'}${flight.via ? ` · via ${flight.via}` : ''}`;
   const depInfo = [flight.departure || '—', flight.departureAirport].filter(Boolean).join(' ');
   const arrInfo = [flight.arrival || '—', flight.arrivalAirport].filter(Boolean).join(' ');
+  const airlinePrefix = String(flight.flightNumber || '').split('-')[0] || '';
   const bookMmt = flight.bookingUrl || mmtUrl;
+  const bookCleartrip = flight.cleartripUrl || cleartripUrl;
+  const bookIndigo = /indigo/i.test(flight.airline || '') || airlinePrefix === '6E' ? flight.indigoUrl : '';
   const bookGoogle = flight.googleFlightsUrl || googleUrl;
 
   return <article className={`stc-result-row stc-flight-card ${selected ? 'selected' : ''}`}>
     <div className="stc-result-primary">
       <div className="stc-bus-head">
+        {airlinePrefix && <span className="stc-bus-badge">{airlinePrefix}</span>}
         <b>{flight.airline}{flight.flightNumber ? ` · ${flight.flightNumber}` : ''}</b>
         {flight.stops === 0 && <span className="stc-bus-badge is-govt">Nonstop</span>}
         {flight.aircraft && <span className="stc-bus-tag">{flight.aircraft}</span>}
@@ -330,6 +334,7 @@ function FlightResult({ flight, travellers, selected, onSelect, mmtUrl, googleUr
       <small>Fare · {travellers} traveller{travellers === 1 ? '' : 's'}</small>
       <b>{Number.isFinite(flight.price) && flight.price > 0 ? money(flight.price * travellers) : 'Not returned'}</b>
       {Number.isFinite(flight.price) && flight.price > 0 && travellers > 1 && <small>₹{Math.round(flight.price).toLocaleString('en-IN')} / person</small>}
+      {flight.priceNote && <small>{flight.priceNote}</small>}
     </div>
     <div className="stc-bus-actions">
       <button type="button" className={`stc-row-action stc-row-select-btn ${selected ? 'selected' : ''}`} aria-pressed={selected} onClick={onSelect}>
@@ -337,6 +342,8 @@ function FlightResult({ flight, travellers, selected, onSelect, mmtUrl, googleUr
       </button>
       <div className="stc-bus-book-links">
         {bookMmt && <a href={bookMmt} target="_blank" rel="noreferrer">MakeMyTrip <ExternalLink size={11}/></a>}
+        {bookIndigo && <a href={bookIndigo} target="_blank" rel="noreferrer">IndiGo <ExternalLink size={11}/></a>}
+        {bookCleartrip && <a href={bookCleartrip} target="_blank" rel="noreferrer">Cleartrip <ExternalLink size={11}/></a>}
         {bookGoogle && <a href={bookGoogle} target="_blank" rel="noreferrer">Google Flights <ExternalLink size={11}/></a>}
       </div>
     </div>
@@ -476,6 +483,7 @@ export default function TransportComparison({ trip }) {
         flightReason: flightResult.status === 'fulfilled' ? flightResult.value.reason || '' : flightResult.reason?.message || 'Flight search unavailable.',
         flightSource: flightResult.status === 'fulfilled' ? flightResult.value.source || '' : '',
         flightMmtUrl: flightResult.status === 'fulfilled' ? flightResult.value.bookingUrl || '' : '',
+        flightCleartripUrl: flightResult.status === 'fulfilled' ? flightResult.value.cleartripUrl || '' : '',
         flightGoogleUrl: flightResult.status === 'fulfilled' ? flightResult.value.googleFlightsUrl || '' : '',
         flightSkyscannerUrl: flightResult.status === 'fulfilled' ? flightResult.value.skyscannerUrl || '' : '',
         fuel: fuelResult.status === 'fulfilled' ? fuelResult.value : { available: false, prices: {}, reason: fuelResult.reason?.message || 'Fuel price lookup failed.' },
@@ -784,8 +792,8 @@ export default function TransportComparison({ trip }) {
         </div>}
 
         {activeMode === 'flight' && <div className="stc-provider-content">
-          {currentFlights.length ? <><div className="stc-provider-intro"><div><span className="section-kicker">{currentResult.flightSource || 'FLIGHT INVENTORY'}</span><h4>{currentFlights.length} flight option(s) returned</h4><p>Showing live airlines, airports, stops, timings, and fares. Select a flight to include it in your journey comparison, or book on MakeMyTrip / Google Flights.</p></div><label>Sort<select value={sort} onChange={(event) => setSort(event.target.value)}><option value="recommended">Recommended</option><option value="price">Price</option><option value="duration">Duration</option><option value="departure">Departure time</option></select></label></div><div className="stc-result-list">{(showAllFlights[activeDirection] ? currentFlights : currentFlights.slice(0, 15)).map((flight) => <FlightResult key={flight.id} flight={flight} travellers={travellers} selected={selectedFlight[activeDirection] === flight.id} onSelect={() => { setSelectedFlight((value) => ({ ...value, [activeDirection]: flight.id })); setMode(activeDirection, 'flight'); }} mmtUrl={currentResult?.flightMmtUrl} googleUrl={currentResult?.flightGoogleUrl || externalUrls(activeDirection).flight}/>)}</div>{currentFlights.length > 15 && <div className="stc-view-more-wrap"><button type="button" className="small-btn stc-view-more-btn" onClick={() => setShowAllFlights((v) => ({ ...v, [activeDirection]: !v[activeDirection] }))}>{showAllFlights[activeDirection] ? 'Show top 15 flights' : `View all ${currentFlights.length} flights (+${currentFlights.length - 15} more)`}</button></div>}</> : <div className="stc-provider-empty"><Plane size={22}/><b>No flights returned for this route and date</b><span>{currentResult?.flightReason || 'Try checking MakeMyTrip or Google Flights directly below.'}</span></div>}
-          <div className="stc-fallback-row"><span>Select any flight above to compare its fare against Car, Bus, and Train. Final booking happens on Skyscanner, MakeMyTrip, or Google Flights.</span><div className="stc-bus-book-links">{currentResult?.flightSkyscannerUrl && <a className="small-btn" href={currentResult.flightSkyscannerUrl} target="_blank" rel="noreferrer">Book on Skyscanner <ExternalLink size={13}/></a>}<a className="small-btn" href={currentResult?.flightMmtUrl || 'https://www.makemytrip.com/flights/'} target="_blank" rel="noreferrer">Book on MakeMyTrip <ExternalLink size={13}/></a><a className="small-btn" href={currentResult?.flightGoogleUrl || externalUrls(activeDirection).flight} target="_blank" rel="noreferrer">Google Flights <ExternalLink size={13}/></a></div></div>
+          {currentFlights.length ? <><div className="stc-provider-intro"><div><span className="section-kicker">{currentResult.flightSource || 'FLIGHT INVENTORY'}</span><h4>{currentFlights.length} flight option(s) returned</h4><p>Showing airlines, flight numbers, airports, stops, timings, and available fares from {currentResult.flightSource || 'provider listings'}. Select a flight to compare costs or book directly.</p></div><label>Sort<select value={sort} onChange={(event) => setSort(event.target.value)}><option value="recommended">Recommended</option><option value="price">Price</option><option value="duration">Duration</option><option value="departure">Departure time</option></select></label></div><div className="stc-result-list">{(showAllFlights[activeDirection] ? currentFlights : currentFlights.slice(0, 15)).map((flight) => <FlightResult key={flight.id} flight={flight} travellers={travellers} selected={selectedFlight[activeDirection] === flight.id} onSelect={() => { setSelectedFlight((value) => ({ ...value, [activeDirection]: flight.id })); setMode(activeDirection, 'flight'); }} mmtUrl={currentResult?.flightMmtUrl} cleartripUrl={currentResult?.flightCleartripUrl} googleUrl={currentResult?.flightGoogleUrl || externalUrls(activeDirection).flight}/>)}</div>{currentFlights.length > 15 && <div className="stc-view-more-wrap"><button type="button" className="small-btn stc-view-more-btn" onClick={() => setShowAllFlights((v) => ({ ...v, [activeDirection]: !v[activeDirection] }))}>{showAllFlights[activeDirection] ? 'Show top 15 flights' : `View all ${currentFlights.length} flights (+${currentFlights.length - 15} more)`}</button></div>}</> : <div className="stc-provider-empty"><Plane size={22}/><b>No flights returned for this route and date</b><span>{currentResult?.flightReason || 'Try checking MakeMyTrip, Cleartrip, or Google Flights directly below.'}</span></div>}
+          <div className="stc-fallback-row"><span>Select any flight above to compare its fare against Car, Bus, and Train. Final booking happens on MakeMyTrip, IndiGo, Cleartrip, Skyscanner, or Google Flights.</span><div className="stc-bus-book-links">{currentResult?.flightSkyscannerUrl && <a className="small-btn" href={currentResult.flightSkyscannerUrl} target="_blank" rel="noreferrer">Book on Skyscanner <ExternalLink size={13}/></a>}{currentResult?.flightCleartripUrl && <a className="small-btn" href={currentResult.flightCleartripUrl} target="_blank" rel="noreferrer">Book on Cleartrip <ExternalLink size={13}/></a>}<a className="small-btn" href={currentResult?.flightMmtUrl || 'https://www.makemytrip.com/flights/'} target="_blank" rel="noreferrer">Book on MakeMyTrip <ExternalLink size={13}/></a><a className="small-btn" href={currentResult?.flightGoogleUrl || externalUrls(activeDirection).flight} target="_blank" rel="noreferrer">Google Flights <ExternalLink size={13}/></a></div></div>
         </div>}
       </div>
 
