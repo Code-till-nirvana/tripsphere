@@ -295,6 +295,200 @@ async function fetchCleartripScheduleFlights({ origin, destination, fromCode, to
   return { flights: [], scheduleUrl: pairs[0] || '' };
 }
 
+function parseDurationWordsToMinutes(text = '') {
+  const clean = String(text || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ');
+  const hMatch = clean.match(/(\d+)\s*h/i);
+  const mMatch = clean.match(/(\d+)\s*m/i);
+  const mins = Number(hMatch?.[1] || 0) * 60 + Number(mMatch?.[1] || 0);
+  return mins > 0 ? mins : null;
+}
+
+async function fetchMakeMyTripSsrFlights({ origin, destination, fromCode, toCode, date, mmtBookingUrl, ctUrl, gUrl, skyUrl }) {
+  const toUnderscore = (s) => s.replace(/-/g, '_');
+  const fromSlugs = [...new Set(citySlugsFor(origin).map(toUnderscore))];
+  const toSlugs = [...new Set(citySlugsFor(destination).map(toUnderscore))];
+  const urls = [];
+  for (const f of fromSlugs) {
+    for (const t of toSlugs) {
+      if (f !== t) urls.push(`https://www.makemytrip.com/flights/${encodeURIComponent(f)}-${encodeURIComponent(t)}-cheap-airtickets.html`);
+    }
+  }
+  for (const pageUrl of urls.slice(0, 2)) {
+    try {
+      const response = await fetch(pageUrl, {
+        headers: {
+          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+          'Accept-Language': 'en-IN,en;q=0.9',
+          Accept: 'text/html,application/xhtml+xml',
+        },
+        signal: AbortSignal.timeout(5500),
+      });
+      if (!response.ok) continue;
+      const html = await response.text();
+      const ndMatch = html.match(/id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/);
+      if (!ndMatch) continue;
+      const nextJson = JSON.parse(ndMatch[1]);
+      const journeysByKey = new Map();
+      const faresByKey = new Map();
+
+      const walk = (node, depth = 0) => {
+        if (!node || typeof node !== 'object' || depth > 9) return;
+        if (!Array.isArray(node)) {
+          if (typeof node.depTime === 'string' && typeof node.arrTime === 'string' && node.depCityCd && node.arrCityCd) {
+            for (const [k, v] of Object.entries(node)) {
+              if (k.includes('$') && v && typeof v === 'object' && v.depTime) journeysByKey.set(k, v);
+            }
+          }
+          if (Array.isArray(node.journeyKeys) && Number.isFinite(Number(node.fare)) && Number(node.fare) > 0) {
+            for (const jk of node.journeyKeys) {
+              if (!faresByKey.has(jk)) faresByKey.set(jk, Number(node.fare));
+            }
+          }
+          if (node.journeyKeys === undefined) {
+            for (const [k, v] of Object.entries(node)) {
+              if (k.includes('$') && v && typeof v === 'object' && typeof v.depTime === 'string' && v.journeyHeader) {
+                journeysByKey.set(k, v);
+              } else if (v && typeof v === 'object') {
+                walk(v, depth + 1);
+              }
+            }
+          }
+        } else {
+          for (const item of node) walk(item, depth + 1);
+        }
+      };
+      walk(nextJson?.props?.pageProps);
+
+      const seen = new Set();
+      const flights = [];
+      let idx = 0;
+      for (const [jKey, j] of journeysByKey.entries()) {
+        const keyParts = jKey.split('$');
+        const legId = keyParts[3] || j.flightDetail?.legList?.[0]?.legID || '';
+        const fNum = formatFlightNumLabel(legId);
+        const airline = String(j.journeyHeader || 'Airline').trim();
+        const departure = String(j.depTime || '').trim();
+        const arrival = String(j.arrTime || '').trim();
+        const depAirport = String(j.depCityCd || fromCode || '').trim();
+        const arrAirport = String(j.arrCityCd || toCode || '').trim();
+        const durMins = Number(j.duration?.h || 0) * 60 + Number(j.duration?.m || 0) || parseDurationWordsToMinutes(j.flightDuration);
+        const stops = Number.isFinite(Number(j.stops)) ? Number(j.stops) : 0;
+        const price = faresByKey.get(jKey) || null;
+        const dedupeKey = `${fNum}-${departure}-${depAirport}-${arrAirport}`;
+        if (!fNum || !departure || seen.has(dedupeKey)) continue;
+        seen.add(dedupeKey);
+
+        flights.push({
+          id: `mmt-${fNum}-${departure}-${idx++}`,
+          airline,
+          flightNumber: fNum,
+          departure,
+          arrival,
+          departureAirport: depAirport,
+          arrivalAirport: arrAirport,
+          departureAirportName: String(j.depCity || '').replace(/<[^>]*>/g, '').trim(),
+          arrivalAirportName: String(j.arrCity || '').replace(/<[^>]*>/g, '').trim(),
+          durationMinutes: durMins > 0 ? durMins : null,
+          stops,
+          via: '',
+          aircraft: '',
+          price,
+          priceNote: price ? `MakeMyTrip route fare · verify for ${date}` : '',
+          baggage: 'Check airline cabin/check-in baggage rules',
+          bookingUrl: mmtBookingUrl,
+          cleartripUrl: ctUrl,
+          indigoUrl: indigoUrl(depAirport || fromCode, arrAirport || toCode),
+          googleFlightsUrl: gUrl,
+          skyscannerUrl: skyUrl,
+        });
+      }
+      if (flights.length) return { flights, status: response.status, url: pageUrl };
+    } catch {
+      // try next slug
+    }
+  }
+  return { flights: [], status: 0, url: urls[0] || '' };
+}
+
+async function fetchEaseMyTripSsrFlights({ origin, destination, fromCode, toCode, date, mmtBookingUrl, ctUrl, gUrl, skyUrl }) {
+  if (!fromCode || !toCode) return { flights: [], status: 0 };
+  const fromSlugs = citySlugsFor(origin);
+  const toSlugs = citySlugsFor(destination);
+  const urls = [];
+  for (const f of fromSlugs) {
+    for (const t of toSlugs) {
+      if (f !== t) urls.push(`https://www.easemytrip.com/flights/${encodeURIComponent(f)}-${fromCode.toLowerCase()}-to-${encodeURIComponent(t)}-${toCode.toLowerCase()}/`);
+    }
+  }
+  for (const pageUrl of urls.slice(0, 2)) {
+    try {
+      const response = await fetch(pageUrl, {
+        headers: {
+          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+          'Accept-Language': 'en-IN,en;q=0.9',
+          Accept: 'text/html,application/xhtml+xml',
+        },
+        signal: AbortSignal.timeout(5500),
+      });
+      if (!response.ok) continue;
+      const html = await response.text();
+      const blocks = html.split(/<div class=["']?_ow-airline-info["']?\s*>/i).slice(1);
+      const seen = new Set();
+      const flights = [];
+      blocks.forEach((blk, idx) => {
+        const airline = blk.match(/_ow-airline-name[^>]*>([^<]+)</)?.[1]?.trim() || '';
+        const rawNum = blk.match(/_ow-flight-number[^>]*>([^<]+)</)?.[1]?.trim() || '';
+        if (!airline || !rawNum || /escHtml/i.test(`${airline} ${rawNum}`)) return;
+        const fNum = formatFlightNumLabel(rawNum);
+        const times = [...blk.matchAll(/_ow-time[^>]*>([^<]+)</g)].map((m) => m[1].trim());
+        const cities = [...blk.matchAll(/_ow-city[^>]*>([^<]+)</g)].map((m) => m[1].trim());
+        const durRaw = blk.match(/_ow-duration[^>]*>([^<]+)/)?.[1]?.trim() || '';
+        const stopRaw = blk.match(/_ow-nonstop[^>]*>([^<]+)</)?.[1]?.trim() || '';
+        const rawPrice = blk.match(/_ow-price[^>]*>[\s\S]{0,80}?>\s*([\d,]+)/)?.[1]?.replace(/,/g, '');
+        const priceNum = Number(rawPrice);
+        const price = Number.isFinite(priceNum) && priceNum > 0 ? priceNum : null;
+        const departure = times[0] || '';
+        const arrival = times[1] || '';
+        const depCityName = cities[0] || '';
+        const arrCityName = cities[1] || '';
+        const arrCode = /noida|jewar/i.test(arrCityName) ? 'DXN' : toCode;
+        const stops = /non[-\s]?stop/i.test(stopRaw) ? 0 : (stopRaw.match(/(\d+)\s*stop/i) ? Number(RegExp.$1) : 0);
+        const dedupeKey = `${fNum}-${departure}-${fromCode}-${arrCode}`;
+        if (!departure || seen.has(dedupeKey)) return;
+        seen.add(dedupeKey);
+
+        flights.push({
+          id: `emt-${fNum}-${departure}-${idx}`,
+          airline,
+          flightNumber: fNum,
+          departure,
+          arrival,
+          departureAirport: fromCode,
+          arrivalAirport: arrCode,
+          departureAirportName: depCityName,
+          arrivalAirportName: arrCityName,
+          durationMinutes: parseDurationWordsToMinutes(durRaw),
+          stops,
+          via: '',
+          aircraft: blk.match(/_plntyp[^>]*>([^<]+)</)?.[1]?.trim() || '',
+          price,
+          priceNote: price ? `EaseMyTrip route fare · verify for ${date}` : '',
+          baggage: 'Check airline cabin/check-in baggage rules',
+          bookingUrl: mmtBookingUrl,
+          cleartripUrl: ctUrl,
+          indigoUrl: indigoUrl(fromCode, arrCode),
+          googleFlightsUrl: gUrl,
+          skyscannerUrl: skyUrl,
+        });
+      });
+      if (flights.length) return { flights, status: response.status, url: pageUrl };
+    } catch {
+      // try next slug
+    }
+  }
+  return { flights: [], status: 0 };
+}
+
 async function runScraplingFlightScraper(fromQuery, toQuery, date) {
   const scriptPath = path.resolve(process.cwd(), 'scripts', 'scrapling_flights.py');
   try {
@@ -477,14 +671,48 @@ export default async function handler(req, res) {
     skyUrl,
   }).catch(() => ({ flights: [], scheduleUrl: ctUrl }));
 
-  const [gSettled, ctSettled] = await Promise.allSettled([gTask, ctTask]);
+  const mmtTask = fetchMakeMyTripSsrFlights({
+    origin,
+    destination,
+    fromCode: fromCode || fromQuery,
+    toCode: toCode || toQuery,
+    date,
+    mmtBookingUrl,
+    ctUrl,
+    gUrl,
+    skyUrl,
+  }).catch(() => ({ flights: [], status: 0 }));
+
+  const emtTask = fetchEaseMyTripSsrFlights({
+    origin,
+    destination,
+    fromCode: fromCode || fromQuery,
+    toCode: toCode || toQuery,
+    date,
+    mmtBookingUrl,
+    ctUrl,
+    gUrl,
+    skyUrl,
+  }).catch(() => ({ flights: [], status: 0 }));
+
+  const [gSettled, mmtSettled, emtSettled, ctSettled] = await Promise.allSettled([gTask, mmtTask, emtTask, ctTask]);
   const gFlights = gSettled.status === 'fulfilled' ? gSettled.value : [];
+  const mmtFlights = mmtSettled.status === 'fulfilled' ? mmtSettled.value?.flights || [] : [];
+  const emtFlights = emtSettled.status === 'fulfilled' ? emtSettled.value?.flights || [] : [];
   const ctFlights = ctSettled.status === 'fulfilled' ? ctSettled.value?.flights || [] : [];
+
+  console.info('[flights] provider counts:', JSON.stringify({ g: gFlights.length, mmt: mmtFlights.length, emt: emtFlights.length, ct: ctFlights.length }));
 
   let flights = [];
   let sourceLabel = 'Google Flights';
   if (gFlights.length) {
     flights = gFlights;
+  } else if (mmtFlights.length) {
+    flights = mmtFlights;
+    sourceLabel = 'MakeMyTrip Schedule & Fares';
+  } else if (emtFlights.length) {
+    flights = emtFlights;
+    sourceLabel = 'EaseMyTrip Schedule & Fares';
   } else if (ctFlights.length) {
     flights = ctFlights;
     sourceLabel = 'Cleartrip Schedule & Fares';
