@@ -2,21 +2,33 @@ import axios from 'axios';
 import { buildProviderSearchUrl, normalizeCalendarDate } from './TravelSearch.js';
 export { buildProviderSearchUrl } from './TravelSearch.js';
 
-export async function getLiveEvents({ city, startDate, endDate, category = 'all', search = '' }) {
-  try {
-    const response = await axios.get('/api/events', {
-      params: { city, startDate, endDate, category, search },
-      timeout: 12000,
-    });
-    return response.data;
-  } catch (error) {
-    return {
-      live: false,
-      events: [],
-      providers: [],
-      message: error?.response?.data?.message || 'Live event listings are temporarily unavailable. Please refresh and try again.',
-    };
+const eventsRequestCache = new Map();
+const EVENTS_CACHE_TTL_MS = 3 * 60 * 1000;
+
+export async function getLiveEvents({ city, startDate, endDate, category = 'all', search = '', force = false }) {
+  const key = [city || '', startDate || '', endDate || '', category, search].map((v) => String(v).trim().toLowerCase()).join('|');
+  if (!force) {
+    const cached = eventsRequestCache.get(key);
+    if (cached && Date.now() - cached.createdAt < EVENTS_CACHE_TTL_MS) {
+      return cached.promise;
+    }
   }
+  const promise = axios.get('/api/events', {
+    params: { city, startDate, endDate, category, search },
+    timeout: 14000,
+  })
+    .then((response) => response.data)
+    .catch((error) => {
+      eventsRequestCache.delete(key);
+      return {
+        live: false,
+        events: [],
+        providers: [],
+        message: error?.response?.data?.message || 'Live event listings are temporarily unavailable. Please refresh and try again.',
+      };
+    });
+  eventsRequestCache.set(key, { promise, createdAt: Date.now() });
+  return promise;
 }
 
 export async function getLiveTrains({ from, to, date, trainClass = 'SL' }) {

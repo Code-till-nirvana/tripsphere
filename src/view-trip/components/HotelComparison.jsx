@@ -1,12 +1,144 @@
-import React, { useMemo, useState } from 'react';
+/* eslint-disable react/prop-types */
+import { useEffect, useMemo, useState } from 'react';
+import { ExternalLink, X } from 'lucide-react';
 import { buildHotelComparisons } from '@/service/TravelApi';
+import { buildHotelProviderLinks } from '@/service/HotelLinks';
 
-export default function HotelComparison({trip}) {
- const hotels=useMemo(()=>buildHotelComparisons(trip?.tripData?.hotel_options||[]),[trip]);
- const [chosen,setChosen]=useState(null);
- if(!hotels.length)return null;
- return <div className="section-block"><div className="section-title"><div><h2>Compare places to stay</h2><span>Compare available rate references for shortlisted properties.</span></div></div>
- <div className="hotel-comparison">{hotels.map((h,i)=><div className="compare-card" key={i}><h3>{h.name}</h3><small style={{color:'#777'}}>{h.address}</small>{h.sources.map(s=><div className="compare-source" key={s.name}><span>{s.name}</span><b>{s.price}</b></div>)}<div className="best-rate">Best estimated rate: {h.bestRate}</div><button className="small-btn dark-btn" style={{marginTop:10}} onClick={()=>setChosen(h)}>Select stay</button></div>)}</div>
- {chosen&&<div className="booking-modal" onClick={()=>setChosen(null)}><div className="modal-card" onClick={e=>e.stopPropagation()}><h2>Reserve {chosen.name}</h2><p>Review the stay and continue to secure test checkout.</p><div className="modal-options"><div className="payment-choice active"><b>Flexible</b><small>Free cancellation option</small></div><div className="payment-choice"><b>Best price</b><small>{chosen.bestRate}</small></div></div><button className="primary-btn" style={{marginTop:18}} onClick={()=>{localStorage.setItem('pendingBooking',JSON.stringify({type:'hotel',name:chosen.name,price:chosen.bestRate}));setChosen(null);setTimeout(()=>document.querySelector('.booking-section')?.scrollIntoView({behavior:'smooth',block:'start'}),50)}}>Continue to checkout →</button></div></div>}
- </div>
+export default function HotelComparison({ trip }) {
+  const destination = trip?.userSelection?.location?.label || '';
+  const hotels = useMemo(
+    () => buildHotelComparisons(trip?.tripData?.hotel_options || []),
+    [trip]
+  );
+  const [chosen, setChosen] = useState(null);
+
+  useEffect(() => {
+    if (!chosen) return undefined;
+    const onKey = (e) => {
+      if (e.key === 'Escape') setChosen(null);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [chosen]);
+
+  if (!hotels.length) return null;
+
+  const chosenLinks = chosen ? buildHotelProviderLinks(chosen, destination, trip) : null;
+
+  return (
+    <div className="section-block">
+      <div className="section-title">
+        <div>
+          <h2>Compare places to stay</h2>
+          <span>
+            Preview stay options across Booking.com, Trivago, and Kayak before confirming with the
+            provider.
+          </span>
+        </div>
+      </div>
+
+      <div className="hotel-comparison">
+        {hotels.map((h, i) => (
+          <div className="compare-card ts-compare-card" key={i}>
+            <h3>{h.name}</h3>
+            <small>{h.address}</small>
+            {h.sources.map((s) => (
+              <div className="compare-source" key={s.name}>
+                <span>{s.name}</span>
+                <b>{s.price}</b>
+              </div>
+            ))}
+            <div className="best-rate">Best estimated rate: {h.bestRate}</div>
+            <button
+              type="button"
+              className="small-btn dark-btn"
+              style={{ marginTop: 10 }}
+              onClick={() => setChosen(h)}
+              data-cursor="Preview"
+            >
+              Preview stay &amp; compare
+            </button>
+          </div>
+        ))}
+      </div>
+
+      {chosen && chosenLinks && (
+        <div
+          className="booking-modal"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="compare-stay-modal-title"
+          data-lenis-prevent
+          onClick={() => setChosen(null)}
+        >
+          <div className="modal-card ts-hotel-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="ts-hotel-modal-head">
+              <div>
+                <small>STAY COMPARISON PREVIEW</small>
+                <h2 id="compare-stay-modal-title">{chosen.name}</h2>
+                <p>{chosen.address}</p>
+              </div>
+              <button
+                type="button"
+                className="close-btn"
+                aria-label="Close comparison preview"
+                onClick={() => setChosen(null)}
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            <div className="ts-hotel-modal-meta">
+              <span>
+                {chosenLinks.checkin && chosenLinks.checkout
+                  ? `${chosenLinks.checkin} → ${chosenLinks.checkout}`
+                  : 'Flexible dates'}
+              </span>
+              <span>{chosenLinks.guests} travellers</span>
+              <b>Best est. {chosen.bestRate}</b>
+            </div>
+
+            <div className="ts-hotel-redirect-list">
+              <a
+                className="ts-provider-redirect"
+                href={chosenLinks.bookingUrl}
+                target="_blank"
+                rel="noreferrer"
+              >
+                <div>
+                  <b>Open in Booking.com</b>
+                  <small>Live room availability &amp; cancellation options</small>
+                </div>
+                <ExternalLink size={16} aria-hidden="true" />
+              </a>
+              <a
+                className="ts-provider-redirect"
+                href={chosenLinks.trivagoUrl}
+                target="_blank"
+                rel="noreferrer"
+              >
+                <div>
+                  <b>Open in Trivago</b>
+                  <small>Compare deals across booking sites</small>
+                </div>
+                <ExternalLink size={16} aria-hidden="true" />
+              </a>
+              <a
+                className="ts-provider-redirect"
+                href={chosenLinks.kayakUrl}
+                target="_blank"
+                rel="noreferrer"
+              >
+                <div>
+                  <b>Open in Kayak</b>
+                  <small>Full rate breakdown for your trip window</small>
+                </div>
+                <ExternalLink size={16} aria-hidden="true" />
+              </a>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
 }

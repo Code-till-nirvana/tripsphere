@@ -1,0 +1,866 @@
+/* TripSphere Rebuild Design System — Warm Atlas Paper & Midnight Observatory */
+/* Metric-adjusted local font fallbacks prevent webfont swap CLS */
+@font-face {
+  font-family: 'PlayfairFallback';
+  src: local('Georgia'), local('Times New Roman');
+  ascent-override: 108%;
+  descent-override: 25%;
+  line-gap-override: 0%;
+  size-adjust: 91%;
+}
+
+@font-face {
+  font-family: 'JakartaFallback';
+  src: local('Segoe UI'), local('Arial'), local('Helvetica Neue');
+  ascent-override: 98%;
+  descent-override: 24%;
+  line-gap-override: 0%;
+  size-adjust: 100%;
+}
+
+:root {
+  --font-display: 'Playfair Display', 'PlayfairFallback', Georgia, serif;
+  --font-sans: 'Plus Jakarta Sans', 'JakartaFallback', 'Inter', system-ui, -apple-system, sans-serif;
+
+  --ts-bg: #f6f4ef;
+  --ts-surface: #ffffff;
+  --ts-surface-2: #edeae2;
+  --ts-surface-soft: #faf9f5;
+  --ts-ink: #131a18;
+  --ts-ink-secondary: #3f4a47;
+  --ts-ink-muted: #56615d;
+  --ts-accent: #0b7a69;
+  --ts-accent-hover: #085f52;
+  --ts-on-accent: #ffffff;
+  --ts-accent-soft: #e6f4ef;
+  --ts-brass: #c27d2b;
+  --ts-brass-soft: #fbf3e6;
+  --ts-border: rgba(19, 26, 24, 0.09);
+  --ts-shadow-sm: 0 6px 20px rgba(19, 26, 24, 0.05);
+  --ts-shadow-md: 0 22px 54px rgba(19, 26, 24, 0.09);
+  --ts-header-bg: rgba(246, 244, 239, 0.88);
+  --ts-hero-glow: radial-gradient(circle at 82% 20%, rgba(11, 122, 105, 0.12), transparent 48%),
+    radial-gradient(circle at 18% 82%, rgba(194, 125, 43, 0.09), transparent 44%);
+}
+
+[data-theme='dark'],
+.dark {
+  --ts-bg: #0a0f0e;
+  --ts-surface: #111917;
+  --ts-surface-2: #172220;
+  --ts-surface-soft: #141d1b;
+  --ts-ink: #f4f1ea;
+  --ts-ink-secondary: #b4bfbb;
+  --ts-ink-muted: #82908b;
+  --ts-accent: #22b89f;
+  --ts-accent-hover: #2dd4b7;
+  --ts-on-accent: #081611;
+  --ts-accent-soft: rgba(34, 184, 159, 0.14);
+  --ts-brass: #e0a458;
+  --ts-brass-soft: rgba(224, 164, 88, 0.14);
+  --ts-border: rgba(244, 241, 234, 0.1);
+  --ts-shadow-sm: 0 8px 24px rgba(0, 0, 0, 0.28);
+  --ts-shadow-md: 0 28px 64px rgba(0, 0, 0, 0.48);
+  --ts-header-bg: rgba(10, 15, 14, 0.86);
+  --ts-hero-glow: radial-gradient(circle at 82% 20%, rgba(34, 184, 159, 0.15), transparent 50%),
+    radial-gradient(circle at 14% 85%, rgba(224, 164, 88, 0.1), transparent 44%);
+}
+
+html {
+  background: var(--ts-bg);
+  color: var(--ts-ink);
+  font-family: var(--font-sans);
+  scroll-behavior: auto;
+}
+
+body {
+  background: var(--ts-bg);
+  color: var(--ts-ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+
+::selection {
+  background: var(--ts-accent);
+  color: var(--ts-on-accent);
+}
+
+::-webkit-scrollbar {
+  width: 9px;
+  height: 9px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--ts-bg);
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(109, 120, 116, 0.35);
+  border-radius: 999px;
+  border: 2px solid var(--ts-bg);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--ts-accent);
+}
+
+:focus-visible {
+  outline: 2px solid var(--ts-accent);
+  outline-offset: 2px;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+
+/* Header */
+.ts-header {
+  background: var(--ts-header-bg) !important;
+  border-bottom: 1px solid var(--ts-border) !important;
+  backdrop-filter: blur(18px);
+}
+
+.ts-header .brand {
+  color: var(--ts-ink);
+  font-family: var(--font-sans);
+  letter-spacing: -0.02em;
+}
+
+.ts-header .brand-mark {
+  background: var(--ts-ink);
+  color: var(--ts-surface);
+}
+
+.ts-header .brand > span:last-child > span {
+  color: var(--ts-accent);
+}
+
+.ts-header .nav a {
+  color: var(--ts-ink-secondary);
+  transition: color 0.18s ease;
+}
+
+.ts-header .nav a:hover,
+.ts-header .nav a.active {
+  color: var(--ts-accent);
+}
+
+.ts-theme-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 13px;
+  border-radius: 999px;
+  border: 1px solid var(--ts-border);
+  background: var(--ts-surface);
+  color: var(--ts-ink);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.18s ease, border-color 0.18s ease;
+}
+
+.ts-theme-toggle:hover {
+  transform: translateY(-1px);
+  border-color: var(--ts-accent);
+}
+
+.ts-nav-cta,
+.ts-btn-primary {
+  border: 0;
+  background: var(--ts-accent);
+  color: var(--ts-on-accent);
+  border-radius: 12px;
+  padding: 12px 20px;
+  font-weight: 700;
+  font-size: 14px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  transition: transform 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
+  box-shadow: 0 8px 22px rgba(11, 122, 105, 0.22);
+}
+
+.ts-nav-cta:hover,
+.ts-btn-primary:hover {
+  background: var(--ts-accent-hover);
+  transform: translateY(-2px);
+}
+
+.ts-btn-ghost {
+  border: 1px solid var(--ts-border);
+  background: var(--ts-surface);
+  color: var(--ts-ink);
+  border-radius: 12px;
+  padding: 12px 20px;
+  font-weight: 700;
+  font-size: 14px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  transition: transform 0.2s ease, border-color 0.2s ease;
+}
+
+.ts-btn-ghost:hover {
+  border-color: var(--ts-accent);
+  transform: translateY(-2px);
+}
+
+/* Homepage Hero + 3D Globe */
+.ts-home-shell {
+  background: transparent;
+  color: var(--ts-ink);
+}
+
+.ts-hero {
+  position: relative;
+  padding: clamp(44px, 6vw, 84px) clamp(20px, 5vw, 72px) 68px;
+  overflow: hidden;
+}
+
+.ts-hero-ambient {
+  position: absolute;
+  inset: 0;
+  background: var(--ts-hero-glow);
+  pointer-events: none;
+}
+
+.ts-hero-grid {
+  position: relative;
+  z-index: 1;
+  max-width: 1320px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr);
+  gap: clamp(32px, 5vw, 64px);
+  align-items: center;
+}
+
+.ts-hero-copy h1 {
+  font-family: var(--font-display);
+  font-size: clamp(44px, 5.4vw, 78px);
+  font-weight: 600;
+  line-height: 1.01;
+  letter-spacing: -0.03em;
+  color: var(--ts-ink);
+  margin: 0 0 22px;
+}
+
+.ts-hero-copy h1 em {
+  font-style: italic;
+  color: var(--ts-accent);
+}
+
+.ts-hero-copy > p {
+  font-size: 17px;
+  line-height: 1.68;
+  color: var(--ts-ink-secondary);
+  max-width: 58ch;
+  margin: 0;
+}
+
+.ts-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 28px;
+}
+
+.ts-hero-ledger {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 20px;
+  margin-top: 34px;
+  padding-top: 24px;
+  border-top: 1px solid var(--ts-border);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ts-ink-secondary);
+}
+
+.ts-hero-ledger span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ts-hero-ledger svg {
+  color: var(--ts-accent);
+  flex-shrink: 0;
+}
+
+
+/* Footer */
+.ts-footer {
+  background: #0d1614 !important;
+  color: #dfe6e3 !important;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.ts-footer .brand {
+  color: #f4f1ea !important;
+}
+
+.ts-footer .brand > span:last-child > span {
+  color: #22b89f !important;
+}
+
+.ts-footer .brand-mark {
+  background: #172824 !important;
+  color: #22b89f !important;
+}
+
+
+@media (prefers-reduced-motion: reduce) {
+  .ts-loader,
+  .ts-cursor-ring,
+  .ts-cursor-dot {
+    display: none !important;
+  }
+  .ts-tilt-card,
+  .ts-bento-card,
+  .ts-ambient-pattern.is-animated,
+  .ts-kinetic-curtain,
+  .ts-mode-actor {
+    transition: none !important;
+    transform: none !important;
+    animation: none !important;
+  }
+  ::view-transition-new(root),
+  ::view-transition-old(root) {
+    animation: none !important;
+  }
+}
+
+
+/* =====================================================================
+   Phase 2 Luxury Editorial & Interactive Systems
+   ===================================================================== */
+
+/* Native OS cursor preserved across all surfaces */
+
+/* Ink-wash View Transition between Light (Paper) & Dark (Night) modes */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+::view-transition-new(root) {
+  z-index: 9998;
+  animation: ts-theme-reveal 0.72s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes ts-theme-reveal {
+  from {
+    clip-path: circle(0px at var(--ts-vt-x, 85%) var(--ts-vt-y, 36px));
+  }
+  to {
+    clip-path: circle(var(--ts-vt-r, 150vmax) at var(--ts-vt-x, 85%) var(--ts-vt-y, 36px));
+  }
+}
+
+/* Redesigned Brand Logo Lockup */
+.ts-brand-lockup {
+  display: inline-flex;
+  align-items: center;
+  gap: 11px;
+}
+
+.ts-brand-emblem {
+  flex-shrink: 0;
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.brand:hover .ts-brand-emblem {
+  transform: rotate(12deg) scale(1.04);
+}
+
+.ts-logo-bg {
+  fill: #0d1614;
+}
+
+.ts-logo-ring,
+.ts-logo-meridian {
+  stroke: #22b89f;
+}
+
+.ts-logo-meridian {
+  stroke-opacity: 0.7;
+}
+
+.ts-logo-arc {
+  stroke: #e0a458;
+}
+
+.ts-logo-star {
+  fill: #e0a458;
+}
+
+.ts-logo-core {
+  fill: #0d1614;
+}
+
+.ts-brand-wordmark {
+  display: flex;
+  flex-direction: column;
+  line-height: 1;
+}
+
+.ts-brand-wordmark strong {
+  font-family: var(--font-display);
+  font-size: 21px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--ts-ink);
+}
+
+.ts-brand-wordmark strong em {
+  font-style: italic;
+  color: var(--ts-accent);
+  font-weight: 600;
+}
+
+.ts-brand-wordmark small {
+  font-size: 9px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--ts-ink-muted);
+  margin-top: 3px;
+  font-weight: 700;
+}
+
+.ts-brand-lockup.on-dark .ts-brand-wordmark strong {
+  color: #f4f1ea;
+}
+
+.ts-brand-lockup.on-dark .ts-brand-wordmark small {
+  color: #8da29b;
+}
+
+/* Motion Toggle Pill */
+.ts-motion-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--ts-border);
+  background: var(--ts-surface-soft);
+  color: var(--ts-ink-muted);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.ts-motion-toggle.is-on {
+  color: var(--ts-accent);
+  border-color: rgba(11, 122, 105, 0.3);
+  background: var(--ts-accent-soft);
+}
+
+/* Three.js Hero 3D Stage */
+.ts-hero-three {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.ts-hero-three canvas {
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
+}
+
+.ts-route-stage {
+  position: relative;
+  z-index: 1;
+}
+
+/* Cat Cafe Inspired Drifting Travel Motif Backdrop — GPU Compositor Only */
+.ts-ambient-pattern {
+  position: fixed;
+  inset: -160px 0 0 -160px;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0.88;
+  will-change: transform;
+  transform: translate3d(0, 0, 0);
+  background-image: url('/ambient-pattern-light.png');
+  background-size: 160px 160px;
+}
+
+[data-theme='dark'] .ts-ambient-pattern {
+  opacity: 0.78;
+  background-image: url('/ambient-pattern-dark.png');
+}
+
+.ts-ambient-pattern.is-animated {
+  animation: ts-pattern-drift 22s linear infinite;
+}
+
+.ts-ambient-pattern.is-paused {
+  animation-play-state: paused;
+}
+
+@media (max-width: 768px) {
+  .ts-ambient-pattern.is-animated {
+    animation: none;
+    inset: 0;
+    will-change: auto;
+  }
+}
+
+.ts-kinetic-word {
+  contain: layout style;
+}
+
+@keyframes ts-pattern-drift {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(160px, 160px, 0);
+  }
+}
+
+.ts-hero > *,
+.ts-destinations-section,
+.ts-bento-section,
+.ts-reviews-section,
+.view-shell > *,
+.ts-planner-page > * {
+  position: relative;
+  z-index: 1;
+}
+
+.ts-hero > .ts-hero-three {
+  z-index: 0;
+}
+
+/* Kinetic "Clarity" Word Wipe (teal theme-matched) */
+.ts-kinetic-word {
+  position: relative;
+  display: inline-block;
+  vertical-align: baseline;
+  padding: 0 5px;
+}
+
+.ts-kinetic-text {
+  font-style: italic;
+  color: var(--ts-accent);
+  display: inline-block;
+}
+
+.ts-kinetic-curtain {
+  position: absolute;
+  inset: 6% 0;
+  background: var(--ts-accent);
+  border-radius: 7px;
+  transform: scaleX(0);
+  transform-origin: left center;
+  pointer-events: none;
+  transition: transform 0.26s cubic-bezier(0.77, 0, 0.175, 1);
+}
+
+.ts-kinetic-word.phase-cover .ts-kinetic-curtain {
+  transform: scaleX(1);
+  transform-origin: left center;
+}
+
+.ts-kinetic-word.phase-reveal .ts-kinetic-curtain {
+  transform: scaleX(0);
+  transform-origin: right center;
+}
+
+
+/* =====================================================================
+   CHANGE 1A: Hero 3D Destination Portal
+   ===================================================================== */
+.ts-portal-stage {
+  position: relative;
+  width: 100%;
+  min-height: 460px;
+  border-radius: 0;
+  overflow: visible;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  display: flex;
+  flex-direction: column;
+}
+
+.ts-portal-canvas-wrap {
+  position: relative;
+  flex: 1 1 auto;
+  height: 460px;
+  min-height: 460px;
+  width: 100%;
+  background: transparent;
+}
+
+.ts-portal-fallback {
+  height: 430px;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+}
+
+.ts-portal-mount {
+  position: relative;
+  width: 100%;
+  min-height: 460px;
+}
+
+.ts-portal-canvas-layer {
+  position: relative;
+  z-index: 2;
+  opacity: 0;
+  transition: opacity 0.28s ease;
+}
+
+.ts-portal-canvas-layer:not(.is-ready) {
+  pointer-events: none;
+}
+
+.ts-portal-canvas-layer.is-ready {
+  opacity: 1;
+}
+
+.ts-portal-lcp-preview {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  opacity: 1;
+  transition: opacity 0.28s ease;
+}
+
+.ts-portal-lcp-preview.is-ready {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.ts-portal-lcp-preview img {
+  width: min(300px, 82%);
+  height: 360px;
+  object-fit: cover;
+  border-radius: 24px;
+  border: 1px solid rgba(45, 212, 191, 0.35);
+  box-shadow: 0 24px 56px rgba(6, 23, 19, 0.24);
+}
+
+.ts-portal-fallback-card {
+  max-width: 340px;
+  border-radius: 20px;
+  overflow: hidden;
+  background: #0a1f1b;
+  border: 1px solid rgba(45, 212, 191, 0.3);
+  color: #f4f7f6;
+}
+
+.ts-portal-fallback-card img {
+  width: 100%;
+  height: 220px;
+  object-fit: cover;
+  display: block;
+}
+
+.ts-portal-fallback-card > div {
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+}
+
+.ts-portal-hud {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 18px;
+  background: linear-gradient(180deg, rgba(6, 19, 17, 0.72), rgba(5, 14, 15, 0.94));
+  border-top: 1px solid rgba(45, 212, 191, 0.14);
+  backdrop-filter: blur(12px);
+}
+
+.ts-portal-hud-info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #e6f4f0;
+  font-size: 13px;
+  min-width: 0;
+}
+
+.ts-portal-hud-info strong {
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 600;
+  color: #ffffff;
+}
+
+.ts-portal-hud-info span {
+  color: #9ec8be;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ts-portal-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #2dd4bf;
+  box-shadow: 0 0 10px rgba(45, 212, 191, 0.8);
+  flex-shrink: 0;
+}
+
+.ts-portal-cta {
+  border: 1px solid rgba(45, 212, 191, 0.45);
+  background: rgba(16, 185, 129, 0.18);
+  color: #7ae4d1;
+  font-size: 12.5px;
+  font-weight: 600;
+  padding: 7px 14px;
+  border-radius: 999px;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 180ms ease, color 180ms ease, border-color 180ms ease;
+}
+
+.ts-portal-cta:hover {
+  background: #22b89f;
+  color: #061814;
+  border-color: #22b89f;
+}
+
+
+/* Lightweight Route Suspense Skeleton */
+.ts-route-skeleton {
+  min-height: 60vh;
+  display: grid;
+  place-items: center;
+  padding: 48px 24px;
+}
+
+.ts-route-skeleton-bar {
+  width: min(320px, 72vw);
+  height: 4px;
+  border-radius: 999px;
+  background: var(--ts-border);
+  position: relative;
+  overflow: hidden;
+}
+
+.ts-route-skeleton-bar::after {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 -45%;
+  width: 45%;
+  background: var(--ts-accent);
+  animation: ts-skeleton-slide 1.1s ease-in-out infinite;
+}
+
+@keyframes ts-skeleton-slide {
+  to {
+    left: 105%;
+  }
+}
+
+
+@media (max-width: 680px) {
+  .ts-portal-mount,
+  .ts-portal-stage {
+    min-height: 390px;
+  }
+  .ts-portal-canvas-wrap {
+    height: 340px;
+    min-height: 340px;
+  }
+
+}
+
+/* =====================================================================
+   Performance & Core Web Vitals Guards (TBT + Offscreen Layout + CLS)
+   ===================================================================== */
+.ts-world-globe-section,
+.ts-destinations-section,
+.ts-reviews-section {
+  content-visibility: auto;
+  contain-intrinsic-size: 1px 480px;
+}
+
+.ts-footer {
+  content-visibility: auto;
+  contain-intrinsic-size: 1px 320px;
+}
+
+@media (max-width: 900px) {
+  .ts-ambient-pattern {
+    display: none !important;
+  }
+  .ts-home-shell {
+    background: var(--ts-bg) !important;
+  }
+  .ts-hero-ambient {
+    display: none;
+  }
+  .ts-portal-lcp-preview img {
+    box-shadow: none;
+  }
+  .ts-header,
+  .app-header {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    background: var(--ts-bg) !important;
+  }
+
+}
+
+@media (max-width: 1120px) {
+  .ts-hero-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 720px) {
+  .ts-hero-ledger {
+    grid-template-columns: 1fr;
+  }
+  .ts-brand-wordmark strong {
+    display: inline-block;
+    min-width: 108px;
+    line-height: 1.08;
+  }
+  .ts-hero-actions .ts-btn-primary {
+    min-width: 164px;
+    justify-content: center;
+  }
+  .ts-hero-copy {
+    contain: layout style;
+    min-height: 594px;
+  }
+  .ts-hero-copy h1 {
+    min-height: 150px;
+  }
+  .ts-hero-copy > p {
+    min-height: 178px;
+  }
+  .ts-hero-ledger {
+    min-height: 164px;
+  }
+  .ts-kinetic-word {
+    min-width: 8.8ch;
+  }
+}
+

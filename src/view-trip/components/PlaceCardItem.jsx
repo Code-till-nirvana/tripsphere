@@ -1,6 +1,8 @@
+/* eslint-disable react/prop-types */
 import { useEffect, useState } from 'react';
-import { Clock3, ExternalLink, MapPin, Star, Globe, Compass } from 'lucide-react';
+import { Clock3, ExternalLink, MapPin, Star, Globe, Sparkles } from 'lucide-react';
 import { getPlaceImageWithNearbyRecord } from '@/service/ImageService';
+import { selectIllustrativeVisual } from '@/service/IllustrativeFallback';
 
 function storedImage(imageUrl, attribution) {
   if (imageUrl && attribution?.sourceUrl && attribution?.license?.name) {
@@ -27,25 +29,48 @@ export default function PlaceCardItem({ place, destination, imageRequestId = '' 
   const coordinateLat = coordinates?.lat;
   const coordinateLng = coordinates?.lng;
   const [photo, setPhoto] = useState(() => storedImage(placeImageUrl, placeImageAttribution));
+  const [candidateIdx, setCandidateIdx] = useState(0);
   useEffect(() => {
     let active = true;
     const saved = storedImage(placeImageUrl, placeImageAttribution);
     setPhoto(saved);
+    setCandidateIdx(0);
     if (saved || !placeName) return () => { active = false; };
     getPlaceImageWithNearbyRecord(placeName, destination, placeDetails, 'attraction', Number.isFinite(coordinateLat) && Number.isFinite(coordinateLng) ? { lat: coordinateLat, lng: coordinateLng } : null, imageRequestId || `place-${placeName}-${destination}`)
-      .then((image) => { if (active) setPhoto(image); });
+      .then((image) => { if (active) { setPhoto(image); setCandidateIdx(0); } });
     return () => { active = false; };
   }, [placeName, placeCategory, placeDetails, placeImageUrl, placeImageAttribution, destination, coordinateLat, coordinateLng, imageRequestId]);
+
+  const activeCandidate = photo?.candidates?.[candidateIdx];
+  const imgSrc = activeCandidate?.url || (candidateIdx === 0 ? photo?.url : '');
+  const imgSourceUrl = activeCandidate?.sourceUrl || photo?.sourceUrl;
+  const illustrative = selectIllustrativeVisual({
+    name: placeName,
+    category: placeCategory,
+    details: placeDetails,
+    kind: 'attraction',
+  });
+  const handleImgError = () => {
+    if (photo?.candidates && candidateIdx + 1 < photo.candidates.length) {
+      setCandidateIdx((idx) => idx + 1);
+    } else {
+      setPhoto(null);
+    }
+  };
 
   const url = place?.map_url || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(place?.place || '')}`;
   return <article className="place-card">
     <div className="place-image-frame"><a href={url} target="_blank" rel="noreferrer" className="place-image-link">
-      {photo?.url
-        ? <img src={photo.url} onError={() => setPhoto(null)} alt={`${place?.place || 'Place'} photo`} loading="lazy" />
-        : <span className="place-photo-fallback"><Compass size={24} /><small>Photo unavailable</small></span>}
+      {imgSrc
+        ? <img src={imgSrc} onError={handleImgError} alt={`${place?.place || 'Place'} photo`} width={480} height={320} loading="lazy" decoding="async" />
+        : <img src={illustrative.src} alt={`Illustrative AI artwork for ${place?.place || 'attraction'}`} width={480} height={320} loading="lazy" decoding="async" />}
       <span className="image-link-badge"><MapPin size={11} /> Maps</span>
     </a>
-    {photo?.url && <div className="place-image-attribution"><a href={photo.sourceUrl} target="_blank" rel="noreferrer">Photo: {photo.creator || 'Wikimedia Commons'} · {photo.license.name}</a></div>}</div>
+    {imgSrc ? (
+      <div className="place-image-attribution"><a href={imgSourceUrl} target="_blank" rel="noreferrer">Photo: {photo.creator || 'Wikimedia Commons'} · {photo.license?.name || 'Source'}</a></div>
+    ) : (
+      <div className="place-image-attribution is-illustrative"><span><Sparkles size={10} aria-hidden="true" /> {illustrative.label}</span></div>
+    )}</div>
     <div className="place-card-body"><span className="place-category">{place?.category || 'Experience'}</span><h3>{place?.place}</h3><p>{place?.details}</p><div className="place-meta"><span><Clock3 size={12} /> {place?.travel_time || 'Nearby'}</span><span><Star size={12} /> {place?.rating || '—'}</span></div><div className="place-bottom"><a href={url} target="_blank" rel="noreferrer"><MapPin size={13} /> Open map</a>{place?.website ? <a href={place.website} target="_blank" rel="noreferrer"><Globe size={13} /> Website</a> : <ExternalLink size={14} />}</div></div>
   </article>;
 }

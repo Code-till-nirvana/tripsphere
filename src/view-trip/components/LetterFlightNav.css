@@ -1,0 +1,136 @@
+.lfn-overlay,
+.lfn-static-nav {
+  display: none;
+}
+
+@media (min-width: 1024px) and (pointer: fine) {
+  .view-shell {
+    padding-left: clamp(20px, 5vw, 72px);
+    padding-right: 215px;
+  }
+
+  .lfn-overlay {
+    display: block;
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    overflow: hidden;
+    z-index: 35;
+  }
+
+  .lfn-tick-rail {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    right: 0;
+    width: 56px;
+    pointer-events: auto;
+    cursor: crosshair;
+    border-left: 1px solid rgba(23, 72, 61, 0.1);
+    background: linear-gradient(90deg, rgba(251, 250, 247, 0) 0%, rgba(251, 250, 247, 0.72) 45%, rgba(251, 250, 247, 0.92) 100%);
+  }
+
+  .lfn-ticks-layer {
+    position: relative;
+    width: 100%;
+    height: 100%;
+  }
+
+  .lfn-tick {
+    position: absolute;
+    right: 0;
+    height: 1px;
+    background: #17483d;
+  }
+
+  .lfn-tick.major {
+    width: 14px;
+    opacity: 0.45;
+  }
+
+  .lfn-tick.minor {
+    width: 7px;
+    opacity: 0.2;
+  }
+
+  .lfn-needle {
+    position: absolute;
+    right: 0;
+    left: 10px;
+    height: 2px;
+    background: #078570;
+    border-radius: 2px;
+    box-shadow: 0 0 8px rgba(7, 133, 112, 0.35);
+  }
+
+  .lfn-letters-layer {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+
+  .lfn-hit {
+    position: absolute;
+    pointer-events: auto;
+    cursor: pointer;
+    background: transparent;
+    border: 0;
+    padding: 0;
+    border-radius: 6px;
+  }
+
+  .lfn-hit:focus-visible {
+    outline: 2px solid #078570;
+    outline-offset: 2px;
+  }
+
+  .lfn-letter {
+    position: absolute;
+    top: 0;
+    left: 0;
+    white-space: pre;
+    line-height: 1;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    transform-origin: center center;
+    will-change: transform, opacity;
+    pointer-events: none;
+    user-select: none;
+    color: #314940;
+  }
+
+  .lfn-static-nav {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    position: fixed;
+    right: 14px;
+    top: 50%;
+    transform: translateY(-50%);
+    z-index: 35;
+    padding: 10px;
+    border: 1px solid #dfe6e1;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.94);
+    backdrop-filter: blur(8px);
+  }
+
+  .lfn-static-btn {
+    border: 0;
+    background: transparent;
+    text-align: right;
+    font: inherit;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    color: #63716b;
+    cursor: pointer;
+    padding: 3px 6px;
+    border-radius: 6px;
+  }
+
+  .lfn-static-btn.active {
+    color: #17483d;
+    background: #eaf4ee;
+  }
+}

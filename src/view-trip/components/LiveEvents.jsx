@@ -1,3 +1,4 @@
+/* eslint-disable react/prop-types */
 import { useEffect, useState } from 'react';
 import {
   Activity, Baby, CalendarDays, CheckCircle2, Clapperboard, ExternalLink,
@@ -5,6 +6,7 @@ import {
   Trophy, Utensils, MapPin,
 } from 'lucide-react';
 import { getLiveEvents } from '@/service/TravelApi';
+import { selectIllustrativeVisual } from '@/service/IllustrativeFallback';
 import './LiveEvents.css';
 
 const CATEGORIES = [
@@ -43,6 +45,10 @@ function formatDate(value) {
 }
 
 function formatEventDates(event) {
+  if (event.duration) return event.duration;
+  if (event.endDate && event.endDate !== event.date) {
+    return `${formatDate(event.date)} – ${formatDate(event.endDate)}`;
+  }
   const dates = Array.isArray(event.dates) && event.dates.length
     ? event.dates
     : [{ date: event.date, time: event.time }];
@@ -54,13 +60,39 @@ function formatEventDates(event) {
 function EventCard({ event }) {
   const [imageFailed, setImageFailed] = useState(false);
   const category = CATEGORIES.find((item) => item.id === event.category)?.label || event.category || 'Local event';
+  const illustrative = selectIllustrativeVisual({
+    name: event.name,
+    category: event.category,
+    details: event.description,
+    kind: 'event',
+  });
+  const hasRealImage = Boolean(event.image) && !imageFailed;
   return (
     <article className="event-card live-event-card">
       <div className="live-event-image-wrap">
-        {event.image && !imageFailed
-          ? <img src={event.image} alt={`${event.name} event banner`} loading="lazy" onError={() => setImageFailed(true)} />
-          : <div className="live-event-image-fallback" aria-label="Event image unavailable"><CalendarDays size={26} /><span>Event image unavailable</span></div>}
-        <span className="live-event-source">{event.source}</span>
+        {hasRealImage ? (
+          <img
+            src={event.image}
+            alt={`${event.name} event banner`}
+            width={480}
+            height={300}
+            loading="lazy"
+            decoding="async"
+            onError={() => setImageFailed(true)}
+          />
+        ) : (
+          <img
+            src={illustrative.src}
+            alt={`Illustrative AI artwork representing ${event.name}`}
+            width={480}
+            height={300}
+            loading="lazy"
+            decoding="async"
+          />
+        )}
+        <span className="live-event-source">
+          {hasRealImage ? event.source : `AI Illustration · ${event.source}`}
+        </span>
       </div>
       <div className="event-body">
         <span className="event-category">{category}</span>
@@ -68,6 +100,7 @@ function EventCard({ event }) {
         <p><CalendarDays size={13} /> {formatEventDates(event)}</p>
         {event.venue && <p><MapPin size={13} /> {event.venue}</p>}
         {event.description && <p className="live-event-description">{event.description}</p>}
+        {event.whyVisit && <p className="live-event-description"><strong>Why visit:</strong> {event.whyVisit}</p>}
         <div className="event-bottom">
           <b>{event.price || 'See ticket details'}</b>
           <a href={event.url} target="_blank" rel="noopener noreferrer">Event details <ExternalLink size={12} /></a>
@@ -96,7 +129,7 @@ export default function LiveEvents({ trip }) {
   useEffect(() => {
     let active = true;
     setLoading(true);
-    getLiveEvents({ city, startDate, endDate })
+    getLiveEvents({ city, startDate, endDate, force: refreshToken > 0 })
       .then((result) => { if (active) setData(result || { events: [], providers: [], message: '' }); })
       .catch(() => { if (active) setData({ events: [], providers: [], message: 'Event sources are temporarily unavailable. Please try Refresh.' }); })
       .finally(() => { if (active) setLoading(false); });
