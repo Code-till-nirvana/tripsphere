@@ -136,7 +136,7 @@ export default function InfoSection({ trip }) {
         `Curated multi-day architecture, local neighborhoods, and geographic routing across ${city}.`,
     );
 
-    if (!rawLabel) {
+    if (!rawLabel || (nextPreset?.photo && nextPreset?.intro)) {
       setPhotoLoading(false);
       return undefined;
     }
@@ -145,19 +145,21 @@ export default function InfoSection({ trip }) {
     (async () => {
       try {
         const [resolvedImg, wikiRes] = await Promise.all([
-          getDestinationImage(rawLabel),
-          fetch(
-            `https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(
-              city.replaceAll(' ', '_'),
-            )}`,
-            { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(5500) },
-          )
-            .then((r) => (r.ok ? r.json() : null))
-            .catch(() => null),
+          nextPreset?.photo ? Promise.resolve('') : getDestinationImage(rawLabel),
+          nextPreset?.intro
+            ? Promise.resolve(null)
+            : fetch(
+                `https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(
+                  city.replaceAll(' ', '_'),
+                )}`,
+                { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(5500) },
+              )
+                .then((r) => (r.ok ? r.json() : null))
+                .catch(() => null),
         ]);
 
         if (!active) return;
-        if (resolvedImg) {
+        if (resolvedImg && !nextPreset?.photo) {
           setPhoto(resolvedImg);
         }
         const wikiSummary = summarizeExtract(wikiRes?.extract);

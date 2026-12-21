@@ -400,8 +400,7 @@ details.live-rail-panel:not([open])>.live-rail-content{display:none}
 .place-image-frame .image-link-badge,
 .discovery-photo-credit,
 .live-event-source,
-.ts-trip-status-badge,
-.ts-tilt-badge{z-index:3}
+.ts-trip-status-badge{z-index:3}
 .place-image-attribution{position:absolute;left:7px;right:7px;bottom:7px;z-index:3;display:flex;justify-content:flex-start;pointer-events:none}
 .place-image-attribution a,.place-image-attribution span{max-width:calc(100% - 66px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:4px 6px;border-radius:6px;background:rgba(16,35,31,.78);color:#fff;font-size:9px;text-decoration:none;display:inline-flex;align-items:center;gap:4px}
 .place-image-attribution a{pointer-events:auto}

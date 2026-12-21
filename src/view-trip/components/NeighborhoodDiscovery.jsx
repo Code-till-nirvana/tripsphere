@@ -32,8 +32,11 @@ function DiscoveryPhoto({ photo, photoLoading = false, name, category = '', addr
   const imgSourceUrl = activeCandidate?.sourceUrl || photo?.sourceUrl;
   const illustrative = selectIllustrativeVisual({ name, category, details: address, kind: 'attraction' });
   const handleErr = () => {
-    if (photo?.candidates && candidateIdx + 1 < photo.candidates.length) {
-      setCandidateIdx((i) => i + 1);
+    const nextIdx = (photo?.candidates || []).findIndex(
+      (candidate, idx) => idx > candidateIdx && candidate?.url && candidate.url !== imgSrc,
+    );
+    if (nextIdx >= 0) {
+      setCandidateIdx(nextIdx);
     } else {
       setFailed(true);
     }

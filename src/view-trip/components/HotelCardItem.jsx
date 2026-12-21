@@ -110,8 +110,11 @@ export default function HotelCardItem({ hotel, destination, trip }) {
     kind: 'hotel',
   });
   const handleImgError = () => {
-    if (photo?.candidates && candidateIdx + 1 < photo.candidates.length) {
-      setCandidateIdx((i) => i + 1);
+    const nextIdx = (photo?.candidates || []).findIndex(
+      (candidate, idx) => idx > candidateIdx && candidate?.url && candidate.url !== imgSrc,
+    );
+    if (nextIdx >= 0) {
+      setCandidateIdx(nextIdx);
     } else {
       setPhoto(null);
     }
@@ -221,7 +224,14 @@ export default function HotelCardItem({ hotel, destination, trip }) {
 
             {imgSrc && (
               <div className="ts-hotel-modal-hero">
-                <SkeletonImage src={imgSrc} alt={`${hotel?.name} preview`} loading="eager" />
+                <SkeletonImage
+                  src={imgSrc}
+                  fallbackSrc={illustrative.src}
+                  alt={`${hotel?.name} preview`}
+                  fallbackAlt={`Illustrative AI artwork representing ${hotel?.name || 'hotel'}`}
+                  loading="eager"
+                  onError={handleImgError}
+                />
               </div>
             )}
 

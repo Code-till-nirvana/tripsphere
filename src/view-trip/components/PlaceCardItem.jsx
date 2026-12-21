@@ -59,8 +59,11 @@ export default function PlaceCardItem({ place, destination, imageRequestId = '' 
     kind: 'attraction',
   });
   const handleImgError = () => {
-    if (photo?.candidates && candidateIdx + 1 < photo.candidates.length) {
-      setCandidateIdx((idx) => idx + 1);
+    const nextIdx = (photo?.candidates || []).findIndex(
+      (candidate, idx) => idx > candidateIdx && candidate?.url && candidate.url !== imgSrc,
+    );
+    if (nextIdx >= 0) {
+      setCandidateIdx(nextIdx);
     } else {
       setPhoto(null);
     }

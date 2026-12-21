@@ -1,5 +1,5 @@
 /* eslint-disable react/prop-types */
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Image as ImageIcon } from 'lucide-react';
 
 /**
@@ -29,11 +29,19 @@ export default function SkeletonImage({
 }) {
   const imgRef = useRef(null);
   const [loadedSrc, setLoadedSrc] = useState('');
-  const [failedSrc, setFailedSrc] = useState('');
+  const [failedPrimaryUrl, setFailedPrimaryUrl] = useState('');
+  const [failedFallbackUrl, setFailedFallbackUrl] = useState('');
 
-  const primarySrc = src && failedSrc !== src ? src : '';
-  const effectiveSrc =
-    primarySrc || (!resolving && fallbackSrc && failedSrc !== fallbackSrc ? fallbackSrc : '');
+  useEffect(() => {
+    if (!src) {
+      setFailedPrimaryUrl('');
+    }
+  }, [src]);
+
+  const primarySrc = src && failedPrimaryUrl !== src ? src : '';
+  const fallbackCandidate =
+    !resolving && fallbackSrc && failedFallbackUrl !== fallbackSrc ? fallbackSrc : '';
+  const effectiveSrc = primarySrc || fallbackCandidate;
   const isUsingFallback = Boolean(effectiveSrc) && effectiveSrc !== src;
   const isReady = Boolean(effectiveSrc) && loadedSrc === effectiveSrc;
   const showSkeleton = resolving || (Boolean(effectiveSrc) && !isReady);
@@ -52,8 +60,12 @@ export default function SkeletonImage({
   };
 
   const handleError = (event) => {
-    setFailedSrc(effectiveSrc);
-    if (onError) onError(event);
+    if (effectiveSrc === primarySrc && primarySrc) {
+      setFailedPrimaryUrl(effectiveSrc);
+      if (onError) onError(event);
+      return;
+    }
+    setFailedFallbackUrl(effectiveSrc);
   };
 
   return (
@@ -88,9 +100,10 @@ export default function SkeletonImage({
           height={height}
           loading={loading}
           decoding={decoding}
-          {...(fetchPriority ? { fetchPriority } : {})}
+          {...(fetchPriority ? { fetchpriority: fetchPriority } : {})}
           style={style}
-          className={`${className ? `${className} ` : ''}ts-skel-img${isReady ? ' is-ready' : ' is-loading'}`}
+          data-img-state={isReady ? 'ready' : 'loading'}
+          className={className || undefined}
           onLoad={handleLoad}
           onError={handleError}
         />
