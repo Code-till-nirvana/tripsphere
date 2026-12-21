@@ -14,6 +14,8 @@ import {
 } from 'lucide-react';
 import { getDestinationImage } from '@/service/ImageService';
 import { getWeatherByPlace, getWeatherLabel } from '@/service/TravelApi';
+import { selectIllustrativeVisual } from '@/service/IllustrativeFallback';
+import SkeletonImage from '@/components/custom/SkeletonImage';
 import {
   PROGRESS_STAGES,
   computeProgressStage,
@@ -38,9 +40,9 @@ const CITY_CURATED_FALLBACKS = [
   [/russia|moscow/i, 'https://images.unsplash.com/photo-1513326738677-b964603b136d?auto=format&fit=crop&w=1200&q=80'],
 ];
 
-function fallbackImageFor(label = '') {
+function presetImageFor(label = '') {
   const hit = CITY_CURATED_FALLBACKS.find(([rx]) => rx.test(label));
-  return hit ? hit[1] : '/trip-fallback.svg';
+  return hit ? hit[1] : '';
 }
 
 export default function FeaturedTripHero({
@@ -53,20 +55,29 @@ export default function FeaturedTripHero({
   onOpenTool,
 }) {
   const destinationLabel = trip?.userSelection?.location?.label || 'Saved Destination';
-  const [photo, setPhoto] = useState(() => fallbackImageFor(destinationLabel));
+  const [photo, setPhoto] = useState(() => presetImageFor(destinationLabel));
+  const [photoLoading, setPhotoLoading] = useState(
+    () => !presetImageFor(destinationLabel) && Boolean(destinationLabel),
+  );
   const [weather, setWeather] = useState(null);
 
   useEffect(() => {
     const presetHit = CITY_CURATED_FALLBACKS.find(([rx]) => rx.test(destinationLabel));
     if (presetHit) {
       setPhoto(presetHit[1]);
+      setPhotoLoading(false);
       return undefined;
     }
-    setPhoto('/trip-fallback.svg');
+    setPhoto('');
+    setPhotoLoading(Boolean(destinationLabel));
     let active = true;
     (async () => {
-      const img = await getDestinationImage(destinationLabel);
-      if (active && img) setPhoto(img);
+      try {
+        const img = await getDestinationImage(destinationLabel);
+        if (active && img) setPhoto(img);
+      } finally {
+        if (active) setPhotoLoading(false);
+      }
     })();
     return () => {
       active = false;
@@ -119,10 +130,15 @@ export default function FeaturedTripHero({
     <section className="ts-cmd-hero" aria-label="Featured saved trip overview">
       {/* Background destination photograph bleeding from left to right */}
       <div className="ts-cmd-hero-media">
-        <img
+        <SkeletonImage
           src={photo}
+          fallbackSrc={selectIllustrativeVisual({ name: destinationLabel, kind: 'attraction' }).src}
+          resolving={photoLoading}
+          variant="hero"
           alt={route.destLabel}
-          onError={() => setPhoto('/trip-fallback.svg')}
+          fallbackAlt={`Illustrative artwork representing ${route.destLabel}`}
+          loading="eager"
+          onError={() => setPhoto('')}
         />
         <div className="ts-cmd-hero-scrim" />
       </div>

@@ -20,6 +20,7 @@ import { getLiveEvents } from '@/service/TravelApi';
 import { buildWeatherPackingList, resolveCountryFacts } from '@/service/TravelGuideData';
 import { buildDestinationGuideContent, prioritizeGuideEvents } from '@/service/CuratedGuideDetails';
 import { useLenis } from '@/context/LenisContextValue';
+import SkeletonImage from '@/components/custom/SkeletonImage';
 
 const GUIDE_SECTIONS = [
   { id: 'tg-food', label: 'Food & Cuisine', Icon: Utensils },
@@ -58,6 +59,7 @@ export default function TravelGuide({ trip, weather = [] }) {
   }, [selection.endDate, startDate, daysCount]);
 
   const [heroPhoto, setHeroPhoto] = useState('');
+  const [heroPhotoLoading, setHeroPhotoLoading] = useState(() => Boolean(destinationLabel));
   const [eventsData, setEventsData] = useState([]);
   const [showAllEvents, setShowAllEvents] = useState(false);
   const [eventsLoading, setEventsLoading] = useState(false);
@@ -97,11 +99,17 @@ export default function TravelGuide({ trip, weather = [] }) {
   useEffect(() => {
     let active = true;
     setHeroPhoto('');
+    setHeroPhotoLoading(Boolean(destinationLabel));
     setEventsData([]);
 
-    getDestinationImage(destinationLabel).then((url) => {
-      if (active && url) setHeroPhoto(url);
-    });
+    getDestinationImage(destinationLabel)
+      .then((url) => {
+        if (active && url) setHeroPhoto(url);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (active) setHeroPhotoLoading(false);
+      });
 
     if (city) {
       setEventsLoading(true);
@@ -139,7 +147,14 @@ export default function TravelGuide({ trip, weather = [] }) {
       </div>
 
       <div className="ts-guide-hero">
-        {heroPhoto && <img src={heroPhoto} alt={`${city} editorial cover`} loading="lazy" />}
+        <SkeletonImage
+          src={heroPhoto}
+          resolving={heroPhotoLoading}
+          variant="hero"
+          alt={`${city} editorial cover`}
+          loading="lazy"
+          onError={() => setHeroPhoto('')}
+        />
         <div className="ts-guide-hero-scrim" />
         <div className="ts-guide-hero-content">
           <div className="ts-guide-badge">

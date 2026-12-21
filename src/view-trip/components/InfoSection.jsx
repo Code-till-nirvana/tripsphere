@@ -2,7 +2,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { MapPin } from 'lucide-react';
 import { getDestinationImage } from '@/service/ImageService';
+import { selectIllustrativeVisual } from '@/service/IllustrativeFallback';
 import { useTheme } from '@/context/ThemeContext';
+import SkeletonImage from '@/components/custom/SkeletonImage';
 
 const CURATED_DESTINATION_EDITORIAL = [
   [
@@ -110,8 +112,14 @@ export default function InfoSection({ trip }) {
 
   const preset = matchEditorialPreset(destinationLabel);
   const regionLine = formatRegionLine(destinationLabel, city, preset);
+  const fallbackVisual = selectIllustrativeVisual({
+    name: city,
+    details: regionLine,
+    kind: 'attraction',
+  });
 
-  const [photo, setPhoto] = useState(() => preset?.photo || '/trip-fallback.svg');
+  const [photo, setPhoto] = useState(() => preset?.photo || '');
+  const [photoLoading, setPhotoLoading] = useState(() => !preset?.photo && Boolean(rawLabel));
   const [intro, setIntro] = useState(
     () =>
       preset?.intro ||
@@ -121,35 +129,43 @@ export default function InfoSection({ trip }) {
 
   useEffect(() => {
     const nextPreset = matchEditorialPreset(destinationLabel);
-    setPhoto(nextPreset?.photo || '/trip-fallback.svg');
+    setPhoto(nextPreset?.photo || '');
+    setPhotoLoading(!nextPreset?.photo && Boolean(rawLabel));
     setIntro(
       nextPreset?.intro ||
         `Curated multi-day architecture, local neighborhoods, and geographic routing across ${city}.`,
     );
 
-    if (!rawLabel) return undefined;
+    if (!rawLabel) {
+      setPhotoLoading(false);
+      return undefined;
+    }
 
     let active = true;
     (async () => {
-      const [resolvedImg, wikiRes] = await Promise.all([
-        getDestinationImage(rawLabel),
-        fetch(
-          `https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(
-            city.replaceAll(' ', '_'),
-          )}`,
-          { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(5500) },
-        )
-          .then((r) => (r.ok ? r.json() : null))
-          .catch(() => null),
-      ]);
+      try {
+        const [resolvedImg, wikiRes] = await Promise.all([
+          getDestinationImage(rawLabel),
+          fetch(
+            `https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(
+              city.replaceAll(' ', '_'),
+            )}`,
+            { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(5500) },
+          )
+            .then((r) => (r.ok ? r.json() : null))
+            .catch(() => null),
+        ]);
 
-      if (!active) return;
-      if (resolvedImg) {
-        setPhoto(resolvedImg);
-      }
-      const wikiSummary = summarizeExtract(wikiRes?.extract);
-      if (wikiSummary && !nextPreset?.intro) {
-        setIntro(wikiSummary);
+        if (!active) return;
+        if (resolvedImg) {
+          setPhoto(resolvedImg);
+        }
+        const wikiSummary = summarizeExtract(wikiRes?.extract);
+        if (wikiSummary && !nextPreset?.intro) {
+          setIntro(wikiSummary);
+        }
+      } finally {
+        if (active) setPhotoLoading(false);
       }
     })();
 
@@ -217,16 +233,21 @@ export default function InfoSection({ trip }) {
             : 'none',
         }}
       >
-        <img
+        <SkeletonImage
           src={photo}
+          fallbackSrc={fallbackVisual.src}
+          resolving={photoLoading}
+          variant="hero"
           srcSet={photo.includes('unsplash.com') ? `${photo.replace('w=1080', 'w=640')} 640w, ${photo} 1080w` : undefined}
           sizes="(max-width: 680px) 92vw, 1080px"
           width={1080}
           height={460}
+          loading="eager"
           fetchPriority="high"
           decoding="async"
           alt={`${city} landscape`}
-          onError={() => setPhoto('/trip-fallback.svg')}
+          fallbackAlt={`Illustrative editorial artwork for ${city}`}
+          onError={() => setPhoto('')}
         />
       </div>
 

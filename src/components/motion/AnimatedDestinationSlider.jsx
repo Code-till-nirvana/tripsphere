@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import { ArrowUpRight, ChevronLeft, ChevronRight, Clock, Compass } from 'lucide-react';
 import { useTheme } from '@/context/ThemeContext';
+import SkeletonImage from '@/components/custom/SkeletonImage';
 
 const CURATED_ROUTES = [
   {
@@ -257,7 +258,7 @@ export default function AnimatedDestinationSlider({ onSelect }) {
               data-cursor={isCenter ? 'Plan Route' : 'Preview'}
             >
               <div className="ts-tilt-media">
-                <img
+                <SkeletonImage
                   src={item.image}
                   srcSet={`${item.image.replace('w=640', 'w=380')} 380w, ${item.image} 640w`}
                   sizes="(max-width: 680px) 340px, 460px"

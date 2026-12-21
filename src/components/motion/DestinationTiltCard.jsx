@@ -1,6 +1,7 @@
 /* eslint-disable react/prop-types */
 import { useRef } from 'react';
 import { ArrowUpRight, Clock, Compass } from 'lucide-react';
+import SkeletonImage from '@/components/custom/SkeletonImage';
 
 export default function DestinationTiltCard({ item, onSelect }) {
   const cardRef = useRef(null);
@@ -43,7 +44,7 @@ export default function DestinationTiltCard({ item, onSelect }) {
       data-cursor="Explore"
     >
       <div className="ts-tilt-media">
-        <img src={item.image} alt={`${item.city}, ${item.country}`} loading="lazy" />
+        <SkeletonImage src={item.image} alt={`${item.city}, ${item.country}`} loading="lazy" />
         <div className="ts-tilt-scrim" />
         <div className="ts-tilt-sheen" />
         <span className="ts-tilt-badge">

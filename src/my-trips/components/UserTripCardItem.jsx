@@ -12,6 +12,8 @@ import {
   Users,
 } from 'lucide-react';
 import { getDestinationImage } from '@/service/ImageService';
+import { selectIllustrativeVisual } from '@/service/IllustrativeFallback';
+import SkeletonImage from '@/components/custom/SkeletonImage';
 import { formatTripDateRange, getTripBounds, getTripStatus } from './tripCommandUtils';
 
 const CITY_CURATED_FALLBACKS = [
@@ -29,9 +31,9 @@ const CITY_CURATED_FALLBACKS = [
   [/russia|moscow/i, 'https://images.unsplash.com/photo-1513326738677-b964603b136d?auto=format&fit=crop&w=900&q=80'],
 ];
 
-function fallbackForDestination(label) {
+function presetForDestination(label) {
   const hit = CITY_CURATED_FALLBACKS.find(([rx]) => rx.test(label || ''));
-  return hit ? hit[1] : '/trip-fallback.svg';
+  return hit ? hit[1] : '';
 }
 
 const STATUS_DISPLAY = {
@@ -52,19 +54,26 @@ export default function UserTripCardItem({
   onFeature,
 }) {
   const destination = trip?.userSelection?.location?.label || '';
-  const [photo, setPhoto] = useState(() => fallbackForDestination(destination));
+  const [photo, setPhoto] = useState(() => presetForDestination(destination));
+  const [photoLoading, setPhotoLoading] = useState(() => !presetForDestination(destination) && Boolean(destination));
 
   useEffect(() => {
     const presetHit = CITY_CURATED_FALLBACKS.find(([rx]) => rx.test(destination || ''));
     if (presetHit) {
       setPhoto(presetHit[1]);
+      setPhotoLoading(false);
       return undefined;
     }
-    setPhoto('/trip-fallback.svg');
+    setPhoto('');
+    setPhotoLoading(Boolean(destination));
     let active = true;
     (async () => {
-      const img = await getDestinationImage(destination);
-      if (active && img) setPhoto(img);
+      try {
+        const img = await getDestinationImage(destination);
+        if (active && img) setPhoto(img);
+      } finally {
+        if (active) setPhotoLoading(false);
+      }
     })();
     return () => {
       active = false;
@@ -76,15 +85,20 @@ export default function UserTripCardItem({
   const { days } = getTripBounds(trip);
   const datesText = formatTripDateRange(trip);
   const travelers = trip?.userSelection?.traveler || 'Travelers';
+  const fallbackVisual = selectIllustrativeVisual({ name: destination || cityTitle, kind: 'attraction' });
 
   const cardInner = (
     <>
       <div className="ts-trip-card-media">
-        <img
+        <SkeletonImage
           src={photo}
+          fallbackSrc={fallbackVisual.src}
+          resolving={photoLoading}
+          variant="card"
           alt={cityTitle}
+          fallbackAlt={`Illustrative artwork representing ${cityTitle}`}
           loading="lazy"
-          onError={() => setPhoto('/trip-fallback.svg')}
+          onError={() => setPhoto('')}
         />
         <span className={`ts-trip-status-badge is-${status}`}>
           <PlaneTakeoff size={11} aria-hidden="true" />

@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import { getLiveEvents } from '@/service/TravelApi';
 import { selectIllustrativeVisual } from '@/service/IllustrativeFallback';
+import SkeletonImage from '@/components/custom/SkeletonImage';
 import './LiveEvents.css';
 
 const CATEGORIES = [
@@ -70,26 +71,19 @@ function EventCard({ event }) {
   return (
     <article className="event-card live-event-card">
       <div className="live-event-image-wrap">
-        {hasRealImage ? (
-          <img
-            src={event.image}
-            alt={`${event.name} event banner`}
-            width={480}
-            height={300}
-            loading="lazy"
-            decoding="async"
-            onError={() => setImageFailed(true)}
-          />
-        ) : (
-          <img
-            src={illustrative.src}
-            alt={`Illustrative AI artwork representing ${event.name}`}
-            width={480}
-            height={300}
-            loading="lazy"
-            decoding="async"
-          />
-        )}
+        <SkeletonImage
+          src={hasRealImage ? event.image : ''}
+          fallbackSrc={illustrative.src}
+          resolving={false}
+          variant="card"
+          alt={`${event.name} event banner`}
+          fallbackAlt={`Illustrative AI artwork representing ${event.name}`}
+          width={480}
+          height={300}
+          loading="lazy"
+          decoding="async"
+          onError={() => setImageFailed(true)}
+        />
         <span className="live-event-source">
           {hasRealImage ? event.source : `AI Illustration · ${event.source}`}
         </span>

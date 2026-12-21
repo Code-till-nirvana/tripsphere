@@ -17,6 +17,14 @@ function responseRecorder() {
   };
 }
 
+function futureDateIso(daysAhead = 14) {
+  const d = new Date(Date.now() + daysAhead * 86400000);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
 test('fuel handler returns live petrol, diesel and CNG prices for an Indian city', async () => {
   const previous = process.env.FUEL_PRICE_API_URL;
   delete process.env.FUEL_PRICE_API_URL;
@@ -64,7 +72,7 @@ test('bus handler returns live AbhiBus inventory when eTravelSmart is not config
   delete process.env.ETRAVELSMART_PASSWORD;
   try {
     const bus = responseRecorder();
-    await busHandler({ query: { origin: 'Bhopal', destination: 'Indore', date: '2026-12-17' } }, bus);
+    await busHandler({ query: { origin: 'Bhopal', destination: 'Indore', date: futureDateIso(14) } }, bus);
     assert.equal(bus.payload.available, true);
     assert.equal(bus.payload.provider, 'AbhiBus');
     assert.ok(Array.isArray(bus.payload.buses) && bus.payload.buses.length > 0);
@@ -83,7 +91,7 @@ test('train handler returns live AbhiBus Trains inventory with class fares and a
   delete process.env.RAILRADAR_API_KEY;
   try {
     const train = responseRecorder();
-    await trainHandler({ query: { from: 'Bhopal', to: 'Delhi', date: '2026-12-17', trainClass: 'SL' } }, train);
+    await trainHandler({ query: { from: 'Bhopal', to: 'Delhi', date: futureDateIso(14), trainClass: 'SL' } }, train);
     assert.equal(train.payload.live, true);
     assert.equal(train.payload.source, 'AbhiBus Trains');
     assert.ok(Array.isArray(train.payload.trains) && train.payload.trains.length > 0);
@@ -99,7 +107,7 @@ test('flight handler returns live flight options with airlines, airports, and pr
   delete process.env.FLIGHT_SEARCH_API_URL;
   try {
     const flight = responseRecorder();
-    await flightHandler({ query: { origin: 'Mumbai', destination: 'Jaipur', date: '2026-12-17' } }, flight);
+    await flightHandler({ query: { origin: 'Mumbai', destination: 'Jaipur', date: futureDateIso(14) } }, flight);
     assert.equal(flight.payload.available, true);
     assert.ok(Array.isArray(flight.payload.flights) && flight.payload.flights.length > 0);
     assert.ok(flight.payload.flights[0].airline);

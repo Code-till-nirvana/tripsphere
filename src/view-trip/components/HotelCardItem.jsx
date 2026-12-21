@@ -4,9 +4,20 @@ import { CalendarDays, ExternalLink, MapPin, Sparkles, Star, Users, X } from 'lu
 import { getPlaceImageWithNearbyRecord } from '@/service/ImageService';
 import { buildHotelProviderLinks } from '@/service/HotelLinks';
 import { selectIllustrativeVisual } from '@/service/IllustrativeFallback';
+import SkeletonImage from '@/components/custom/SkeletonImage';
 
 export default function HotelCardItem({ hotel, destination, trip }) {
   const [photo, setPhoto] = useState(null);
+  const [photoLoading, setPhotoLoading] = useState(() =>
+    Boolean(
+      hotel?.name &&
+        !(
+          hotel?.image_url &&
+          hotel?.image_attribution?.sourceUrl &&
+          hotel?.image_attribution?.license?.name
+        ),
+    ),
+  );
   const [candidateIdx, setCandidateIdx] = useState(0);
   const [previewOpen, setPreviewOpen] = useState(false);
 
@@ -30,35 +41,48 @@ export default function HotelCardItem({ hotel, destination, trip }) {
 
   useEffect(() => {
     let active = true;
+    const hasSaved =
+      hotelImageUrl &&
+      hotelImageAttribution?.sourceUrl &&
+      hotelImageAttribution?.license?.name;
+    setPhotoLoading(Boolean(hotelName && !hasSaved));
     (async () => {
-      const saved =
-        hotelImageUrl &&
-        hotelImageAttribution?.sourceUrl &&
-        hotelImageAttribution?.license?.name
+      try {
+        const saved = hasSaved
           ? { url: hotelImageUrl, ...hotelImageAttribution }
           : null;
-      if (saved) {
-        setPhoto(saved);
-        setCandidateIdx(0);
-        return;
-      }
-      setPhoto(null);
-      setCandidateIdx(0);
-      const coordinates =
-        Number.isFinite(hotelLatitude) && Number.isFinite(hotelLongitude)
-          ? { lat: hotelLatitude, lng: hotelLongitude }
-          : null;
-      const img = await getPlaceImageWithNearbyRecord(
-        hotelName,
-        destination,
-        hotelAddress,
-        'hotel',
-        coordinates,
-        `hotel-${tripId}-${hotelId || hotelName}-${hotelAddress}`
-      );
-      if (active) {
-        setPhoto(img);
-        setCandidateIdx(0);
+        if (saved) {
+          if (active) {
+            setPhoto(saved);
+            setCandidateIdx(0);
+          }
+          return;
+        }
+        if (active) {
+          setPhoto(null);
+          setCandidateIdx(0);
+        }
+        if (!hotelName) return;
+        const coordinates =
+          Number.isFinite(hotelLatitude) && Number.isFinite(hotelLongitude)
+            ? { lat: hotelLatitude, lng: hotelLongitude }
+            : null;
+        const img = await getPlaceImageWithNearbyRecord(
+          hotelName,
+          destination,
+          hotelAddress,
+          'hotel',
+          coordinates,
+          `hotel-${tripId}-${hotelId || hotelName}-${hotelAddress}`
+        );
+        if (active) {
+          setPhoto(img);
+          setCandidateIdx(0);
+        }
+      } catch {
+        if (active) setPhoto(null);
+      } finally {
+        if (active) setPhotoLoading(false);
       }
     })();
     return () => {
@@ -106,38 +130,32 @@ export default function HotelCardItem({ hotel, destination, trip }) {
           className="hotel-card-photo-link"
           aria-label={`View ${hotel?.name} on Google Maps`}
         >
-          {imgSrc ? (
-            <img
-              src={imgSrc}
-              alt={`${hotel?.name} photo`}
-              width={480}
-              height={320}
-              loading="lazy"
-              decoding="async"
-              onError={handleImgError}
-            />
-          ) : (
-            <img
-              src={illustrative.src}
-              alt={`Illustrative AI artwork representing ${hotel?.name || 'hotel'}`}
-              width={480}
-              height={320}
-              loading="lazy"
-              decoding="async"
-            />
-          )}
+          <SkeletonImage
+            src={imgSrc}
+            fallbackSrc={illustrative.src}
+            resolving={photoLoading}
+            variant="card"
+            alt={`${hotel?.name} photo`}
+            fallbackAlt={`Illustrative AI artwork representing ${hotel?.name || 'hotel'}`}
+            width={480}
+            height={320}
+            loading="lazy"
+            decoding="async"
+            onError={handleImgError}
+          />
         </a>
-        {imgSrc ? (
-          <div className="place-image-attribution">
-            <a href={imgSourceUrl} target="_blank" rel="noreferrer">
-              Photo: {photo.creator || 'Wikimedia Commons'} · {photo.license?.name || 'Source'}
-            </a>
-          </div>
-        ) : (
-          <div className="place-image-attribution is-illustrative">
-            <span><Sparkles size={10} aria-hidden="true" /> {illustrative.label}</span>
-          </div>
-        )}
+        {!photoLoading &&
+          (imgSrc ? (
+            <div className="place-image-attribution">
+              <a href={imgSourceUrl} target="_blank" rel="noreferrer">
+                Photo: {photo.creator || 'Wikimedia Commons'} · {photo.license?.name || 'Source'}
+              </a>
+            </div>
+          ) : (
+            <div className="place-image-attribution is-illustrative">
+              <span><Sparkles size={10} aria-hidden="true" /> {illustrative.label}</span>
+            </div>
+          ))}
         <div className="hotel-card-body">
           <h3>{hotel?.name}</h3>
           <p>
@@ -203,7 +221,7 @@ export default function HotelCardItem({ hotel, destination, trip }) {
 
             {imgSrc && (
               <div className="ts-hotel-modal-hero">
-                <img src={imgSrc} alt={`${hotel?.name} preview`} />
+                <SkeletonImage src={imgSrc} alt={`${hotel?.name} preview`} loading="eager" />
               </div>
             )}
 
